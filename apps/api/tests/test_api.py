@@ -26,6 +26,7 @@ def test_compare_returns_models_and_consensus():
     assert r.status_code == 200, r.text
     j = r.json()
     assert j["step_hours"] == 3 and len(j["models"]) == 3
+    assert 0 <= j["now_index"] < len(j["times"])
     assert j["models"][0]["run_time"].startswith("2026-12-27T12:00")
     t0 = j["consolidated"]["temp"][0]
     # ECMWF (20, 21) vira um grupo = 20.5; GFS = 22 -> média 21.25 com 2 grupos

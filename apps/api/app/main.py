@@ -4,7 +4,8 @@ Endpoints do MVP:
   GET /health
   GET /v1/models               catálogo de modelos com grupo de independência
   GET /v1/sources              fontes, licenças e condições de uso
-  GET /v1/geocode?q=           busca global de cidades
+  GET /v1/geocode?q=           busca global: cidade, aeroporto (ICAO/IATA) ou coordenada
+  GET /v1/nearby?lat&lon       aeroporto mais próximo de uma posição de GPS
   GET /v1/forecast/compare     previsões por modelo + consolidado no mesmo payload
   GET /v1/alerts?lat&lon       alertas oficiais (EUA nesta versão)
 """
@@ -20,6 +21,7 @@ from .cache import BudgetExceeded
 from .connectors import NWSAlerts, OpenMeteo
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
+from .search import looks_like_code, nearest_airport, now_index, parse_coordinates, search_airports
 from .settings import settings
 
 app = FastAPI(title="WORLD WEATHER API", version="0.1.0")
@@ -49,16 +51,31 @@ def sources():
 
 @app.get("/v1/geocode")
 async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt", "en"] = "pt"):
-    m = COORD.match(q)
-    if m:
-        lat, lon = float(m[1]), float(m[2])
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            raise HTTPException(422, "coordenada fora do intervalo")
-        return [{"name": f"{lat:.2f}, {lon:.2f}", "lat": lat, "lon": lon, "kind": "coordinate"}]
+    """Busca unificada: coordenada, aeroporto (ICAO/IATA ou nome) e cidade."""
+    coord = parse_coordinates(q)
+    if coord:
+        lat, lon = coord
+        return [{"kind": "coordinate", "name": f"{lat:.4f}, {lon:.4f}", "lat": lat, "lon": lon}]
+    if COORD.match(q):
+        raise HTTPException(422, "coordenada fora do intervalo")
+    airports = search_airports(q, limit=5 if looks_like_code(q) else 3)
     try:
-        return await openmeteo.geocode(q, lang)
+        cities = [{"kind": "city", **c} for c in await openmeteo.geocode(q, lang)]
     except BudgetExceeded as e:
-        raise HTTPException(503, str(e))
+        if not airports:
+            raise HTTPException(503, str(e))
+        cities = []
+    except Exception:
+        cities = []  # geocodificador fora do ar: ainda devolvemos aeroportos
+    exact = [a for a in airports if q.strip().upper() in (a["icao"], a["iata"])]
+    rest = [a for a in airports if a not in exact]
+    return (exact + cities[:6] + rest)[:10]
+
+
+@app.get("/v1/nearby")
+def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
+    """Contexto para uma posição de GPS: cidade e aeroporto mais próximos (até 60 km)."""
+    return {"lat": round(lat, 4), "lon": round(lon, 4), "airport": nearest_airport(lat, lon)}
 
 
 @app.get("/v1/forecast/compare")
@@ -82,6 +99,7 @@ async def compare(
     except Exception as e:  # provedor fora do ar: o portal não pode quebrar
         raise HTTPException(502, f"provedor indisponível: {e}")
 
+    times = bundle.models[0].times if bundle.models else []
     consolidated = {}
     for v in var_ids:
         series = {mf.model_id: mf.values[v] for mf in bundle.models}
@@ -91,7 +109,8 @@ async def compare(
     return {
         "location": {"lat": bundle.lat, "lon": bundle.lon, "timezone": bundle.timezone},
         "step_hours": bundle.step_hours,
-        "times": bundle.models[0].times if bundle.models else [],
+        "times": times,
+        "now_index": now_index(times, bundle.timezone),
         "mode": mode,
         "models": [{
             **MODELS[mf.model_id].__dict__, "run_time": mf.run_time, "source": mf.source, "values": mf.values,

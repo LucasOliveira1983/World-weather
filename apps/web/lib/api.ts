@@ -4,7 +4,15 @@
 export type Mode = "mean" | "weighted" | "median" | "consensus";
 export type Variable = "temp" | "rain" | "wind";
 
-export interface Place { name: string; lat: number; lon: number; country_code?: string; admin1?: string; country?: string; timezone?: string }
+export type PlaceKind = "city" | "airport" | "coordinate" | "gps";
+
+export interface Place {
+  name: string; lat: number; lon: number; kind?: PlaceKind;
+  country_code?: string; admin1?: string; country?: string; timezone?: string;
+  icao?: string; iata?: string | null; sub?: string;
+}
+
+export interface Nearby { lat: number; lon: number; airport: { icao: string; iata: string | null; name: string; city: string; country_code: string; distance_km: number } | null }
 
 export interface Consolidated {
   value: number; agreement: number; spread: number; p10: number; p90: number;
@@ -18,7 +26,7 @@ export interface ModelSeries {
 
 export interface Compare {
   location: { lat: number; lon: number; timezone: string };
-  step_hours: number; times: string[]; mode: Mode;
+  step_hours: number; times: string[]; now_index: number; mode: Mode;
   models: ModelSeries[]; unavailable: Record<string, string>;
   consolidated: Record<Variable, (Consolidated | null)[]>;
   attribution: string[];
@@ -34,3 +42,5 @@ export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=
 
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
   get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}${models ? `&models=${models.join(",")}` : ""}`);
+
+export const nearby = (lat: number, lon: number) => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}`);
