@@ -1,0 +1,110 @@
+"""Conector Open-Meteo: previsões multi-modelo, metadados de execução e geocodificação.
+
+Atenção à licença: a API gratuita é só para uso não comercial e tem limite de
+10.000 chamadas/dia. Para produção, usar WW_OPEN_METEO_API_KEY (plano pago) ou
+apontar WW_OPEN_METEO_URL para uma instância própria (o código é AGPLv3).
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import httpx
+
+from ..cache import cache, round_coord
+from ..registry import MODELS
+from ..settings import settings
+from .base import VARIABLES, ForecastBundle, ModelForecast
+
+
+def _params(extra: dict) -> dict:
+    if settings.open_meteo_api_key:
+        extra["apikey"] = settings.open_meteo_api_key
+    return extra
+
+
+def parse_forecast(payload: dict, models: list[str], variables: list[str],
+                   runs: dict[str, str | None] | None = None) -> ForecastBundle:
+    """Converte a resposta multi-modelo do Open-Meteo no formato interno."""
+    hourly = payload.get("hourly", {})
+    times = hourly.get("time", [])
+    step = 1
+    if len(times) > 1:
+        t0, t1 = (datetime.fromisoformat(t) for t in times[:2])
+        step = int((t1 - t0).total_seconds() // 3600)
+    bundle = ForecastBundle(lat=payload.get("latitude"), lon=payload.get("longitude"),
+                            timezone=payload.get("timezone", "GMT"), step_hours=step)
+    for m in models:
+        vals = {}
+        for v in variables:
+            key = f"{VARIABLES[v]}_{m}" if len(models) > 1 else VARIABLES[v]
+            vals[v] = hourly.get(key, [None] * len(times))
+        if all(x is None for s in vals.values() for x in s):
+            bundle.errors[m] = "sem dados para este local/horizonte"
+            continue
+        bundle.models.append(ModelForecast(m, (runs or {}).get(m), times, vals))
+    return bundle
+
+
+class OpenMeteo:
+    name = "open-meteo"
+
+    def __init__(self, client: httpx.AsyncClient | None = None):
+        self.client = client or httpx.AsyncClient(timeout=15)
+
+    async def run_times(self, models: list[str]) -> dict[str, str | None]:
+        out: dict[str, str | None] = {}
+        for m in models:
+            key = f"om:meta:{m}"
+            hit = cache.get(key)
+            if hit is not None:
+                out[m] = hit or None
+                continue
+            try:
+                cache.spend(self.name)
+                r = await self.client.get(f"{settings.open_meteo_url}/data/{MODELS[m].meta_path}/static/meta.json")
+                r.raise_for_status()
+                ts = r.json().get("last_run_initialisation_time")
+                out[m] = datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None
+            except Exception:
+                out[m] = None
+            cache.set(key, out[m] or "", 900)
+        return out
+
+    async def forecast(self, lat: float, lon: float, models: list[str], variables: list[str],
+                       days: int = 5, step_hours: int = 1) -> ForecastBundle:
+        lat, lon = round_coord(lat), round_coord(lon)
+        key = f"om:fc:{lat}:{lon}:{','.join(models)}:{','.join(variables)}:{days}:{step_hours}"
+        payload = cache.get(key)
+        if payload is None:
+            cache.spend(self.name)
+            params = _params({
+                "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": days,
+                "hourly": ",".join(VARIABLES[v] for v in variables), "models": ",".join(models),
+            })
+            if step_hours == 3:
+                params["temporal_resolution"] = "hourly_3"
+            r = await self.client.get(f"{settings.open_meteo_url}/v1/forecast", params=params)
+            r.raise_for_status()
+            payload = r.json()
+            if payload.get("error"):
+                raise RuntimeError(payload.get("reason", "erro do Open-Meteo"))
+            cache.set(key, payload, settings.forecast_cache_seconds)
+        runs = await self.run_times(models)
+        return parse_forecast(payload, models, variables, runs)
+
+    async def geocode(self, q: str, lang: str = "pt", count: int = 8) -> list[dict]:
+        key = f"om:geo:{lang}:{q.lower()}"
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+        cache.spend(self.name)
+        r = await self.client.get(f"{settings.open_meteo_geocoding_url}/v1/search",
+                                  params={"name": q, "count": count, "language": lang})
+        r.raise_for_status()
+        res = [{
+            "name": x["name"], "country_code": x.get("country_code"), "admin1": x.get("admin1"),
+            "country": x.get("country"), "lat": x["latitude"], "lon": x["longitude"],
+            "timezone": x.get("timezone"),
+        } for x in r.json().get("results", [])]
+        cache.set(key, res, settings.geocode_cache_seconds)
+        return res

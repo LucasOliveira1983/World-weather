@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORLD WEATHER — protótipo</title>
+<meta name="claude:search" content="Protótipo do WORLD WEATHER, um comparador mundial de previsões do tempo. Mostra lado a lado oito modelos meteorológicos de institutos como ECMWF, NOAA, DWD, Météo-France, JMA, ECCC e UK Met Office, com previsão consolidada por média, média ponderada, mediana ou consenso. Faixa azul-petróleo com gráfico de linhas por modelo, mapa-múndi de divergência, tabela diária e explicação de por que os modelos discordam.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1418);--ink:light-dark(#0f1c22,#e7eef1);--mute:light-dark(#53656d,#94a7af);--line:light-dark(#dde5e8,#22323a);--band:light-dark(#0e3a4a,#0a2731);--band2:light-dark(#134a5d,#0f3340);--on:#eef6f8;--onm:#a9c7d0;--acc:#ff6a3d;--ok:#2fbf8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0}
+h2{font-size:clamp(24px,3.2vw,34px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:var(--on)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:14px}
+.brand{font:800 22px/1 Archivo,sans-serif;letter-spacing:.02em;margin-right:auto}
+.brand small{display:block;font:500 12px/1.4 Inter,sans-serif;color:var(--onm);letter-spacing:0}
+.search{position:relative;flex:1 1 280px;max-width:420px}
+.search input{width:100%;height:44px;border-radius:10px;border:1px solid #2c6578;background:#0b2f3b;color:var(--on);padding:0 14px;font-size:16px}
+.search input::placeholder{color:#8fb2bd}
+.sugg{position:absolute;inset-inline:0;top:48px;background:#fff;color:#0f1c22;border-radius:10px;box-shadow:0 12px 30px #0006;z-index:20;overflow:hidden}
+.sugg button{display:block;width:100%;text-align:start;border:0;background:none;padding:10px 14px;min-height:44px}
+.sugg button:hover,.sugg button:focus{background:#e9f3f6}
+.sugg small{color:#5b6e75}
+.lang{display:flex;border:1px solid #2c6578;border-radius:10px;overflow:hidden}
+.lang button{border:0;background:none;color:var(--onm);min-width:48px;height:42px}
+.lang button[aria-pressed=true]{background:var(--on);color:var(--band)}
+.status{width:100%;font-size:13px;color:var(--onm);padding-bottom:6px}
+.status b{color:var(--on);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--acc)}
+.dot.live{background:var(--ok)}
+</style>
+<header>
+  <div class="wrap top">
+    <div class="brand">WORLD WEATHER<small id="tagline">O mundo inteiro. Todas as previsões. Uma única plataforma.</small></div>
+    <div class="search" role="search">
+      <input id="q" type="search" autocomplete="off" aria-label="Buscar cidade ou coordenada" placeholder="Buscar cidade, região ou lat,lon">
+      <div class="sugg" id="sugg" hidden></div>
+    </div>
+    <div class="lang" role="group" aria-label="Idioma">
+      <button id="lang-pt" aria-pressed="true">PT</button><button id="lang-en" aria-pressed="false">EN</button>
+    </div>
+    <div class="status" id="status"><span class="dot"></span>…</div>
+  </div>
+</header>
+
+<style>
+.hero{background:var(--band);color:var(--on);padding-bottom:34px}
+.hgrid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.place{font-size:clamp(32px,4.6vw,50px)}
+.place-sub{color:var(--onm);font-size:14px;margin-top:6px}
+.now{margin-top:22px}
+.big{font:800 clamp(64px,9vw,96px)/.9 Archivo,sans-serif}
+.nowl{color:var(--onm);font-size:14px;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+.kpi{background:var(--band2);border-radius:12px;padding:12px 14px}
+.kpi span{display:block;font-size:13px;color:var(--onm)}
+.kpi b{font:700 22px/1.2 Archivo,sans-serif}
+.agree{margin-top:14px;background:var(--band2);border-radius:12px;padding:12px 14px}
+.agree span{font-size:13px;color:var(--onm)}
+.meter{height:10px;border-radius:6px;background:#0a2a35;margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#ffd166 50%,var(--ok))}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;background:#0a2a35;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--onm);padding:0 14px;min-height:40px;border-radius:8px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--band);font-weight:600}
+#chart{height:400px;width:100%}
+@media(max-width:600px){#chart{height:320px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.legend button{display:flex;align-items:center;gap:6px;border:1px solid #2c6578;background:none;color:var(--on);border-radius:20px;padding:4px 10px;min-height:34px;font-size:13px}
+.legend button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+.legend i{width:10px;height:10px;border-radius:50%}
+.note{font-size:13px;color:var(--onm);margin-top:10px}
+</style>
+<section class="hero">
+  <div class="wrap hgrid">
+    <div>
+      <h1 class="place" id="place">…</h1>
+      <div class="place-sub" id="place-sub"></div>
+      <div class="now"><div class="big" id="nowT">–</div><div class="nowl" id="nowL"></div></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="agree"><span id="agreeL"></span><div class="meter"><i id="agreeBar" style="width:0"></i></div></div>
+    </div>
+    <div>
+      <div class="ctrls">
+        <div class="seg" id="vars" role="group" aria-label="Variável"></div>
+        <div class="seg" id="modes" role="group" aria-label="Modo de consolidação"></div>
+      </div>
+      <div id="chart" role="img" aria-label="Gráfico comparando os modelos"></div>
+      <div class="legend" id="legend"></div>
+      <div class="note" id="chartNote"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.why{padding-block:40px;border-bottom:1px solid var(--line)}
+.why .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.why .grid{grid-template-columns:minmax(0,1fr)}}
+.why p{margin:.6em 0;max-width:66ch}
+.why ul{margin:.4em 0;padding-inline-start:20px}
+.bars .row{display:grid;grid-template-columns:170px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bars .track{height:14px;background:var(--line);border-radius:7px;position:relative}
+.bars .track i{position:absolute;top:0;height:100%;border-radius:7px}
+.bars .zero{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);left:50%}
+.bars b{text-align:end;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:14px}
+</style>
+<section class="why">
+  <div class="wrap grid">
+    <div>
+      <h2 id="whyH">Por que os institutos discordam aqui?</h2>
+      <div id="whyText"></div>
+    </div>
+    <div>
+      <h3 id="biasH" style="font-size:20px">Viés de cada modelo frente ao consenso</h3>
+      <div class="sub" id="biasSub"></div>
+      <div class="bars" id="bias"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.models{padding-block:40px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td.n{text-align:end;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.badge{display:inline-block;font-size:12px;border-radius:6px;padding:1px 6px;background:#ffe3d8;color:#8a2a0b;margin-inline-start:6px}
+.badge.ok{background:#d9f5ea;color:#0d5a3e}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--band)}
+input[type=range]{width:110px;accent-color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
+@media(max-width:860px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.day{border:1px solid var(--line);border-radius:12px;padding:12px}
+.day h3{font-size:16px}
+.day .t{font:800 26px/1.1 Archivo,sans-serif;margin:6px 0}
+.day .t small{font:500 15px Inter,sans-serif;color:var(--mute)}
+.day div{font-size:13px;color:var(--mute)}
+.day .ag{height:6px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.day .ag i{display:block;height:100%;background:var(--band)}
+</style>
+<section class="models">
+  <div class="wrap">
+    <h2 id="daysH">Previsão consolidada, dia a dia</h2>
+    <div class="sub" id="daysSub"></div>
+    <div class="cards" id="days"></div>
+
+    <h2 id="tableH" style="margin-top:44px">Modelo a modelo</h2>
+    <div class="sub" id="tableSub"></div>
+    <div class="scroll" style="margin-top:12px"><table class="stack" id="mtable"></table></div>
+  </div>
+</section>
+
+<style>
+.mapsec{background:var(--band);color:var(--on);padding-block:40px}
+.mapsec .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:28px;align-items:center}
+@media(max-width:860px){.mapsec .grid{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;height:auto;display:block}
+#map .land{fill:#1b5367;stroke:#0e3a4a;stroke-width:.5}
+#map .sphere{fill:#0b2f3b}
+#map circle{cursor:pointer;stroke:#fff;stroke-width:1.5}
+#map text{fill:var(--on);font:600 12px Inter,sans-serif;paint-order:stroke;stroke:#0b2f3b;stroke-width:3px}
+.mapsec p{color:var(--onm)}
+.mleg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--onm)}
+.mleg i{flex:1;height:10px;border-radius:6px;background:linear-gradient(90deg,var(--acc),#ffd166,var(--ok))}
+</style>
+<section class="mapsec">
+  <div class="wrap grid">
+    <svg id="map" viewBox="0 0 960 500" role="img" aria-label="Mapa-múndi de concordância entre modelos"></svg>
+    <div>
+      <h2 id="mapH">Onde os modelos concordam</h2>
+      <p id="mapP"></p>
+      <div class="mleg"><span id="mlegLo">divergem</span><i></i><span id="mlegHi">concordam</span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.how{padding-block:40px}
+.how .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+@media(max-width:860px){.how .grid{grid-template-columns:minmax(0,1fr)}}
+.how p,.how li{max-width:66ch}
+.how dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:10px 0}
+.how dt{font-weight:600}
+.how dd{margin:0;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding-block:22px;color:var(--mute);font-size:13px}
+footer a{color:inherit}
+</style>
+<section class="how">
+  <div class="wrap grid">
+    <div>
+      <h2 id="howH">Como o consenso é calculado</h2>
+      <dl id="howDl"></dl>
+      <p id="howP"></p>
+    </div>
+    <div>
+      <h2 id="srcH">Origem dos dados</h2>
+      <p id="srcP"></p>
+      <ul id="srcL"></ul>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap" id="foot"></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.1/echarts.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script type="module">
+import { MODELS, consolidate, dailyFromSteps, agg, RAIN_THRESHOLD } from './consensus.js';
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const T = {
+  pt: {
+    tag: 'O mundo inteiro. Todas as previsões. Uma única plataforma.', ph: 'Buscar cidade, região ou lat,lon',
+    live: 'Dados ao vivo do Open-Meteo', snap: 'Instantâneo real de', snap2: 'Nesta página a rede externa é bloqueada; a versão do repositório busca ao vivo.',
+    temp: 'Temperatura', rain: 'Chuva', wind: 'Vento',
+    mean: 'Média', weighted: 'Ponderada', median: 'Mediana', consensus: 'Consenso',
+    nowL: 'consenso para as próximas horas', today: 'hoje', max: 'Máx.', min: 'Mín.', rain24: 'Chuva 24 h', prob: 'probabilidade', wind24: 'Vento máx. 24 h',
+    agree: 'Concordância entre modelos (temperatura, 48 h)', models: 'modelos', groups: 'grupos independentes',
+    band: 'Faixa: dispersão entre grupos (10º–90º percentil). Linha grossa: valor consolidado.',
+    whyH: 'Por que os institutos discordam aqui?', biasH: 'Viés de cada modelo frente ao consenso', biasSub: 'Diferença média de temperatura nos 5 dias, em °C',
+    daysH: 'Previsão consolidada, dia a dia', daysSub: 'Cada dia é consolidado a partir dos valores diários de cada modelo, não da média das médias.',
+    tableH: 'Modelo a modelo', tableSub: 'Desmarque um modelo para tirá-lo do cálculo. No modo ponderado, ajuste os pesos.',
+    th: ['Usar', 'Instituto', 'Modelo', 'Resolução', 'Execução (UTC)', 'Máx. dia 1', 'Chuva 5 dias', 'Desvio médio', 'Peso'],
+    stale: 'desatualizado', fresh: 'em dia', noRun: 'não informado',
+    mapH: 'Onde os modelos concordam', mlo: 'divergem', mhi: 'concordam',
+    mapP: 'Cada ponto mostra a concordância de temperatura nas próximas 48 h. Toque num ponto para abrir a cidade.',
+    howH: 'Como o consenso é calculado',
+    how: [['Média', 'Média aritmética dos grupos válidos.'], ['Ponderada', 'Peso por modelo. Sem histórico de verificação ainda, os pesos começam iguais e podem ser ajustados; no produto virão da tabela de verificação.'], ['Mediana', 'Valor central entre os grupos.'], ['Consenso', 'Média aparada: com 5 ou mais grupos, descarta o mais alto e o mais baixo. Mostra a faixa de dispersão e o índice de concordância.']],
+    howP: 'Regra científica: modelos que partem da mesma análise inicial contam como uma única opinião. ECMWF IFS e AIFS formam um só grupo; por isso 8 modelos viram 7 grupos independentes. Para chuva, a concordância mede quantos grupos preveem chuva (≥ 0,2 mm em 3 h ou ≥ 1 mm no dia).',
+    srcH: 'Origem dos dados',
+    srcP: 'Previsões via API do Open-Meteo (dados sob CC BY 4.0), que redistribui os modelos oficiais de cada instituto. Horários de execução lidos dos metadados de cada modelo.',
+    foot: 'Protótipo do WORLD WEATHER · dados meteorológicos por <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) · mapa: Natural Earth',
+    days: ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'],
+    searchSnap: 'Na versão hospedada a busca é mundial. Aqui, escolha uma das cidades do instantâneo:',
+    noRes: 'Nada encontrado.',
+  },
+  en: {
+    tag: 'The whole world. Every forecast. One platform.', ph: 'Search a city, region or lat,lon',
+    live: 'Live data from Open-Meteo', snap: 'Real snapshot from', snap2: 'This page blocks outside network calls; the repository version fetches live.',
+    temp: 'Temperature', rain: 'Rain', wind: 'Wind',
+    mean: 'Mean', weighted: 'Weighted', median: 'Median', consensus: 'Consensus',
+    nowL: 'consensus for the next hours', today: 'today', max: 'High', min: 'Low', rain24: 'Rain 24 h', prob: 'probability', wind24: 'Max wind 24 h',
+    agree: 'Model agreement (temperature, 48 h)', models: 'models', groups: 'independent groups',
+    band: 'Band: spread across groups (10th–90th percentile). Thick line: consolidated value.',
+    whyH: 'Why do the institutes disagree here?', biasH: 'Each model’s bias against the consensus', biasSub: 'Mean temperature difference over 5 days, in °C',
+    daysH: 'Consolidated forecast, day by day', daysSub: 'Each day is consolidated from each model’s daily values, not from an average of averages.',
+    tableH: 'Model by model', tableSub: 'Untick a model to drop it from the calculation. In weighted mode, adjust the weights.',
+    th: ['Use', 'Institute', 'Model', 'Resolution', 'Run (UTC)', 'Day 1 high', '5-day rain', 'Mean bias', 'Weight'],
+    stale: 'stale', fresh: 'up to date', noRun: 'not reported',
+    mapH: 'Where the models agree', mlo: 'disagree', mhi: 'agree',
+    mapP: 'Each dot shows temperature agreement over the next 48 h. Tap a dot to open that city.',
+    howH: 'How the consensus is calculated',
+    how: [['Mean', 'Arithmetic mean of the valid groups.'], ['Weighted', 'Per-model weights. With no verification history yet, weights start equal and can be adjusted; in the product they will come from the verification table.'], ['Median', 'Middle value across groups.'], ['Consensus', 'Trimmed mean: with 5 or more groups, the highest and lowest are dropped. Shows the spread band and the agreement index.']],
+    howP: 'Scientific rule: models that start from the same initial analysis count as one opinion. ECMWF IFS and AIFS form a single group, so 8 models become 7 independent groups. For rain, agreement measures how many groups forecast rain (≥ 0.2 mm in 3 h or ≥ 1 mm in a day).',
+    srcH: 'Data sources',
+    srcP: 'Forecasts through the Open-Meteo API (data under CC BY 4.0), which redistributes each institute’s official models. Run times read from each model’s metadata.',
+    foot: 'WORLD WEATHER prototype · weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0) · map: Natural Earth',
+    days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    searchSnap: 'The hosted version searches worldwide. Here, pick one of the snapshot cities:',
+    noRes: 'Nothing found.',
+  },
+};
+
+const S = {
+  lang: 'pt', variable: 'temp', mode: 'consensus', live: false, snap: null, city: null,
+  enabled: Object.fromEntries(MODELS.map(m => [m.id, true])),
+  weights: Object.fromEntries(MODELS.map(m => [m.id, 1])),
+  meta: {}, fetched: null, cities: [],
+};
+try { const l = localStorage.getItem('ww-lang'); if (l === 'en') S.lang = 'en'; } catch {}
+const t = k => T[S.lang][k];
+const UNIT = { temp: '°C', rain: 'mm', wind: 'km/h' };
+const VARS = ['temp', 'rain', 'wind'];
+const API_VARS = { temp: 'temperature_2m', rain: 'precipitation', wind: 'wind_speed_10m' };
+const fmt = (v, d = 0) => v == null ? '–' : v.toLocaleString(S.lang === 'pt' ? 'pt-BR' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------- dados ----------
+function fromSnapshot(c) {
+  const s = {};
+  for (const m of MODELS) {
+    const [a, b, w] = c.s[m.id].map(str => str.split(',').map(x => x === '' ? null : +x / 10));
+    s[m.id] = { temp: a, rain: b, wind: w };
+  }
+  return { name: c.n, cc: c.cc, lat: c.la, lon: c.lo, tz: c.tz, t0: c.t0, s };
+}
+async function fetchLive(lat, lon, name, cc, tz0) {
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${Object.values(API_VARS).join(',')}&models=${MODELS.map(m => m.id).join(',')}&forecast_days=5&temporal_resolution=hourly_3&timezone=auto`;
+  const r = await fetch(u, { signal: AbortSignal.timeout(6000) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.reason);
+  const s = {};
+  for (const m of MODELS) s[m.id] = Object.fromEntries(VARS.map(v => [v, (j.hourly[API_VARS[v] + '_' + m.id] || []).map(x => x ?? null)]));
+  return { name, cc, lat, lon, tz: j.timezone || tz0, t0: j.hourly.time[0], s };
+}
+async function fetchMeta() {
+  const out = {};
+  await Promise.all(MODELS.map(async m => {
+    try { const j = await (await fetch(`https://api.open-meteo.com/data/${m.meta}/static/meta.json`, { signal: AbortSignal.timeout(5000) })).json(); out[m.id] = { run: j.last_run_initialisation_time, upd: j.update_interval_seconds }; } catch {}
+  }));
+  return out;
+}
+
+// ---------- cálculo ----------
+const activeModels = () => MODELS.filter(m => S.enabled[m.id]);
+function slice(city, v, i) { return Object.fromEntries(MODELS.map(m => [m.id, city.s[m.id][v][i]])); }
+function stepCons(city, v, i, mode = S.mode) {
+  return consolidate(slice(city, v, i), { mode, weights: S.weights, kind: v, rainThreshold: RAIN_THRESHOLD.step, models: activeModels() });
+}
+const nSteps = city => city.s[MODELS[0].id].temp.length;
+function series(city, v) { const out = []; for (let i = 0; i < nSteps(city); i++) out.push(stepCons(city, v, i)); return out; }
+function dailyCons(city) {
+  const per = {};
+  for (const m of MODELS) {
+    const s = city.s[m.id];
+    per[m.id] = { tmax: dailyFromSteps(s.temp).map(agg.max), tmin: dailyFromSteps(s.temp).map(agg.min), rain: dailyFromSteps(s.rain).map(agg.sum), wind: dailyFromSteps(s.wind).map(agg.max) };
+  }
+  const days = per[MODELS[0].id].tmax.length, out = [];
+  const opt = k => ({ mode: S.mode, weights: S.weights, models: activeModels(), kind: k });
+  for (let d = 0; d < days; d++) {
+    const pick = k => Object.fromEntries(MODELS.map(m => [m.id, per[m.id][k][d]]));
+    out.push({
+      tmax: consolidate(pick('tmax'), opt('temp')), tmin: consolidate(pick('tmin'), opt('temp')),
+      rain: consolidate(pick('rain'), { ...opt('rain'), rainThreshold: RAIN_THRESHOLD.day }), wind: consolidate(pick('wind'), opt('wind')),
+    });
+  }
+  return { out, per };
+}
+const stepTime = (city, i) => new Date(Date.parse(city.t0 + 'Z') + i * 3 * 3600e3);
+function nowIndex(city) {
+  const ref = S.live ? new Date() : new Date(S.fetched);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: city.tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(ref).map(x => [x.type, x.value]));
+  const local = Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}Z`);
+  const i = Math.ceil((local - Date.parse(city.t0 + 'Z')) / (3 * 3600e3));
+  return Math.max(0, Math.min(nSteps(city) - 1, i));
+}
+const label = (city, i) => { const d = stepTime(city, i); return `${t('days')[d.getUTCDay()]} ${d.getUTCDate()} · ${d.getUTCHours()}h`; };
+function agreement48(city) {
+  const i0 = nowIndex(city), a = [];
+  for (let i = i0; i < Math.min(i0 + 16, nSteps(city)); i++) { const c = stepCons(city, 'temp', i); if (c) a.push(c.agreement); }
+  return a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
+}
+
+// ---------- render ----------
+let chart;
+function renderStatic() {
+  document.documentElement.lang = S.lang === 'pt' ? 'pt-BR' : 'en';
+  $('tagline').textContent = t('tag'); $('q').placeholder = t('ph');
+  $('lang-pt').setAttribute('aria-pressed', S.lang === 'pt'); $('lang-en').setAttribute('aria-pressed', S.lang === 'en');
+  for (const k of ['whyH', 'biasH', 'biasSub', 'daysH', 'daysSub', 'tableH', 'tableSub', 'mapH', 'mapP', 'howH', 'howP', 'srcH', 'srcP']) $(k).textContent = t(k);
+  $('mlegLo').textContent = t('mlo'); $('mlegHi').textContent = t('mhi');
+  $('howDl').innerHTML = t('how').map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('foot').innerHTML = t('foot');
+  $('srcL').innerHTML = [...new Set(MODELS.map(m => m.inst))].map(i => `<li>${i}: ${MODELS.filter(m => m.inst === i).map(m => m.name).join(', ')}</li>`).join('');
+  $('vars').innerHTML = VARS.map(v => `<button data-v="${v}" aria-pressed="${S.variable === v}">${t(v)}</button>`).join('');
+  $('modes').innerHTML = ['mean', 'weighted', 'median', 'consensus'].map(m => `<button data-m="${m}" aria-pressed="${S.mode === m}">${t(m)}</button>`).join('');
+  const when = new Date(S.fetched);
+  const ws = when.toLocaleString(S.lang === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+  $('status').innerHTML = S.live ? `<span class="dot live"></span><b>${t('live')}</b>` : `<span class="dot"></span><b>${t('snap')} ${esc(ws)} (Brasília)</b> · ${t('snap2')}`;
+}
+
+function render() {
+  const c = S.city; if (!c) return;
+  renderStatic();
+  $('place').textContent = c.name;
+  $('place-sub').textContent = `${c.cc ? c.cc + ' · ' : ''}${c.lat.toFixed(2)}, ${c.lon.toFixed(2)} · ${c.tz}`;
+  const i0 = nowIndex(c), cur = stepCons(c, 'temp', i0);
+  $('nowT').textContent = cur ? `${fmt(cur.value)}°` : '–';
+  $('nowL').innerHTML = `${t('nowL')}<br>${esc(label(c, i0))} · ${cur?.nModels ?? 0} ${t('models')}, ${cur?.nGroups ?? 0} ${t('groups')}`;
+  const { out: daily, per } = dailyCons(c);
+  let r24 = 0, rp = 0, w24 = 0;
+  for (let i = i0; i < Math.min(i0 + 8, nSteps(c)); i++) { const r = stepCons(c, 'rain', i); const w = stepCons(c, 'wind', i); if (r) { r24 += r.value; rp = Math.max(rp, r.rainProb); } if (w) w24 = Math.max(w24, w.value); }
+  $('kpis').innerHTML = [
+    [`${t('max')} / ${t('min')} ${t('today')}`, `${fmt(daily[0]?.tmax?.value)}° / ${fmt(daily[0]?.tmin?.value)}°`],
+    [t('rain24'), `${fmt(r24, 1)} mm · ${fmt(rp * 100)}%`],
+    [t('wind24'), `${fmt(w24)} km/h`],
+    [t(S.mode), `${MODELS.length - activeModels().length ? activeModels().length + '/' + MODELS.length : MODELS.length} ${t('models')}`],
+  ].map(([a, b]) => `<div class="kpi"><span>${a}</span><b>${b}</b></div>`).join('');
+  const ag = agreement48(c);
+  $('agreeL').textContent = `${t('agree')}: ${ag ?? '–'}/100`;
+  $('agreeBar').style.width = (ag ?? 0) + '%';
+  drawChart(c);
+  renderWhy(c, i0);
+  renderDays(c, daily);
+  renderTable(c, per);
+  drawMap();
+}
+
+function drawChart(c) {
+  if (!window.echarts) return;
+  chart ??= echarts.init($('chart'), null, { renderer: 'canvas' });
+  const v = S.variable, n = nSteps(c), xs = Array.from({ length: n }, (_, i) => label(c, i));
+  const cons = series(c, v);
+  const ser = activeModels().map(m => ({
+    name: `${m.inst} ${m.name}`, type: v === 'rain' ? 'bar' : 'line', data: c.s[m.id][v], showSymbol: false, smooth: v !== 'rain',
+    lineStyle: { width: 1.4, color: m.color }, itemStyle: { color: m.color }, barGap: '0%', connectNulls: false, z: 2,
+  }));
+  if (v !== 'rain') {
+    ser.unshift(
+      { name: 'p10', type: 'line', data: cons.map(x => x?.p10 ?? null), stack: 'band', lineStyle: { opacity: 0 }, showSymbol: false, silent: true },
+      { name: 'band', type: 'line', data: cons.map(x => x ? x.p90 - x.p10 : null), stack: 'band', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(255,255,255,.16)' }, showSymbol: false, silent: true },
+    );
+  }
+  ser.push({ name: t(S.mode), type: 'line', data: cons.map(x => x ? +(v === 'rain' ? x.value : x.value).toFixed(1) : null), showSymbol: false, smooth: true, lineStyle: { width: 4, color: '#ffffff' }, itemStyle: { color: '#ffffff' }, z: 5 });
+  const i0 = nowIndex(c);
+  chart.setOption({
+    animation: false, backgroundColor: 'transparent',
+    grid: { left: 44, right: 12, top: 18, bottom: 54 },
+    tooltip: { trigger: 'axis', valueFormatter: x => x == null ? '–' : `${fmt(+x, 1)} ${UNIT[v]}`, backgroundColor: '#0b2f3b', borderColor: '#2c6578', textStyle: { color: '#eef6f8' },
+      formatter: ps => `<b>${esc(ps[0].axisValue)}</b><br>` + ps.filter(p => p.seriesName !== 'p10' && p.seriesName !== 'band').map(p => `${p.marker}${esc(p.seriesName)}: <b>${p.value == null ? '–' : fmt(+p.value, 1)}</b> ${UNIT[v]}`).join('<br>') },
+    xAxis: { type: 'category', data: xs, axisLabel: { color: '#a9c7d0', interval: $('chart').clientWidth < 600 ? 15 : 7 }, axisLine: { lineStyle: { color: '#2c6578' } } },
+    yAxis: { type: 'value', name: UNIT[v], nameTextStyle: { color: '#a9c7d0' }, axisLabel: { color: '#a9c7d0' }, splitLine: { lineStyle: { color: '#1d5062' } }, scale: v === 'temp' },
+    dataZoom: [{ type: 'inside' }],
+    series: ser.map((s, k) => k === ser.length - 1 ? { ...s, markLine: { silent: true, symbol: 'none', label: { show: false }, lineStyle: { color: '#ff6a3d', type: 'dashed' }, data: [{ xAxis: i0 }] } } : s),
+  }, true);
+  $('legend').innerHTML = MODELS.map(m => `<button data-model="${m.id}" aria-pressed="${S.enabled[m.id]}"><i style="background:${m.color}"></i>${m.inst} ${m.name}</button>`).join('');
+  $('chartNote').textContent = (v === 'rain' ? '' : t('band') + ' ') + (S.lang === 'pt' ? 'Linha laranja: agora.' : 'Orange line: now.');
+}
+
+function renderWhy(c, i0) {
+  const pt = S.lang === 'pt';
+  const n = nSteps(c);
+  let worst = { i: i0, s: 0 };
+  for (let i = i0; i < n; i++) { const x = stepCons(c, 'temp', i); if (x && x.spread > worst.s) worst = { i, s: x.spread }; }
+  const early = [], late = [];
+  for (let i = i0; i < n; i++) { const x = stepCons(c, 'temp', i); if (x) (i - i0 < 16 ? early : late).push(x.spread); }
+  const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+  const bias = MODELS.map(m => { const d = []; for (let i = 0; i < n; i++) { const v = c.s[m.id].temp[i], k = stepCons(c, 'temp', i, 'consensus'); if (v != null && k) d.push(v - k.value); } return { m, b: avg(d) }; });
+  const sorted = [...bias].sort((a, b) => b.b - a.b), warm = sorted[0], cold = sorted[sorted.length - 1];
+  const rainS = []; for (let i = i0; i < Math.min(i0 + 16, n); i++) { const r = stepCons(c, 'rain', i); if (r) rainS.push(r.rainProb); }
+  const split = rainS.filter(p => p > 0.25 && p < 0.75).length;
+  const missing = MODELS.filter(m => c.s[m.id].temp.slice(-4).every(v => v == null));
+  const L = [];
+  L.push(pt ? `A maior divergência de temperatura aparece em <b>${esc(label(c, worst.i))}</b>, com desvio-padrão de ${fmt(worst.s, 1)} °C entre os grupos de modelos.` : `The largest temperature disagreement is at <b>${esc(label(c, worst.i))}</b>, with a standard deviation of ${fmt(worst.s, 1)} °C across model groups.`);
+  if (late.length && avg(late) > avg(early) * 1.15) L.push(pt ? `A dispersão cresce com o horizonte: ${fmt(avg(early), 1)} °C nas primeiras 48 h contra ${fmt(avg(late), 1)} °C depois. É o comportamento esperado de uma atmosfera caótica.` : `Spread grows with lead time: ${fmt(avg(early), 1)} °C in the first 48 h versus ${fmt(avg(late), 1)} °C after that, as expected in a chaotic atmosphere.`);
+  else L.push(pt ? `A dispersão não cresce muito com o horizonte (${fmt(avg(early), 1)} → ${fmt(avg(late), 1)} °C), sinal de um padrão de tempo bem definido.` : `Spread barely grows with lead time (${fmt(avg(early), 1)} → ${fmt(avg(late), 1)} °C), a sign of a well-defined weather pattern.`);
+  L.push(pt ? `<b>${warm.m.inst} ${warm.m.name}</b> é o mais quente (${fmt(warm.b, 1)} °C acima do consenso) e <b>${cold.m.inst} ${cold.m.name}</b> o mais frio (${fmt(cold.b, 1)} °C). Diferenças assim costumam vir da resolução (modelos regionais de alta resolução enxergam relevo e brisa marítima que os globais suavizam) e da forma como cada modelo trata nuvens e a camada próxima ao solo.` : `<b>${warm.m.inst} ${warm.m.name}</b> runs warmest (${fmt(warm.b, 1)} °C above consensus) and <b>${cold.m.inst} ${cold.m.name}</b> coldest (${fmt(cold.b, 1)} °C). Gaps like these usually come from resolution (high-resolution regional models resolve terrain and sea breezes that global models smooth out) and from how each model handles clouds and the boundary layer.`);
+  if (split) L.push(pt ? `Para chuva, os grupos ficam divididos em ${split} dos próximos 16 intervalos de 3 h: nesses horários, trate a previsão de chuva como incerta.` : `For rain, groups are split in ${split} of the next 16 three-hour steps: treat rain in those hours as uncertain.`);
+  if (missing.length) L.push(pt ? `${missing.map(m => m.inst + ' ' + m.name).join(', ')} não cobre o fim do período: o consolidado ali usa menos modelos.` : `${missing.map(m => m.inst + ' ' + m.name).join(', ')} does not cover the end of the period, so the consolidated value there uses fewer models.`);
+  $('whyText').innerHTML = L.map(x => `<p>${x}</p>`).join('');
+  const mx = Math.max(1, ...bias.map(b => Math.abs(b.b)));
+  $('bias').innerHTML = bias.map(({ m, b }) => {
+    const w = Math.abs(b) / mx * 50, left = b < 0 ? 50 - w : 50;
+    return `<div class="row"><span><span class="sw" style="background:${m.color}"></span>${m.inst} ${m.name.split(' ')[0]}</span><div class="track"><i style="left:${left}%;width:${w}%;background:${m.color}"></i><span class="zero"></span></div><b>${b > 0 ? '+' : ''}${fmt(b, 1)}</b></div>`;
+  }).join('');
+}
+
+function renderDays(c, daily) {
+  $('days').innerHTML = daily.map((d, k) => {
+    const dt = stepTime(c, k * 8);
+    const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
+    return `<div class="day"><h3>${t('days')[dt.getUTCDay()]} ${dt.getUTCDate()}</h3>
+      <div class="t">${fmt(d.tmax?.value)}° <small>${fmt(d.tmin?.value)}°</small></div>
+      <div>${t('rain')}: ${fmt(d.rain?.value, 1)} mm · ${fmt((d.rain?.rainProb ?? 0) * 100)}%</div>
+      <div>${t('wind')}: ${fmt(d.wind?.value)} km/h</div>
+      <div>${S.lang === 'pt' ? 'Concordância' : 'Agreement'} ${ag ?? '–'}/100</div><div class="ag"><i style="width:${ag ?? 0}%"></i></div></div>`;
+  }).join('');
+}
+
+function renderTable(c, per) {
+  const ref = (S.live ? Date.now() : Date.parse(S.fetched)) / 1000;
+  const n = nSteps(c);
+  const head = `<thead><tr>${t('th').map((h, k) => k === 8 && S.mode !== 'weighted' ? '' : `<th>${h}</th>`).join('')}</tr></thead>`;
+  const rows = MODELS.map(m => {
+    const meta = S.meta[m.id];
+    let run = t('noRun'), badge = '';
+    if (meta?.run) {
+      run = new Date(meta.run * 1000).toISOString().slice(0, 16).replace('T', ' ');
+      const stale = ref - meta.run > (meta.upd || 21600) * 2 + 6 * 3600;
+      badge = `<span class="badge ${stale ? '' : 'ok'}">${stale ? t('stale') : t('fresh')}</span>`;
+    }
+    const d = []; for (let i = 0; i < n; i++) { const v = c.s[m.id].temp[i], k = stepCons(c, 'temp', i, 'consensus'); if (v != null && k) d.push(Math.abs(v - k.value)); }
+    const mad = d.length ? d.reduce((s, x) => s + x, 0) / d.length : null;
+    const rain5 = per[m.id].rain.reduce((s, x) => x == null ? s : (s ?? 0) + x, null);
+    return `<tr><td><input type="checkbox" data-use="${m.id}" ${S.enabled[m.id] ? 'checked' : ''} aria-label="${m.inst} ${m.name}"></td>
+      <td><span class="sw" style="background:${m.color}"></span>${m.inst}</td><td>${m.name}</td><td>${m.res}</td><td>${run}${badge}</td>
+      <td class="n">${fmt(per[m.id].tmax[0], 1)} °C</td><td class="n">${fmt(rain5, 1)} mm</td><td class="n">${fmt(mad, 1)} °C</td>
+      ${S.mode === 'weighted' ? `<td><input type="range" min="0" max="2" step="0.1" value="${S.weights[m.id]}" data-w="${m.id}" aria-label="Peso ${m.name}"> ${fmt(S.weights[m.id], 1)}</td>` : ''}</tr>`;
+  }).join('');
+  $('mtable').innerHTML = head + `<tbody>${rows}</tbody>`;
+}
+
+// ---------- mapa ----------
+let land = null;
+function drawMap() {
+  if (!window.d3 || !land) return;
+  const svg = d3.select('#map'), proj = d3.geoNaturalEarth1().fitSize([960, 500], { type: 'Sphere' }), path = d3.geoPath(proj);
+  const col = a => d3.interpolateRgbBasis(['#ff6a3d', '#ffd166', '#2fbf8a'])(Math.max(0, Math.min(1, (a ?? 0) / 100)));
+  const pts = [...S.cities]; if (S.city && !pts.some(p => p.name === S.city.name)) pts.push(S.city);
+  svg.html('');
+  svg.append('path').attr('class', 'sphere').attr('d', path({ type: 'Sphere' }));
+  svg.append('path').attr('class', 'land').attr('d', path(land));
+  for (const p of pts) {
+    const [x, y] = proj([p.lon, p.lat]), a = agreement48(p), g = svg.append('g');
+    g.append('circle').attr('cx', x).attr('cy', y).attr('r', p === S.city ? 11 : 8).attr('fill', col(a)).attr('tabindex', 0).attr('role', 'button').attr('aria-label', `${p.name}: ${a}/100`)
+      .on('click', () => select(p)).on('keydown', e => { if (e.key === 'Enter') select(p); });
+    g.append('text').attr('x', x + 13).attr('y', y + 4).text(`${p.name} · ${a ?? '–'}`);
+  }
+}
+
+// ---------- busca ----------
+let qTimer;
+async function search(q) {
+  const box = $('sugg');
+  q = q.trim(); if (!q) { box.hidden = true; return; }
+  const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  let items = [];
+  if (S.live) {
+    if (ll) items = [{ name: `${(+ll[1]).toFixed(2)}, ${(+ll[2]).toFixed(2)}`, cc: '', lat: +ll[1], lon: +ll[2], sub: S.lang === 'pt' ? 'Coordenada' : 'Coordinate' }];
+    else {
+      try {
+        const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${S.lang}`)).json();
+        items = (j.results || []).map(r => ({ name: r.name, cc: r.country_code, lat: r.latitude, lon: r.longitude, tz: r.timezone, sub: [r.admin1, r.country].filter(Boolean).join(', ') }));
+      } catch {}
+    }
+    box.innerHTML = items.length ? items.map((r, k) => `<button data-k="${k}">${esc(r.name)} <small>${esc(r.sub || '')}</small></button>`).join('') : `<button disabled>${t('noRes')}</button>`;
+  } else {
+    items = S.cities.filter(c => c.name.toLowerCase().includes(q.toLowerCase()));
+    if (!items.length) items = S.cities;
+    box.innerHTML = `<button disabled><small>${t('searchSnap')}</small></button>` + items.map((r, k) => `<button data-k="${k}">${esc(r.name)} <small>${esc(r.cc)}</small></button>`).join('');
+  }
+  box.hidden = false;
+  box.onclick = async e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    const it = items[+b.dataset.k]; box.hidden = true; $('q').value = '';
+    if (S.live && !it.s) { try { select(await fetchLive(it.lat, it.lon, it.name, it.cc, it.tz)); } catch {} }
+    else select(it);
+  };
+}
+
+function select(city) {
+  S.city = city;
+  try { history.replaceState(null, '', '#' + city.name.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()); } catch {}
+  render();
+}
+
+// ---------- eventos ----------
+$('q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => search(e.target.value), 250); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Escape') $('sugg').hidden = true; });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) $('sugg').hidden = true; });
+$('lang-pt').onclick = () => { S.lang = 'pt'; try { localStorage.setItem('ww-lang', 'pt'); } catch {} render(); };
+$('lang-en').onclick = () => { S.lang = 'en'; try { localStorage.setItem('ww-lang', 'en'); } catch {} render(); };
+$('vars').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { S.variable = b.dataset.v; render(); } };
+$('modes').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { S.mode = b.dataset.m; render(); } };
+$('legend').onclick = e => { const b = e.target.closest('[data-model]'); if (b) { const id = b.dataset.model; if (activeModels().length > 1 || !S.enabled[id]) { S.enabled[id] = !S.enabled[id]; render(); } } };
+$('mtable').addEventListener('change', e => {
+  const u = e.target.dataset.use, w = e.target.dataset.w;
+  if (u) { if (activeModels().length > 1 || e.target.checked) S.enabled[u] = e.target.checked; render(); }
+  if (w) { S.weights[w] = +e.target.value; render(); }
+});
+new ResizeObserver(() => chart?.resize()).observe($('chart'));
+
+// ---------- início ----------
+async function boot() {
+  const [snap, topo] = await Promise.all([fetch('snapshot.json').then(r => r.json()), fetch('land-110m.json').then(r => r.json()).catch(() => null)]);
+  if (topo && window.topojson) land = topojson.feature(topo, topo.objects.land);
+  S.snap = snap; S.fetched = snap.fetched;
+  S.cities = snap.cities.map(fromSnapshot);
+  S.meta = Object.fromEntries(Object.entries(snap.meta || {}).map(([k, v]) => [k, { run: v.run, upd: v.upd }]));
+  const hash = location.hash.slice(1);
+  const byHash = S.cities.find(c => c.name.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() === hash);
+  select(byHash || S.cities[0]);
+  // tenta modo ao vivo (funciona fora da página hospedada, onde a rede não é bloqueada)
+  try {
+    const live = await fetchLive(S.city.lat, S.city.lon, S.city.name, S.city.cc, S.city.tz);
+    const meta = await fetchMeta();
+    S.live = true; S.fetched = new Date().toISOString(); S.meta = meta;
+    S.cities = await Promise.all(S.cities.map(c => c.name === live.name ? live : fetchLive(c.lat, c.lon, c.name, c.cc, c.tz).catch(() => c)));
+    select(S.cities.find(c => c.name === live.name));
+  } catch { /* segue com o instantâneo */ }
+}
+boot();
+}
+</script>
+</body>
+</html>

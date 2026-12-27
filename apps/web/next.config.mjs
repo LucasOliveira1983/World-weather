@@ -1,0 +1,7 @@
+/** O navegador só fala com a nossa API; chaves de provedores nunca chegam aqui. */
+const nextConfig = {
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:8000"}/:path*` }];
+  },
+};
+export default nextConfig;

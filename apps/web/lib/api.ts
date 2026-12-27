@@ -1,0 +1,36 @@
+// Tipos e chamadas da API pública (apps/api). O navegador acessa /api/*,
+// que o Next.js reencaminha para o backend: nenhuma chave fica no cliente.
+
+export type Mode = "mean" | "weighted" | "median" | "consensus";
+export type Variable = "temp" | "rain" | "wind";
+
+export interface Place { name: string; lat: number; lon: number; country_code?: string; admin1?: string; country?: string; timezone?: string }
+
+export interface Consolidated {
+  value: number; agreement: number; spread: number; p10: number; p90: number;
+  min: number; max: number; n_models: number; n_groups: number; rain_prob: number | null;
+}
+
+export interface ModelSeries {
+  id: string; institute: string; name: string; group: string; resolution: string; kind: string;
+  run_time: string | null; source: string; values: Record<Variable, (number | null)[]>;
+}
+
+export interface Compare {
+  location: { lat: number; lon: number; timezone: string };
+  step_hours: number; times: string[]; mode: Mode;
+  models: ModelSeries[]; unavailable: Record<string, string>;
+  consolidated: Record<Variable, (Consolidated | null)[]>;
+  attribution: string[];
+}
+
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(`/api${path}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `HTTP ${r.status}`);
+  return r.json();
+}
+
+export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=${encodeURIComponent(q)}&lang=${lang}`);
+
+export const compare = (p: Place, mode: Mode, models?: string[]) =>
+  get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}${models ? `&models=${models.join(",")}` : ""}`);

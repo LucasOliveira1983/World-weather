@@ -1,0 +1,20 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="WW_", extra="ignore")
+
+    # Chaves e URLs ficam só no servidor (nunca no navegador).
+    open_meteo_url: str = "https://api.open-meteo.com"
+    open_meteo_geocoding_url: str = "https://geocoding-api.open-meteo.com"
+    open_meteo_api_key: str | None = None  # plano comercial ou instância própria
+    nws_user_agent: str = "WORLD WEATHER (contato@exemplo.org)"
+    database_url: str = "postgresql://ww:ww@localhost:5432/worldweather"
+    redis_url: str | None = None
+    forecast_cache_seconds: int = 1800
+    geocode_cache_seconds: int = 86400
+    daily_upstream_budget: int = 8000  # margem abaixo do limite gratuito de 10.000/dia
+    cors_origins: list[str] = ["http://localhost:3000"]
+
+
+settings = Settings()

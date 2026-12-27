@@ -1,0 +1,41 @@
+# Ambiente local completo: banco geoespacial, fila, API, workers e web.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment: { POSTGRES_USER: ww, POSTGRES_PASSWORD: ww, POSTGRES_DB: worldweather }
+    ports: ["5432:5432"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ww"], interval: 5s, retries: 10 }
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      WW_DATABASE_URL: postgresql://ww:ww@db:5432/worldweather
+      WW_REDIS_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
+
+  worker:
+    build: ./apps/api
+    command: celery -A workers.tasks worker -B --loglevel=info
+    env_file: .env
+    environment:
+      WW_DATABASE_URL: postgresql://ww:ww@db:5432/worldweather
+      WW_REDIS_URL: redis://redis:6379/0
+    depends_on: [api]
+
+  web:
+    build: ./apps/web
+    environment: { API_URL: http://api:8000 }
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+volumes:
+  dbdata:
