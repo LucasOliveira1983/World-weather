@@ -16,28 +16,28 @@ O WORLD WEATHER compara lado a lado as previsões de vários institutos de meteo
 
 O símbolo são **seis círculos em degradê ao redor de um círculo branco**. Cada círculo é um instituto; o centro é a previsão que nasce da comparação. O lado turquesa de cada círculo aponta, em geral, para o centro: as fontes convergem.
 
-**Construção** (medida no arquivo original, 3166 × 3314 px):
+**Construção** (arquivo do Figma, `docs/marca/original-figma.svg`, 1583 × 1657):
 
-- Seis círculos de raio 464, em hexágono, a ~1035 do centro.
-- Degradê linear de `brand-teal` #00C8B3 a `brand-blue` #0F74D0, de borda a borda; o ângulo varia por círculo (0°, 90°, 140°, 209°, 239° e 299°, a partir da direita, no sentido anti-horário).
-- Círculo central do mesmo tamanho, branco, com anel de 15 em `ink` (#0B1B2A).
-- Sombra: preto a 25%, deslocada 26 para baixo, desfoque 10. Só na versão completa.
+- Seis círculos de raio ~232 em hexágono, a ~520 do centro (794,8; 788,4).
+- Degradê linear de `brand-teal` #00C8B3 a `brand-blue` #0F73D0, de borda a borda, com um ângulo próprio em cada círculo (o do arquivo).
+- Círculo central do mesmo tamanho, branco, sem contorno.
+- Sombra discreta: azul-marinho (#0B1B2A) a 20%, 12 para baixo, desfoque 10. É ela que desenha o círculo branco sobre fundo branco.
 
 **Versões** (grupo de assets Logos):
 
 | Arquivo | Quando usar |
 | --- | --- |
-| `logo.svg` | Peças grandes sobre fundo claro: apresentações, redes sociais, impressos. Com sombra. |
-| `logo-sem-sombra.svg` | Interface: cabeçalho do site (44px; 40px no celular), qualquer fundo, claro ou escuro. |
-| `logo-icone-pequeno.svg` | Abaixo de 48px: favicon e aba do navegador. Anel central mais grosso para continuar visível. |
-| `icone-app-512.png` | Ícone do app (Android, iPhone, iPad), sobre fundo branco com margem de segurança. |
+| `logo.svg` | Padrão: cabeçalho do site (44px; 40px no celular), apresentações, redes sociais, impressos. Com a sombra discreta. |
+| `logo-sem-sombra.svg` | Quando a sombra não pode ser usada (bordados, gravações, uma cor só de fundo escuro). |
+| `logo-icone-pequeno.svg` | Abaixo de 48px: favicon e aba do navegador. Sem sombra e com margem menor. |
+| `icone-app-512.png` | Ícone do app (Android, iPhone, iPad), sobre `surface-2` (#EEF3F7) para o centro branco aparecer, com margem de segurança. |
 | `logo-1024.png` | Quando só se aceita imagem rasterizada. |
 
 **Regras de uso**
 
 - Área de proteção: metade do diâmetro de um círculo em volta do símbolo.
 - Tamanho mínimo: 16px (com `logo-icone-pequeno.svg`).
-- Não recolorir, não trocar o degradê, não girar, não esticar, não pôr texto dentro do círculo central, não aplicar sobre fotos agitadas.
+- Não recolorir, não trocar o degradê, não girar, não esticar, não pôr texto dentro do círculo central, não aplicar sobre fotos agitadas, não reforçar a sombra.
 - No tema escuro o símbolo é o mesmo: o centro branco é o que faz ele aparecer.
 
 **Nome**: `WORLD WEATHER`, em caixa alta, Plus Jakarta Sans 800, em uma só cor (`ink`), à direita do símbolo, estilo `wordmark`. A frase "O mundo inteiro. Todas as previsões. Uma única plataforma." vai embaixo, em Roboto 12px, `muted`.
@@ -46,7 +46,7 @@ O símbolo são **seis círculos em degradê ao redor de um círculo branco**. C
 
 A paleta vem do logo: o degradê **turquesa → azul** é a marca; o resto é um azul-marinho profundo para texto e fundos escuros, cinzas azulados para superfícies, e poucos sinais.
 
-**Marca** (iguais nos dois temas): `brand-teal` #00C8B3 e `brand-blue` #0F74D0. O degradê aparece no logo e no filete de 3px no topo da página, e em nenhum outro lugar. Turquesa nunca é texto (2:1 sobre branco).
+**Marca** (iguais nos dois temas): `brand-teal` #00C8B3 e `brand-blue` #0F73D0. O degradê aparece no logo e no filete de 3px no topo da página, e em nenhum outro lugar. Turquesa nunca é texto (2:1 sobre branco).
 
 **Semânticas** (mudam com o tema):
 
@@ -60,7 +60,7 @@ A paleta vem do logo: o degradê **turquesa → azul** é a marca; o resto é um
 | `line-strong` | #8396A8 | #56748F | Bordas de controles (3:1) |
 | `ink` | #0B1B2A | #EAF2F8 | Texto principal |
 | `muted` | #52667A | #9BB0C2 | Texto secundário |
-| `primary` | #0F74D0 | #4FA8F5 | Ações, seleção, links, foco |
+| `primary` | #0F73D0 | #4FA8F5 | Ações, seleção, links, foco |
 | `on-primary` | #FFFFFF | #06182A | Texto sobre `primary` |
 
 **Sinais**: concordância alta, média e baixa (`good`, `mid`, `low`); selos "em dia" (`success` sobre `success-bg`) e "atrasado" (`warning` sobre `warning-bg`); `now` para a linha "agora" do gráfico; `star` para favoritos; `warning-solid` para a faixa "sem internet". A cor nunca carrega a informação sozinha: a concordância sempre vem com número e palavra ("65/100 · média"), e os selos têm texto.

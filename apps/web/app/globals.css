@@ -11,7 +11,7 @@
 :root {
   /* Marca (iguais nos dois temas) */
   --ww-teal: #00c8b3;
-  --ww-blue: #0f74d0;
+  --ww-blue: #0f73d0;
   --ww-gradient: linear-gradient(135deg, var(--ww-teal) 0%, var(--ww-blue) 100%);
 
   /* Semânticos — tema claro */
@@ -23,7 +23,7 @@
   --ww-line-strong: #8396a8;
   --ww-ink: #0b1b2a;
   --ww-muted: #52667a;
-  --ww-primary: #0f74d0;
+  --ww-primary: #0f73d0;
   --ww-primary-hover: #0b5daa;
   --ww-on-primary: #ffffff;
 
