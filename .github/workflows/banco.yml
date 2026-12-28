@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - run: pip install -r requirements-worker.txt
+      - name: Diagnóstico da conexão (não mostra a senha)
+        run: python scripts/check_db_url.py
       - name: Migrações
         run: python scripts/migrate.py
       - name: Pontos monitorados
