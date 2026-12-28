@@ -23,6 +23,16 @@ type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: num
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const TEMP_STOPS: [number, string][] = [[-20, "#3b4cc0"], [-5, "#5e8fea"], [5, "#3fb2d6"], [15, "#2fae7e"], [22, "#d9b72e"], [28, "#ec8a32"], [34, "#d9443c"], [40, "#9e1a3a"]];
 const RAIN_STOPS: [number, string][] = [[0, "#9bb0c2"], [0.5, "#4fa8f5"], [1, "#0f73d0"]];
+// Estilo do mapa com os nomes de lugares no idioma do site (português ou inglês), quando existirem.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadStyle(theme: string, lang: Lang): Promise<any> {
+  const style = await (await fetch(theme === "dark" ? STYLE.dark : STYLE.light)).json();
+  for (const l of style.layers ?? []) {
+    const tf = l.layout?.["text-field"];
+    if (tf && JSON.stringify(tf).includes("name")) l.layout["text-field"] = ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
+  }
+  return style;
+}
 const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function valueOf(p: MapPoint, m: Metric): number | null {
@@ -59,6 +69,7 @@ export default function MapPage() {
   const marker = useRef<Marker | null>(null);
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
   const live = useRef({ points: [] as MapPoint[], metric: "now" as Metric, selId: -1 });
+  const styleKey = useRef("");
 
   useEffect(() => {
     try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
@@ -129,9 +140,12 @@ export default function MapPage() {
         const u = new URLSearchParams(window.location.search);
         const lat = Number(u.get("lat")), lon = Number(u.get("lon")), z = Number(u.get("z"));
         const has = u.get("lat") && Number.isFinite(lat) && Number.isFinite(lon);
-        const dark = document.documentElement.dataset.theme === "dark";
+        const startLang: Lang = (() => { try { return localStorage.getItem("ww-lang") === "en" ? "en" : "pt"; } catch { return "pt"; } })();
+        const style = await loadStyle(document.documentElement.dataset.theme === "dark" ? "dark" : "light", startLang);
+        styleKey.current = `${document.documentElement.dataset.theme}:${startLang}`;
+        if (dead || !el.current) return;
         const m = new mod.Map({
-          container: el.current, style: dark ? STYLE.dark : STYLE.light,
+          container: el.current, style,
           center: has ? [lon, lat] : [-20, 15], zoom: has ? (Number.isFinite(z) && z > 0 ? z : 6) : 1.4,
           attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
           locale: { "NavigationControl.ZoomIn": t.mapZoomIn, "NavigationControl.ZoomOut": t.mapZoomOut, "GeolocateControl.FindMyLocation": t.mapLocate },
@@ -173,8 +187,14 @@ export default function MapPage() {
     refreshView();
   }, [data, metric, sel, refreshView]);
 
-  // Tema: troca o estilo do mapa (claro/escuro); as camadas voltam no "style.load".
-  useEffect(() => { map.current?.setStyle(theme === "dark" ? STYLE.dark : STYLE.light); }, [theme]);
+  // Tema ou idioma: troca o estilo do mapa. diff: false recarrega por inteiro e dispara o
+  // "style.load", que recoloca as camadas das cidades (com diff elas sumiam).
+  useEffect(() => {
+    const key = `${theme}:${lang}`;
+    if (!map.current || styleKey.current === key) return;
+    styleKey.current = key;
+    loadStyle(theme, lang).then((st) => map.current?.setStyle(st, { diff: false })).catch(() => setFailed(true));
+  }, [theme, lang]);
 
   function pickFromSearch(p: Place) { fly(p.lon, p.lat, 8); selectSpot(p.lat, p.lon, p.name, p.sub ?? [p.admin1, p.country].filter(Boolean).join(", ")); }
 
