@@ -26,32 +26,32 @@
    "files": {
     "logo.svg": {
      "name": "logo.svg",
-     "blob": "56a89cbe7d5bc876287fa55906d3f1f1",
-     "size": 2115,
+     "blob": "9bdfd163f90427d81d892f6695af1c78",
+     "size": 6287,
      "type": "image/svg+xml"
     },
     "logo-sem-sombra.svg": {
      "name": "logo-sem-sombra.svg",
-     "blob": "66811fe4924026334664c3a00df13d64",
-     "size": 1633,
+     "blob": "3739af2a7da733a18756e1a4b688537f",
+     "size": 3840,
      "type": "image/svg+xml"
     },
     "logo-icone-pequeno.svg": {
      "name": "logo-icone-pequeno.svg",
-     "blob": "e620a1f848fc6daf2339fe32833725ad",
-     "size": 1633,
+     "blob": "df865725cce4a961ec160de8f4746511",
+     "size": 3841,
      "type": "image/svg+xml"
     },
     "icone-app-512.png": {
      "name": "icone-app-512.png",
-     "blob": "9b17c711fc3b5083b2e33ed6dc9f2100",
-     "size": 35330,
+     "blob": "be93cfe58d7ea2cb36f763ba1b546677",
+     "size": 45942,
      "type": "image/png"
     },
     "logo-1024.png": {
      "name": "logo-1024.png",
-     "blob": "4dd1684e7cf16426db103de3c866c0d2",
-     "size": 148536,
+     "blob": "c41b9d5ed417227b67d2b8115ddbc398",
+     "size": 192594,
      "type": "image/png"
     }
    }
@@ -64,8 +64,8 @@
  },
  "lastChange": {
   "by": "Lucas Rios",
-  "at": "2026-12-28T21:22:23Z",
+  "at": "2026-12-28T21:32:56Z",
   "via": "Claude (chat)",
-  "note": "Design system criado a partir do logo enviado e do código do site (globals.css)."
+  "note": "Logo a partir do SVG do Figma, sem anel no centro e com sombra discreta; azul da marca #0F73D0."
  }
 }
