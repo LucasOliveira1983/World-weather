@@ -38,6 +38,7 @@
   --ww-warning-solid: #f5a524;
   --ww-now: #a35800;
   --ww-star: #965800;
+  --ww-live: #c8102e;
 
   /* Gráfico */
   --ww-chart-main: #0b1b2a;
@@ -100,6 +101,7 @@
   --color-warning-bg: var(--ww-warning-bg);
   --color-warning-solid: var(--ww-warning-solid);
   --color-star: var(--ww-star);
+  --color-live: var(--ww-live);
 
   /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. */
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;

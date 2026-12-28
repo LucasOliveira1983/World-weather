@@ -1,5 +1,12 @@
 # Estado do projeto
 
+## 28/12/2026 (noite) — Câmeras ao vivo do YouTube
+
+- `/v1/livecams?city=&country=&lang=`: YouTube Data API v3 (busca ao vivo + checagem dos vídeos), cache de 6 h por cidade, teto de 90 buscas/dia. Curadoria: título com o nome da cidade, cara de câmera, sem noticiário/culto/jogo; só ao vivo e incorporável.
+- No site: grupo "Ao vivo agora" (selo AO VIVO, pessoas assistindo, player oficial youtube-nocookie, sem som ao abrir) acima das imagens do Windy.
+- Pesquisa em 28/12: Santos tem várias câmeras 24 h no YouTube (Janelas TV, Surfistafotografo, Olhar 013); Brasília quase nenhuma (só o aeroporto).
+- **Pendente:** chave `WW_YOUTUBE_API_KEY` no Vercel (ver `docs/PUBLICAR.md`, passo 7).
+
 ## 28/12/2026 (noite) — Mapa do mundo (/mapa)
 
 - Página própria, em tela cheia, com abas **Previsão | Mapa** no cabeçalho (mostram onde a pessoa está). MapLibre GL 4.7.1 + mapas OpenFreeMap (positron no tema claro, dark no escuro), gratuitos e sem chave.

@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .cache import BudgetExceeded, cache
 from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
 from .connectors.windy import map_url
+from .connectors.youtube import YouTubeLive
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
@@ -35,6 +36,7 @@ openmeteo = OpenMeteo()
 nws = NWSAlerts()
 awc = AviationWeather()
 windy = WindyWebcams()
+youtube = YouTubeLive()
 
 KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure"}
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
@@ -145,6 +147,26 @@ async def webcams(
     except Exception:
         return {**base, "available": False, "reason": "provider_error", "webcams": []}
     return {**base, "available": True, "webcams": cams}
+
+
+@app.get("/v1/livecams")
+async def livecams(city: str = Query(min_length=2, max_length=80), country: str | None = Query(None, max_length=2),
+                   lang: Literal["pt", "en"] = "pt"):
+    """Câmeras ao vivo da cidade no YouTube (vídeo em tempo real, player oficial incorporado).
+
+    Curadoria automática: título com o nome da cidade, cara de câmera, nada de noticiário ou culto.
+    Sem chave configurada (WW_YOUTUBE_API_KEY) devolve available: false e o site mostra só o Windy.
+    """
+    base = {"attribution": "YouTube", "note": "Transmissões ao vivo de canais independentes no YouTube."}
+    if not youtube.configured:
+        return {**base, "available": False, "reason": "not_configured", "cams": []}
+    try:
+        cams = await youtube.live_cams(city, country, lang)
+    except BudgetExceeded:
+        return {**base, "available": False, "reason": "budget", "cams": []}
+    except Exception:
+        return {**base, "available": False, "reason": "provider_error", "cams": []}
+    return {**base, "available": True, "cams": cams}
 
 
 @app.get("/v1/skill")

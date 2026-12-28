@@ -68,3 +68,8 @@ export interface MapPoint {
 }
 export interface WorldMap { points: MapPoint[]; runs: Record<string, string>; reason?: string }
 export const worldMap = () => get<WorldMap>("/v1/map");
+
+export interface LiveCam { id: string; title: string; channel: string | null; thumbnail: string | null; viewers: number | null; url: string; embed: string; kind: "live" }
+export interface LiveCams { available: boolean; reason?: string; cams: LiveCam[]; attribution: string; note: string }
+export const livecams = (city: string, country: string | undefined, lang: string) =>
+  get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}`);

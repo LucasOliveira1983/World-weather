@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     open_meteo_api_key: str | None = None  # plano comercial ou instância própria
     windy_url: str = "https://api.windy.com/webcams/api/v3/webcams"
     windy_api_key: str | None = None  # plano gratuito em api.windy.com
+    youtube_url: str = "https://www.googleapis.com/youtube/v3"
+    youtube_api_key: str | None = None  # YouTube Data API v3 (Google Cloud), cota gratuita de 10.000 unidades/dia
     awc_url: str = "https://aviationweather.gov"
     nws_user_agent: str = "WORLD WEATHER (contato@exemplo.org)"
     database_url: str = "postgresql://ww:ww@localhost:5432/worldweather"

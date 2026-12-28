@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { webcams, type Compare, type Place, type Webcams } from "@/lib/api";
+import { livecams, webcams, type Compare, type LiveCams, type Place, type Webcams } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 
@@ -48,13 +48,17 @@ export function WhyCompare({ t, lang, data, place }: { t: Dict; lang: Lang; data
 /* ---------- Câmeras perto do lugar ---------- */
 export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: Place }) {
   const [res, setRes] = useState<Webcams | null>(null);
-  const [open, setOpen] = useState<{ title: string; player: string; page: string } | null>(null);
+  const [live, setLive] = useState<LiveCams | null>(null);
+  const [open, setOpen] = useState<{ title: string; src: string; page: string; pageLabel: string; credit: string } | null>(null);
+  // Só procura transmissões quando o lugar tem nome de cidade (não "Minha localização" nem coordenada).
+  const city = place.kind === "coordinate" || place.name === t.myLocation ? null : place.name;
   useEffect(() => {
-    let live = true;
-    setRes(null);
-    webcams(place.lat, place.lon, lang).then((r) => live && setRes(r)).catch(() => live && setRes(null));
-    return () => { live = false; };
-  }, [place, lang]);
+    let on = true;
+    setRes(null); setLive(null);
+    webcams(place.lat, place.lon, lang).then((r) => on && setRes(r)).catch(() => on && setRes(null));
+    if (city) livecams(city, place.country_code, lang).then((r) => on && setLive(r)).catch(() => {});
+    return () => { on = false; };
+  }, [place, lang, city]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
@@ -62,25 +66,58 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
-  // Há câmera na própria cidade? Pelo nome da cidade; só quando o Windy não informa, a até 3 km.
+  // Há câmera na própria cidade? Transmissões do YouTube só entram com o nome da cidade no título.
+  // No Windy, pelo nome da cidade; só quando o Windy não informa, a até 3 km.
   const cams = res?.available ? res.webcams.slice(0, 8) : [];
-  const inCity = cams.some((c) => (c.city && c.city !== "unknown" ? fold(c.city) === fold(place.name) : c.distance_km != null && c.distance_km <= 3));
+  const lives = live?.available ? live.cams : [];
+  const inCity = lives.length > 0 || cams.some((c) => (c.city && c.city !== "unknown" ? fold(c.city) === fold(place.name) : c.distance_km != null && c.distance_km <= 3));
   const region = cams.length > 0 && !inCity;
   const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd} ↗</a>;
 
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5" aria-labelledby="cams">
       <h2 id="cams" className="font-display text-2xl font-extrabold">{region ? t.camsTitleRegion(place.name) : t.camsTitle(place.name)}</h2>
-      <p className="mt-1 text-sm text-muted">{t.camsHelp}</p>
+      <p className="mt-1 text-sm text-muted">{lives.length ? t.camsHelpLive : t.camsHelp}</p>
       {region && <p className="mt-2 text-sm">{t.camsNoneInCity(place.name)}</p>}
+
+      {lives.length > 0 && (
+        <>
+          <h3 className="mt-5 flex items-center gap-2 text-base font-semibold">
+            <span className="h-2.5 w-2.5 rounded-full bg-live" aria-hidden="true" />{t.liveTitle}
+          </h3>
+          <ul className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {lives.map((c) => (
+              <li key={c.id} className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+                <button className="group relative block w-full text-left" aria-label={`${c.title} — ${t.liveTitle}`}
+                  onClick={() => setOpen({ title: c.title, src: c.embed, page: c.url, pageLabel: t.liveOpen, credit: t.liveCredit })}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {c.thumbnail && <img src={c.thumbnail} alt="" loading="lazy" className="aspect-video w-full bg-surface-2 object-cover transition group-hover:opacity-90" />}
+                  <span className="absolute left-2 top-2 rounded bg-live px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{t.liveBadge}</span>
+                  <span className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white opacity-90 group-hover:opacity-100" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  </span>
+                </button>
+                <div className="p-3">
+                  <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
+                  <p className="mt-1 text-xs text-muted">{[c.channel, c.viewers != null ? t.liveViewers(c.viewers) : null].filter(Boolean).join(" · ")}</p>
+                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.liveOpen} ↗</a>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted">{t.liveCredit}</p>
+          {(cams.length > 0 || !res) && <h3 className="mt-8 text-base font-semibold">{t.imagesTitle}</h3>}
+        </>
+      )}
+
       {!res && <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-video animate-pulse rounded-xl bg-surface-2" />)}</div>}
-      {res && !res.available && (
+      {res && !res.available && !lives.length && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <p className="text-sm">{t.camsOff}</p>
           <a href={res.map_url} target="_blank" rel="noopener noreferrer" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.camsMap} ↗</a>
         </div>
       )}
-      {res?.available && res.webcams.length === 0 && (
+      {res?.available && res.webcams.length === 0 && !lives.length && (
         <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
           <p>{t.camsNone}</p>
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -88,13 +125,13 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
           </p>
         </div>
       )}
-      {res?.available && res.webcams.length > 0 && (
+      {cams.length > 0 && (
         <>
           <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {cams.map((c) => (
               <li key={c.id} className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-                <button className="group block w-full text-left" onClick={() => c.player ? setOpen({ title: c.title, player: c.player, page: c.page }) : window.open(c.page, "_blank", "noopener")}
-                  aria-label={`${c.title} — ${t.camsTimelapse}`}>
+                <button className="group block w-full text-left" aria-label={`${c.title} — ${t.camsTimelapse}`}
+                  onClick={() => c.player ? setOpen({ title: c.title, src: c.player, page: c.page, pageLabel: t.camsOpen, credit: t.camsCredit }) : window.open(c.page, "_blank", "noopener")}>
                   {/* imagem no tamanho original ou menor, como pedem os termos do Windy */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={c.image} alt={c.title} loading="lazy" className="aspect-video w-full bg-surface-2 object-cover transition group-hover:opacity-90" />
@@ -121,8 +158,8 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
               <p className="min-w-0 truncate font-semibold">{open.title}</p>
               <button onClick={() => setOpen(null)} autoFocus className="min-h-10 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2">{t.camsClose}</button>
             </div>
-            <iframe src={open.player} title={open.title} className="aspect-video w-full" allowFullScreen />
-            <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{t.camsOpen} ↗</a> · {t.camsCredit}</p>
+            <iframe src={open.src} title={open.title} className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+            <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{open.pageLabel} ↗</a> · {open.credit}</p>
           </div>
         </div>
       )}

@@ -56,6 +56,15 @@ Cada `git push` na branch `main` publica as duas partes automaticamente.
 
 Sem a chave, a seção de câmeras mostra um botão para o mapa de câmeras do Windy na região.
 
+## 7. Câmeras ao vivo do YouTube — opcional, gratuito
+
+1. Em **console.cloud.google.com**, crie um projeto (ex.: World Weather).
+2. **APIs e serviços → Biblioteca → YouTube Data API v3 → Ativar**.
+3. **APIs e serviços → Credenciais → Criar credenciais → Chave de API**. Em **Restrições de API**, escolha **Restringir chave → YouTube Data API v3**. Restrição de aplicativo: nenhuma (quem chama é o servidor no Vercel).
+4. No Vercel, projeto **world-weather-api** → **Settings → Environment Variables**: `WW_YOUTUBE_API_KEY` = a chave. **Redeploy**.
+
+Cota gratuita: 10.000 unidades/dia; cada cidade nova gasta ~101 e fica 6 h em cache (teto de 90 buscas/dia).
+
 ## Limites a acompanhar
 
 - **Open-Meteo gratuito:** uso não comercial e até 10.000 chamadas/dia **por IP**. A coleta agrupa 25 pontos por requisição, mas o GitHub Actions e o Vercel usam IPs compartilhados com outros usuários: se aparecer "Daily API request limit exceeded" em `ingestion_logs`, é hora do plano comercial (chave em `WW_OPEN_METEO_API_KEY`) ou de uma instância própria.

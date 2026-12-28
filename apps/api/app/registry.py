@@ -56,6 +56,11 @@ SOURCES = {
         "commercial": "plano profissional",
         "attribution": "Webcams provided by windy.com (link obrigatório)",
     },
+    "youtube": {
+        "license": "Termos da API do YouTube; player oficial incorporado (youtube-nocookie.com); dados da API em cache por no máximo 6 h",
+        "commercial": "permitido conforme os termos da API do YouTube",
+        "attribution": "Transmissões ao vivo do YouTube, de canais independentes",
+    },
     "geonames": {
         "license": "CC BY 4.0; base cities1000 embutida em app/data/cities.tsv (nome da cidade mais próxima da posição de GPS)",
         "commercial": "permitido com atribuição",
