@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
-import Search, { subtitle } from "./Search";
-import { FavBar, FavButton, InstallApp, ThemeToggle, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
+import Header from "./Header";
+import { subtitle } from "./Search";
+import { FavBar, FavButton, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
 import { compare, latestObs, type Compare, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
 import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
@@ -127,30 +128,7 @@ export default function Home() {
 
   return (
     <main className="overflow-x-clip">
-      <header className="brand-rule bg-hero text-ink">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-          <a href="/" className="mr-auto flex min-w-0 items-center gap-3" aria-label="WORLD WEATHER — início">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {/* Fundo cinza-claro + sombra leve: o círculo branco do centro aparece também no tema claro */}
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2 sm:h-12 sm:w-12" aria-hidden="true">
-              <img src="/logo.svg" alt="" width={36} height={36} className="logo-lift h-8 w-8 sm:h-9 sm:w-9" />
-            </span>
-            <span className="min-w-0 font-display text-xl font-extrabold leading-none tracking-tight sm:text-2xl">
-              WORLD WEATHER
-              <span className="mt-1 block font-sans text-xs font-normal tracking-normal text-muted">{t.tagline}</span>
-            </span>
-          </a>
-          <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={choose} /></div>
-          <InstallApp t={t} />
-          <ThemeToggle t={t} theme={theme} onToggle={toggleTheme} />
-          <div className="flex overflow-hidden rounded-lg border border-line-strong" role="group" aria-label="Idioma / Language">
-            {(["pt", "en"] as Lang[]).map((l) => (
-              <button key={l} aria-pressed={lang === l} onClick={() => changeLang(l)}
-                className={`h-11 min-w-12 ${lang === l ? "bg-primary font-semibold text-on-primary" : "text-muted hover:text-ink"}`}>{l.toUpperCase()}</button>
-            ))}
-          </div>
-        </div>
-      </header>
+      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={choose} active="forecast" />
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
       {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
@@ -171,6 +149,7 @@ export default function Home() {
             <div className="mt-2 flex flex-wrap items-center gap-4">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
               <button onClick={share} className="mt-3 min-h-10 text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
+              <a href={`/mapa?lat=${place.lat}&lon=${place.lon}&z=7`} className="mt-3 flex min-h-10 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
             </div>
           </div>
 

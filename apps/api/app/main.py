@@ -20,7 +20,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from .cache import BudgetExceeded
+from .cache import BudgetExceeded, cache
 from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
 from .connectors.windy import map_url
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
@@ -204,6 +204,29 @@ async def compare(
         "consolidated": consolidated,
         "attribution": [SOURCES["open-meteo"]["attribution"]],
     }
+
+
+@app.get("/v1/map")
+def world_map():
+    """Hoje em cada ponto monitorado (agora, máxima, mínima, chuva), combinado, para o mapa mundial.
+
+    Vem do banco (coleta diária), sem chamar provedores; cache de 15 minutos.
+    """
+    import psycopg
+
+    from .mapdata import SQL, build
+
+    hit = cache.get("map:today")
+    if hit is not None:
+        return hit
+    try:
+        with psycopg.connect(settings.database_url, connect_timeout=3, prepare_threshold=None) as db:
+            rows = db.execute(SQL).fetchall()
+    except psycopg.Error:
+        return {"points": [], "runs": {}, "reason": "banco indisponível"}
+    res = {**build(rows), "updated": "diária"}
+    cache.set("map:today", res, 900)
+    return res
 
 
 @app.get("/v1/alerts")

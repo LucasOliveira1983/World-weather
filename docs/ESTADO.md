@@ -1,5 +1,13 @@
 # Estado do projeto
 
+## 28/12/2026 (noite) — Mapa do mundo (/mapa)
+
+- Página própria, em tela cheia, com abas **Previsão | Mapa** no cabeçalho (mostram onde a pessoa está). MapLibre GL 4.7.1 + mapas OpenFreeMap (positron no tema claro, dark no escuro), gratuitos e sem chave.
+- Pontos = cidades monitoradas (watch_points), coloridos por **Agora / Máx. hoje / Chuva hoje**, com legenda. Dados de `/v1/map`: rodada mais recente de cada modelo no banco, combinada com o mesmo algoritmo (`app/mapdata.py`), cache 15 min; não gasta cota do Open-Meteo.
+- Toque num ponto: painel com agora, máx/mín, chuva, concordância e "Ver previsão completa". Toque em qualquer outro lugar: cidade mais próxima (GeoNames) e "Ver a previsão deste ponto". Busca do cabeçalho leva o mapa ao lugar.
+- Regras NN/g aplicadas: sem rolagem de página na tela do mapa (evita arrastar o mapa sem querer), botões + e −, "onde estou", toque de 14 px em volta do ponto, bottom sheet no celular sem esconder o ponto escolhido, lista das cidades da área como alternativa ao mapa.
+- Câmeras: "na cidade" agora só pelo nome da cidade (antes uma câmera de Guarujá a 4,9 km contava como de Santos).
+
 ## 28/12/2026 (noite) — Previsão de até 15 dias
 
 - Seletor **Período: 5 · 10 · 15 dias** (gráfico e cartões; escolha salva no aparelho). A API busca 15 dias de uma vez (`days` até 16).

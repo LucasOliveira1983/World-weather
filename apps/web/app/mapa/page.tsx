@@ -1,0 +1,339 @@
+"use client";
+
+// Mapa do mundo. Decisões de usabilidade (Nielsen Norman Group):
+// - página própria e em tela cheia: mapa embutido numa página que rola faz a pessoa arrastar o mapa
+//   quando queria rolar ("swipe ambiguity", NN/g, Maps and Location Finders on Mobile Devices);
+// - botões + e − visíveis e "onde estou", além de arrastar e pinçar;
+// - área de toque maior que o ponto desenhado (pontos de mapa costumam ser pequenos demais para o dedo);
+// - detalhes num painel que não bloqueia o mapa (bottom sheet no celular, painel lateral no computador);
+// - lista das cidades visíveis como alternativa ao mapa (e para teclado e leitores de tela);
+// - abas Previsão | Mapa no cabeçalho mostram onde a pessoa está.
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
+import Header from "../Header";
+import { useTheme } from "../Extras";
+import { nearby, worldMap, type MapPoint, type Place, type WorldMap } from "@/lib/api";
+import { agreementWord, num } from "@/lib/format";
+import { dict, type Dict, type Lang } from "@/lib/i18n";
+
+type Metric = "now" | "max" | "rain";
+type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: number; name?: string; sub?: string; loading?: boolean };
+
+const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
+const TEMP_STOPS: [number, string][] = [[-20, "#3b4cc0"], [-5, "#5e8fea"], [5, "#3fb2d6"], [15, "#2fae7e"], [22, "#d9b72e"], [28, "#ec8a32"], [34, "#d9443c"], [40, "#9e1a3a"]];
+const RAIN_STOPS: [number, string][] = [[0, "#9bb0c2"], [0.5, "#4fa8f5"], [1, "#0f73d0"]];
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function valueOf(p: MapPoint, m: Metric): number | null {
+  if (m === "now") return p.now?.value ?? p.tmax?.value ?? null;
+  if (m === "max") return p.tmax?.value ?? null;
+  return p.rain?.prob ?? null;
+}
+const labelOf = (v: number, m: Metric) => (m === "rain" ? `${Math.round(v * 100)}%` : `${Math.round(v)}°`);
+
+function geojson(points: MapPoint[], m: Metric) {
+  return {
+    type: "FeatureCollection" as const,
+    features: points.flatMap((p) => {
+      const v = valueOf(p, m);
+      return v == null ? [] : [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [p.lon, p.lat] },
+        properties: { id: p.id, v, label: labelOf(v, m) } }];
+    }),
+  };
+}
+const colorExpr = (m: Metric) => ["interpolate", ["linear"], ["get", "v"], ...(m === "rain" ? RAIN_STOPS : TEMP_STOPS).flat()];
+
+export default function MapPage() {
+  const [lang, setLang] = useState<Lang>("pt");
+  const t = dict[lang];
+  const { theme, toggle: toggleTheme } = useTheme();
+  const [data, setData] = useState<WorldMap | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [metric, setMetric] = useState<Metric>("now");
+  const [sel, setSel] = useState<Sel | null>(null);
+  const [inView, setInView] = useState<MapPoint[]>([]);
+  const [showList, setShowList] = useState(false);
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MLMap | null>(null);
+  const marker = useRef<Marker | null>(null);
+  const lib = useRef<typeof import("maplibre-gl") | null>(null);
+  const live = useRef({ points: [] as MapPoint[], metric: "now" as Metric, selId: -1 });
+
+  useEffect(() => {
+    try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
+    worldMap().then(setData).catch(() => setData({ points: [], runs: {}, reason: "erro" }));
+  }, []);
+  function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
+
+  // Camadas do mapa: pontos coloridos pelo valor, número por cima e anel no selecionado.
+  const addLayers = useCallback(() => {
+    const m = map.current; if (!m || m.getSource("pts")) return;
+    const { points, metric: mt, selId } = live.current;
+    m.addSource("pts", { type: "geojson", data: geojson(points, mt) });
+    m.addLayer({ id: "pts-circle", type: "circle", source: "pts", paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 9, 4, 14, 8, 18],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      "circle-color": colorExpr(mt) as any, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } });
+    m.addLayer({ id: "pts-label", type: "symbol", source: "pts", layout: {
+      "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 1, 9, 4, 11, 8, 13] },
+      paint: { "text-color": "#ffffff", "text-halo-color": "rgba(11,27,42,0.55)", "text-halo-width": 1 } });
+    m.addLayer({ id: "pts-sel", type: "circle", source: "pts", filter: ["==", ["get", "id"], selId], paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 14, 4, 19, 8, 23], "circle-color": "rgba(0,0,0,0)",
+      "circle-stroke-color": "#0f73d0", "circle-stroke-width": 3 } });
+  }, []);
+
+  const refreshView = useCallback(() => {
+    const m = map.current; if (!m) return;
+    const b = m.getBounds();
+    setInView(live.current.points.filter((p) => b.contains([p.lon, p.lat])).sort((a, c) => a.name.localeCompare(c.name)));
+  }, []);
+
+  const fly = useCallback((lon: number, lat: number, zoom?: number) => {
+    const m = map.current; if (!m) return;
+    const z = Math.max(m.getZoom(), zoom ?? 6);
+    // No celular o painel de detalhes cobre a parte de baixo: o ponto fica acima dele.
+    const pad = window.innerWidth < 1024 ? { padding: { top: 0, left: 0, right: 0, bottom: Math.round(m.getContainer().clientHeight * 0.5) } } : {};
+    if (reduceMotion()) m.jumpTo({ center: [lon, lat], zoom: z, ...pad }); else m.flyTo({ center: [lon, lat], zoom: z, speed: 1.4, ...pad });
+  }, []);
+
+  const placeMarker = useCallback((lon: number, lat: number) => {
+    marker.current?.remove(); marker.current = null;
+    if (!lib.current || !map.current) return;
+    marker.current = new lib.current.Marker({ color: "#0f73d0" }).setLngLat([lon, lat]).addTo(map.current);
+  }, []);
+
+  const selectCity = useCallback((p: MapPoint, move = true) => {
+    marker.current?.remove(); marker.current = null;
+    setSel({ kind: "city", p }); setShowList(false);
+    if (move) fly(p.lon, p.lat, 5);
+  }, [fly]);
+
+  const selectSpot = useCallback((lat: number, lon: number, name?: string, sub?: string) => {
+    placeMarker(lon, lat); setShowList(false);
+    if (name) { setSel({ kind: "spot", lat, lon, name, sub }); return; }
+    setSel({ kind: "spot", lat, lon, loading: true });
+    nearby(+lat.toFixed(3), +lon.toFixed(3), lang).then(({ city }) => setSel((s) => s?.kind === "spot" && s.lat === lat ? {
+      kind: "spot", lat, lon, name: city?.name, sub: city ? [city.admin1, city.country ?? city.country_code].filter(Boolean).join(", ") : undefined,
+    } : s)).catch(() => setSel((s) => (s?.kind === "spot" && s.lat === lat ? { ...s, loading: false } : s)));
+  }, [lang, placeMarker]);
+
+  // Cria o mapa uma vez (a biblioteca só carrega nesta página).
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      try {
+        const mod = await import("maplibre-gl");
+        if (dead || !el.current) return;
+        lib.current = mod;
+        const u = new URLSearchParams(window.location.search);
+        const lat = Number(u.get("lat")), lon = Number(u.get("lon")), z = Number(u.get("z"));
+        const has = u.get("lat") && Number.isFinite(lat) && Number.isFinite(lon);
+        const dark = document.documentElement.dataset.theme === "dark";
+        const m = new mod.Map({
+          container: el.current, style: dark ? STYLE.dark : STYLE.light,
+          center: has ? [lon, lat] : [-20, 15], zoom: has ? (Number.isFinite(z) && z > 0 ? z : 6) : 1.4,
+          attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
+          locale: { "NavigationControl.ZoomIn": t.mapZoomIn, "NavigationControl.ZoomOut": t.mapZoomOut, "GeolocateControl.FindMyLocation": t.mapLocate },
+        });
+        m.touchZoomRotate.disableRotation();
+        m.addControl(new mod.NavigationControl({ showCompass: false }), "top-right");
+        m.addControl(new mod.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, fitBoundsOptions: { maxZoom: 9 } }), "top-right");
+        map.current = m;
+        m.on("style.load", addLayers);
+        m.on("moveend", refreshView);
+        m.on("load", refreshView);
+        m.on("error", (e) => { if (String(e?.error?.message ?? "").includes("style")) setFailed(true); });
+        // Toque generoso: 14 px em volta do ponto contam como toque nele.
+        m.on("click", (e) => {
+          const f = m.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ["pts-circle"] })[0];
+          const p = f && live.current.points.find((x) => x.id === f.properties?.id);
+          if (p) selectCity(p, window.innerWidth < 1024); else selectSpot(e.lngLat.lat, e.lngLat.lng);
+        });
+        m.on("mouseenter", "pts-circle", () => { m.getCanvas().style.cursor = "pointer"; });
+        m.on("mouseleave", "pts-circle", () => { m.getCanvas().style.cursor = ""; });
+        if (has) selectSpot(lat, lon, u.get("name") ?? undefined, u.get("sub") ?? undefined);
+      } catch { setFailed(true); }
+    })();
+    return () => { dead = true; map.current?.remove(); map.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Dados, métrica e seleção vão para a fonte do mapa.
+  useEffect(() => {
+    live.current.points = data?.points ?? []; live.current.metric = metric;
+    live.current.selId = sel?.kind === "city" ? sel.p.id : -1;
+    const m = map.current;
+    const src = m?.getSource("pts") as GeoJSONSource | undefined;
+    if (!m || !src) return; // sem a fonte ainda: o "style.load" cria com os dados atuais
+    src.setData(geojson(live.current.points, metric));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (m.getLayer("pts-circle")) m.setPaintProperty("pts-circle", "circle-color", colorExpr(metric) as any);
+    if (m.getLayer("pts-sel")) m.setFilter("pts-sel", ["==", ["get", "id"], live.current.selId]);
+    refreshView();
+  }, [data, metric, sel, refreshView]);
+
+  // Tema: troca o estilo do mapa (claro/escuro); as camadas voltam no "style.load".
+  useEffect(() => { map.current?.setStyle(theme === "dark" ? STYLE.dark : STYLE.light); }, [theme]);
+
+  function pickFromSearch(p: Place) { fly(p.lon, p.lat, 8); selectSpot(p.lat, p.lon, p.name, p.sub ?? [p.admin1, p.country].filter(Boolean).join(", ")); }
+
+  const noData = data && data.points.length === 0;
+  const panel = sel
+    ? <Detail t={t} lang={lang} sel={sel} onClose={() => { setSel(null); marker.current?.remove(); marker.current = null; }} />
+    : <CityList t={t} lang={lang} points={inView} metric={metric} onPick={(p) => selectCity(p)} />;
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="map" />
+      <main className="relative flex min-h-0 flex-1 border-t border-line">
+        <h1 className="sr-only">{t.mapTitle}</h1>
+        {/* Computador: painel lateral com controles, legenda e lista ou detalhes */}
+        <aside className="hidden w-[360px] shrink-0 flex-col overflow-y-auto border-r border-line bg-hero p-4 lg:flex">
+          <p className="text-sm text-muted">{t.mapHelp}</p>
+          <div className="mt-4"><Controls t={t} metric={metric} onMetric={setMetric} /></div>
+          <Legend t={t} metric={metric} />
+          <Status t={t} data={data} failed={failed} />
+          <div className="mt-4 min-h-0 flex-1">{panel}</div>
+        </aside>
+
+        <div className="relative min-w-0 flex-1">
+          <div ref={el} className="h-full w-full" role="region" aria-label={t.mapRegion} />
+          {!data && <p role="status" className="absolute inset-x-0 top-1/2 text-center text-sm text-muted">{t.mapLoading}</p>}
+
+          {/* Celular e tablet: controles por cima do mapa, detalhes num painel que sobe de baixo */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-3 pr-16 lg:hidden">
+            <div className="pointer-events-auto rounded-lg bg-hero/95 p-2 shadow-card"><Controls t={t} metric={metric} onMetric={setMetric} compact /></div>
+            <button onClick={() => { setSel(null); setShowList((v) => !v); }} aria-expanded={showList}
+              className="pointer-events-auto flex min-h-11 items-center rounded-lg border border-line-strong bg-hero/95 px-3 text-sm font-medium text-ink shadow-card">
+              {t.mapList}
+            </button>
+          </div>
+          {!sel && !showList && (
+            <div className="pointer-events-none absolute bottom-8 left-3 w-56 rounded-lg bg-hero/95 p-2 shadow-card lg:hidden"><Legend t={t} metric={metric} compact /></div>
+          )}
+          {(sel || showList || noData || failed) && (
+            <section className="absolute inset-x-0 bottom-0 max-h-[60%] overflow-y-auto rounded-t-2xl border-t border-line bg-hero p-4 shadow-[0_-8px_24px_rgba(11,27,42,0.12)] lg:hidden"
+              aria-label={sel ? (sel.kind === "city" ? sel.p.name : t.mapPicked) : t.mapList}>
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+              {(noData || failed) && !sel && <Status t={t} data={data} failed={failed} />}
+              {sel ? panel : showList && <>
+                <button onClick={() => setShowList(false)} className="float-right min-h-10 px-2 text-sm text-muted underline underline-offset-4">{t.mapClose}</button>
+                {panel}
+              </>}
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Controls({ t, metric, onMetric, compact }: { t: Dict; metric: Metric; onMetric: (m: Metric) => void; compact?: boolean }) {
+  const items: [Metric, string][] = [["now", t.mapNow], ["max", t.mapMax], ["rain", t.mapRain]];
+  return (
+    <div>
+      {!compact && <p className="mb-1 text-xs text-muted">{t.mapShow}</p>}
+      <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={t.mapShow}>
+        {items.map(([k, label]) => (
+          <button key={k} role="radio" aria-checked={metric === k} onClick={() => onMetric(k)}
+            className={`min-h-10 rounded-md px-3 text-sm ${metric === k ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Legend({ t, metric, compact }: { t: Dict; metric: Metric; compact?: boolean }) {
+  const rain = metric === "rain";
+  const stops = rain ? RAIN_STOPS : TEMP_STOPS;
+  const lo = stops[0][0], hi = stops[stops.length - 1][0];
+  const grad = stops.map(([v, c]) => `${c} ${((v - lo) / (hi - lo)) * 100}%`).join(", ");
+  const ticks = rain ? ["0%", "50%", "100%"] : ["−20°", "0°", "20°", "40°"];
+  return (
+    <div className={compact ? "" : "mt-4"}>
+      <p className="text-xs text-muted">{rain ? t.mapLegendRain : t.mapLegendTemp}</p>
+      <div className="mt-1 h-2.5 rounded-full" style={{ background: `linear-gradient(90deg, ${grad})` }} aria-hidden="true" />
+      <div className="mt-1 flex justify-between text-[11px] text-muted" aria-hidden="true">{ticks.map((x) => <span key={x}>{x}</span>)}</div>
+    </div>
+  );
+}
+
+function Status({ t, data, failed }: { t: Dict; data: WorldMap | null; failed: boolean }) {
+  if (failed) return <p role="alert" className="mt-3 text-sm text-warning">{t.mapError}</p>;
+  if (!data) return null;
+  return <p className="mt-3 text-xs text-muted">{data.points.length ? t.mapUpdated : t.mapNoData}</p>;
+}
+
+function CityList({ t, lang, points, metric, onPick }: { t: Dict; lang: Lang; points: MapPoint[]; metric: Metric; onPick: (p: MapPoint) => void }) {
+  return (
+    <div>
+      <h2 className="text-sm font-semibold">{t.mapListTitle(points.length)}</h2>
+      {points.length === 0 ? <p className="mt-2 text-sm text-muted">{t.mapListEmpty}</p> : (
+        <ul className="mt-2 divide-y divide-line">
+          {points.map((p) => {
+            const v = valueOf(p, metric);
+            return (
+              <li key={p.id}>
+                <button onClick={() => onPick(p)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left text-sm hover:text-primary">
+                  <span className="min-w-0 truncate">{p.name}{p.country && <span className="text-muted"> · {p.country}</span>}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{v == null ? "–" : metric === "rain" ? `${num(v * 100, lang)}%` : `${num(v, lang)}°`}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onClose: () => void }) {
+  const close = <button onClick={onClose} className="min-h-10 shrink-0 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.mapBack}</button>;
+  if (sel.kind === "spot") {
+    const name = sel.name ?? t.mapPicked;
+    const q = new URLSearchParams({ lat: sel.lat.toFixed(4), lon: sel.lon.toFixed(4), name, kind: sel.name ? "city" : "coordinate" });
+    if (sel.sub) q.set("sub", sel.sub);
+    return (
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-display text-2xl font-extrabold leading-tight">{sel.loading ? t.mapPicked : name}</h2>
+            <p className="text-sm text-muted">{sel.sub || `${sel.lat.toFixed(2)}, ${sel.lon.toFixed(2)}`}</p>
+          </div>
+          {close}
+        </div>
+        <p className="mt-3 text-sm text-muted">{t.mapPickedHelp}</p>
+        <a href={`/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapHere}</a>
+      </div>
+    );
+  }
+  const p = sel.p;
+  const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: "city" });
+  if (p.country) q.set("sub", p.country);
+  const ag = p.tmax?.agreement ?? p.now?.agreement;
+  const ng = p.tmax?.n_groups ?? p.now?.n_groups ?? 0;
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-2xl font-extrabold leading-tight">{p.name}</h2>
+          {p.country && <p className="text-sm text-muted">{p.country}</p>}
+        </div>
+        {close}
+      </div>
+      {p.now && <p className="mt-3 text-sm font-semibold text-muted">{t.nowTitle}</p>}
+      {p.now && <p className="font-display text-5xl font-extrabold leading-none">{Math.round(p.now.value)}°</p>}
+      <p className="mt-3 text-sm">
+        {p.tmax && <>{t.max} <b>{num(p.tmax.value, lang)}°</b></>}{p.tmin && <> · {t.min} <b>{num(p.tmin.value, lang)}°</b></>}
+        {p.rain?.prob != null && <> · {num(p.rain.prob * 100, lang)}% {t.rainChance}</>}
+      </p>
+      {ag != null && (
+        <p className="mt-2 text-sm text-muted">
+          {ng < 3 ? t.fewModels : <>{t.agreement} {agreementWord(ag, lang)} ({ag}/100)</>}{ng > 0 && <> · {t.institutes(ng, 7)}</>}
+        </p>
+      )}
+      <a href={`/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
+    </div>
+  );
+}

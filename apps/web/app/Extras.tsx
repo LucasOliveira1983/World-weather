@@ -62,9 +62,9 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
-  // Há câmera na própria cidade? (mesmo nome, ou a até 5 km quando o Windy não informa a cidade)
+  // Há câmera na própria cidade? Pelo nome da cidade; só quando o Windy não informa, a até 3 km.
   const cams = res?.available ? res.webcams.slice(0, 8) : [];
-  const inCity = cams.some((c) => (c.city && fold(c.city) === fold(place.name)) || (c.distance_km != null && c.distance_km <= 5));
+  const inCity = cams.some((c) => (c.city && c.city !== "unknown" ? fold(c.city) === fold(place.name) : c.distance_km != null && c.distance_km <= 3));
   const region = cams.length > 0 && !inCity;
   const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd} ↗</a>;
 

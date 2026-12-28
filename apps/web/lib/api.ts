@@ -58,3 +58,13 @@ export const latestObs = (lat: number, lon: number, elevation?: number | null) =
 export interface Webcam { id: string; title: string; city?: string; region?: string; country?: string; lat: number; lon: number; distance_km: number | null; image: string; thumbnail: string; updated: string | null; player: string | null; page: string; kind: "image" }
 export interface Webcams { available: boolean; reason?: string; webcams: Webcam[]; map_url: string; attribution: string; note: string }
 export const webcams = (lat: number, lon: number, lang: string) => get<Webcams>(`/v1/webcams?lat=${lat}&lon=${lon}&lang=${lang}`);
+
+export interface MapPoint {
+  id: number; name: string; country: string | null; lat: number; lon: number; tz: string;
+  now: { value: number; agreement: number; n_groups: number } | null;
+  tmax: { value: number; agreement: number; n_groups: number } | null;
+  tmin: { value: number; agreement: number } | null;
+  rain: { prob: number | null; mm: number; agreement: number } | null;
+}
+export interface WorldMap { points: MapPoint[]; runs: Record<string, string>; reason?: string }
+export const worldMap = () => get<WorldMap>("/v1/map");
