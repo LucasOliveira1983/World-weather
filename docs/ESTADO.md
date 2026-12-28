@@ -8,7 +8,9 @@
 - **Aplicativo (PWA):** manifesto com ícones, ícone para iPhone/iPad, service worker com a última previsão disponível sem internet, botão "Instalar app" (Android, Chrome, Edge) e instrução para iPhone/iPad. Funciona em celulares e tablets de qualquer sistema, sem loja.
 - Testado em 1280, 820 (tablet) e 375 px sem rolagem lateral. 37 testes na API.
 
-**Pendente:** chave do Windy no Vercel (ver `docs/PUBLICAR.md`, passo 6); apps nas lojas (Google Play / App Store) se desejado.
+**28/12, 17h30:** chave do Windy configurada no Vercel; câmeras reais funcionando (Santos: 5 câmeras em Guarujá e Mongaguá). Parâmetro `nearby` da v3 confirmado.
+
+**Pendente:** apps nas lojas (Google Play / App Store) se desejado.
 
 
 ## 28/12/2026 — Revisão de UX (princípios de Don Norman)
