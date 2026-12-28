@@ -98,7 +98,7 @@ export default function Home() {
           <a href="/" className="mr-auto flex min-w-0 items-center gap-3" aria-label="WORLD WEATHER — início">
             <img src="/logo.svg" alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
             <span className="min-w-0 font-display text-2xl font-extrabold leading-none tracking-tight">
-              WORLD <span className="text-acc">WEATHER</span>
+              WORLD WEATHER
               <span className="mt-1 block font-sans text-xs font-medium tracking-normal text-onm">{t.tagline}</span>
             </span>
           </a>

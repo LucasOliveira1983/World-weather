@@ -1,14 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><clipPath id="g"><circle cx="32" cy="32" r="29"/></clipPath></defs>
-  <circle cx="32" cy="32" r="29" fill="#17536a"/>
-  <g clip-path="url(#g)" fill="none" stroke-linecap="round">
-    <ellipse cx="32" cy="32" rx="11.5" ry="26.5" stroke="#2a6c84" stroke-width="1.4"/>
-    <path d="M2 18 C10 18, 16 30, 24 34 S28 38, 32 38" stroke="#5b9cf5" stroke-width="2.2"/>
-    <path d="M2 50 C10 50, 16 42, 24 40 S28 38, 32 38" stroke="#34c98a" stroke-width="2.2"/>
-    <path d="M2 28 C10 26, 16 44, 24 42 S28 38, 32 38" stroke="#b28cf0" stroke-width="2.2"/>
-    <path d="M2 40 C10 42, 16 32, 24 36 S28 38, 32 38" stroke="#f5c542" stroke-width="2.2"/>
-    <path d="M30 38 C34 38.4, 37 38.4, 41 37 S52 30, 62 31" stroke="#ffffff" stroke-width="4.4"/>
+  <defs><clipPath id="g"><circle cx="32" cy="32" r="30"/></clipPath></defs>
+  <circle cx="32" cy="32" r="30" fill="#1b5f78"/>
+  <g clip-path="url(#g)" fill="none" stroke="#fff" stroke-linecap="round">
+    <path d="M-2 22 C14 22, 16 38, 30 38" stroke-opacity=".45" stroke-width="2.6"/>
+    <path d="M-2 54 C14 54, 16 38, 30 38" stroke-opacity=".45" stroke-width="2.6"/>
+    <path d="M-2 38 H30" stroke-opacity=".45" stroke-width="2.6"/>
+    <path d="M29 38 H66" stroke-width="5.2"/>
   </g>
-  <circle cx="32" cy="32" r="29" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.4"/>
-  <circle cx="47" cy="17" r="8" fill="#ff6a3d" stroke="#17536a" stroke-width="2"/>
+  <circle cx="44" cy="21" r="6.5" fill="#ff6a3d"/>
 </svg>
