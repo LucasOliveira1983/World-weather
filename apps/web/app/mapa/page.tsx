@@ -70,6 +70,7 @@ export default function MapPage() {
   const lib = useRef<typeof import("maplibre-gl") | null>(null);
   const live = useRef({ points: [] as MapPoint[], metric: "now" as Metric, selId: -1 });
   const styleKey = useRef("");
+  const fromUrl = useRef(false);
 
   useEffect(() => {
     try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
@@ -166,7 +167,7 @@ export default function MapPage() {
         });
         m.on("mouseenter", "pts-circle", () => { m.getCanvas().style.cursor = "pointer"; });
         m.on("mouseleave", "pts-circle", () => { m.getCanvas().style.cursor = ""; });
-        if (has) selectSpot(lat, lon, u.get("name") ?? undefined, u.get("sub") ?? undefined);
+        if (has) { fromUrl.current = true; selectSpot(lat, lon, u.get("name") ?? undefined, u.get("sub") ?? undefined); }
       } catch { setFailed(true); }
     })();
     return () => { dead = true; map.current?.remove(); map.current = null; };
@@ -186,6 +187,14 @@ export default function MapPage() {
     if (m.getLayer("pts-sel")) m.setFilter("pts-sel", ["==", ["get", "id"], live.current.selId]);
     refreshView();
   }, [data, metric, sel, refreshView]);
+
+  // Veio de "Ver no mapa": se o lugar for (quase) uma cidade acompanhada, mostra a cidade com os dados dela.
+  useEffect(() => {
+    if (!fromUrl.current || !data?.points.length || sel?.kind !== "spot") return;
+    fromUrl.current = false;
+    const near = data.points.find((p) => Math.abs(p.lat - sel.lat) < 0.27 && Math.abs(p.lon - sel.lon) < 0.27);
+    if (near) selectCity(near, false);
+  }, [data, sel, selectCity]);
 
   // Tema ou idioma: troca o estilo do mapa. diff: false recarrega por inteiro e dispara o
   // "style.load", que recoloca as camadas das cidades (com diff elas sumiam).

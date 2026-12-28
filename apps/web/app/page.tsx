@@ -149,7 +149,7 @@ export default function Home() {
             <div className="mt-2 flex flex-wrap items-center gap-4">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
               <button onClick={share} className="mt-3 min-h-10 text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
-              <a href={`/mapa?lat=${place.lat}&lon=${place.lon}&z=7`} className="mt-3 flex min-h-10 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
+              <a href={`/mapa?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), z: "7", name: place.name, sub: subtitle(place, t) })}`} className="mt-3 flex min-h-10 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
             </div>
           </div>
 
