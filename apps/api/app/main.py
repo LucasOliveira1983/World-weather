@@ -8,6 +8,7 @@ Endpoints do MVP:
   GET /v1/nearby?lat&lon       aeroporto mais próximo de uma posição de GPS
   GET /v1/forecast/compare     previsões por modelo + consolidado no mesmo payload
   GET /v1/observations/latest  METAR mais recente perto de um ponto
+  GET /v1/webcams              câmeras públicas perto de um ponto (Windy)
   GET /v1/skill                ranking de modelos (precisa do banco)
   GET /v1/alerts?lat&lon       alertas oficiais (EUA nesta versão)
 """
@@ -20,7 +21,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .cache import BudgetExceeded
-from .connectors import AviationWeather, NWSAlerts, OpenMeteo
+from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
+from .connectors.windy import map_url
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, now_index, parse_coordinates, search_airports
@@ -32,6 +34,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 openmeteo = OpenMeteo()
 nws = NWSAlerts()
 awc = AviationWeather()
+windy = WindyWebcams()
 
 KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure"}
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
@@ -108,6 +111,25 @@ async def latest_observation(
     except Exception:
         obs = None  # observação é complemento: falha não derruba a página
     return {"station": ap, "observation": obs}
+
+
+@app.get("/v1/webcams")
+async def webcams(
+    lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+    radius_km: int = Query(50, ge=5, le=250), lang: Literal["pt", "en"] = "pt",
+):
+    """Câmeras públicas perto do ponto (Windy). Sem chave configurada, devolve só o link do mapa."""
+    base = {"map_url": map_url(lat, lon), "attribution": "Webcams provided by windy.com",
+            "note": "Imagens atualizadas periodicamente e timelapses; não é vídeo ao vivo."}
+    if not windy.configured:
+        return {**base, "available": False, "reason": "not_configured", "webcams": []}
+    try:
+        cams = await windy.nearby(lat, lon, radius_km, lang=lang)
+    except BudgetExceeded:
+        return {**base, "available": False, "reason": "budget", "webcams": []}
+    except Exception:
+        return {**base, "available": False, "reason": "provider_error", "webcams": []}
+    return {**base, "available": True, "webcams": cams}
 
 
 @app.get("/v1/skill")

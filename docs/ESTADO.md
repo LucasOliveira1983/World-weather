@@ -1,5 +1,16 @@
 # Estado do projeto
 
+## 28/12/2026 — Câmeras, explicação, favoritos e app
+
+- **Câmeras por cidade:** `/v1/webcams` (Windy API v3, chave só no servidor, cache de 5 min porque os links das imagens expiram em 10). No site: até 8 câmeras num raio de 50 km, com "imagem de há X min", distância, link obrigatório para o Windy e timelapse do dia numa janela. Avisa que não é vídeo ao vivo. Sem chave: botão para o mapa de câmeras do Windy.
+- **Por que comparar institutos?** Bloco em linguagem simples logo abaixo da previsão, com um exemplo calculado na hora ("hoje o modelo X prevê 32° e o Y, 29°"). Pode ser escondido.
+- **Favoritos:** botão ☆ Salvar local; barra "Meus locais" no topo; guardados no próprio aparelho (até 12).
+- **Aplicativo (PWA):** manifesto com ícones, ícone para iPhone/iPad, service worker com a última previsão disponível sem internet, botão "Instalar app" (Android, Chrome, Edge) e instrução para iPhone/iPad. Funciona em celulares e tablets de qualquer sistema, sem loja.
+- Testado em 1280, 820 (tablet) e 375 px sem rolagem lateral. 37 testes na API.
+
+**Pendente:** chave do Windy no Vercel (ver `docs/PUBLICAR.md`, passo 6); apps nas lojas (Google Play / App Store) se desejado.
+
+
 ## 28/12/2026 — Revisão de UX (princípios de Don Norman)
 
 **Problemas encontrados no site publicado**

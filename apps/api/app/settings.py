@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     open_meteo_url: str = "https://api.open-meteo.com"
     open_meteo_geocoding_url: str = "https://geocoding-api.open-meteo.com"
     open_meteo_api_key: str | None = None  # plano comercial ou instância própria
+    windy_url: str = "https://api.windy.com/webcams/api/v3/webcams"
+    windy_api_key: str | None = None  # plano gratuito em api.windy.com
     awc_url: str = "https://aviationweather.gov"
     nws_user_agent: str = "WORLD WEATHER (contato@exemplo.org)"
     database_url: str = "postgresql://ww:ww@localhost:5432/worldweather"

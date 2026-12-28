@@ -51,3 +51,7 @@ export interface LatestObs {
 }
 export const latestObs = (lat: number, lon: number, elevation?: number | null) =>
   get<LatestObs>(`/v1/observations/latest?lat=${lat}&lon=${lon}${elevation != null ? `&elevation=${elevation}` : ""}`);
+
+export interface Webcam { id: string; title: string; city?: string; region?: string; country?: string; lat: number; lon: number; distance_km: number | null; image: string; thumbnail: string; updated: string | null; player: string | null; page: string; kind: "image" }
+export interface Webcams { available: boolean; reason?: string; webcams: Webcam[]; map_url: string; attribution: string; note: string }
+export const webcams = (lat: number, lon: number, lang: string) => get<Webcams>(`/v1/webcams?lat=${lat}&lon=${lon}&lang=${lang}`);

@@ -48,6 +48,14 @@ Para testar na hora: **Coleta → Run workflow → metars**.
 
 Cada `git push` na branch `main` publica as duas partes automaticamente.
 
+## 6. Câmeras (Windy) — opcional, gratuito
+
+1. Crie uma conta em **api.windy.com**, entre em **Keys** e gere uma chave do **Webcams API** no plano **Free**.
+2. No Vercel, projeto **world-weather-api** → **Settings → Environment Variables**: `WW_WINDY_API_KEY` = a chave.
+3. **Deployments → Redeploy** para valer.
+
+Sem a chave, a seção de câmeras mostra um botão para o mapa de câmeras do Windy na região.
+
 ## Limites a acompanhar
 
 - **Open-Meteo gratuito:** uso não comercial e até 10.000 chamadas/dia **por IP**. A coleta agrupa 25 pontos por requisição, mas o GitHub Actions e o Vercel usam IPs compartilhados com outros usuários: se aparecer "Daily API request limit exceeded" em `ingestion_logs`, é hora do plano comercial (chave em `WW_OPEN_METEO_API_KEY`) ou de uma instância própria.

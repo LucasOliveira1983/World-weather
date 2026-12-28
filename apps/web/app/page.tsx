@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import Search, { subtitle } from "./Search";
+import { FavBar, FavButton, InstallApp, WebcamSection, WhyCompare, useFavorites } from "./Extras";
 import { compare, latestObs, type Compare, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
 import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
@@ -39,6 +40,13 @@ export default function Home() {
   const [err, setErr] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const fav = useFavorites();
+  useEffect(() => {
+    const up = () => setOffline(!navigator.onLine);
+    up(); window.addEventListener("online", up); window.addEventListener("offline", up);
+    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", up); };
+  }, []);
 
   useEffect(() => {
     const fromUrl = placeFromUrl();
@@ -91,6 +99,7 @@ export default function Home() {
             WORLD WEATHER<span className="block font-sans text-xs font-medium text-onm">{t.tagline}</span>
           </a>
           <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={choose} /></div>
+          <InstallApp t={t} />
           <div className="flex overflow-hidden rounded-lg border border-[#2c6578]" role="group" aria-label="Idioma / Language">
             {(["pt", "en"] as Lang[]).map((l) => (
               <button key={l} aria-pressed={lang === l} onClick={() => changeLang(l)}
@@ -99,6 +108,8 @@ export default function Home() {
           </div>
         </div>
       </header>
+      <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
+      {offline && <p role="status" className="bg-[#f2b33d] px-4 py-2 text-center text-sm font-semibold text-slate-900">{t.offline}</p>}
 
       <section className="bg-band pb-10 text-on">
         <div className="mx-auto grid max-w-[1240px] gap-8 px-4 sm:px-5 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -108,7 +119,10 @@ export default function Home() {
             {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
               : !data ? <Skeleton t={t} />
               : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} />}
-            <button onClick={share} className="mt-5 min-h-10 text-sm text-onm underline decoration-[#2c6578] underline-offset-4 hover:text-on">{copied ? `✓ ${t.copied}` : t.share}</button>
+            <div className="mt-2 flex flex-wrap items-center gap-4">
+              <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
+              <button onClick={share} className="mt-3 min-h-10 text-sm text-onm underline decoration-[#2c6578] underline-offset-4 hover:text-on">{copied ? `✓ ${t.copied}` : t.share}</button>
+            </div>
           </div>
 
           <div className="min-w-0">
@@ -126,6 +140,8 @@ export default function Home() {
         </div>
       </section>
 
+      {data && <WhyCompare t={t} lang={lang} data={data} place={place} />}
+
       {data && (
         <>
           <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
@@ -135,6 +151,8 @@ export default function Home() {
               {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} />)}
             </ol>
           </section>
+
+          <WebcamSection t={t} lang={lang} place={place} />
 
           <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5">
             <h2 className="font-display text-2xl font-extrabold">{t.tableTitle}</h2>

@@ -52,7 +52,7 @@ SOURCES = {
         "attribution": "NOAA/National Weather Service",
     },
     "windy-webcams": {
-        "license": "Termos Windy; URLs de imagem expiram em 10 min no plano gratuito",
+        "license": "Termos Windy; chave no cabeçalho x-windy-api-key; URLs de imagem expiram em 10 min no plano gratuito; cada imagem liga à página ou ao player do Windy",
         "commercial": "plano profissional",
         "attribution": "Webcams provided by windy.com (link obrigatório)",
     },
