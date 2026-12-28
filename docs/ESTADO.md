@@ -1,12 +1,26 @@
 # Estado do projeto
 
+## 28/12/2026 — Publicação
+
+**Entregue**
+- Guia passo a passo: `docs/PUBLICAR.md` (Supabase + Vercel + GitHub Actions, todos gratuitos).
+- API pronta para o Vercel (`apps/api/index.py`); site já compatível.
+- Coleta sem servidor: `.github/workflows/coleta.yml` (METAR de hora em hora, previsões 1×/dia às 08:40 UTC, verificação às 07:15 UTC) e `banco.yml` (migrações + pontos monitorados, manual).
+- `scripts/migrate.py` com controle de migrações aplicadas; `workers/run.py` para rodar tarefas sem Celery.
+- Coleta de previsões agrupa 25 pontos por requisição ao Open-Meteo.
+- Dimensionado para 500 MB: 1 rodada/dia por modelo, 5 dias a cada 3 h, verificação agregada por dia (`forecast_verifications` com n/soma de erros), previsões apagadas após verificadas, observações mantidas por 30 dias.
+
+**Pendente (ações do responsável)**
+- Criar projeto no Supabase, segredos no GitHub e os dois projetos no Vercel (ver `docs/PUBLICAR.md`).
+
+
 ## 28/12/2026 — Observações reais (METAR) e verificação
 
 **Entregue**
 - Conector `awc` (NOAA Aviation Weather Center, domínio público): coleta horária pelo arquivo de cache com todos os METARs atuais do mundo (~5.200 estações, um único download por hora) e consulta pontual "observado agora" com cache de 10 min.
 - Migração `003_observations_metar.sql`: colunas de boletim (horário real, ponto de orvalho, rajada, direção, tipo, texto bruto), fonte e licença do AWC.
 - `scripts/seed_watchpoints.py`: cria os pontos monitorados a partir dos grandes aeroportos (padrão: 300 pontos, até 3 por país, fuso calculado offline com `timezonefinder`).
-- Workers: `ingest_metars` (de hora em hora, METAR de rotina tem prioridade sobre SPECI, só boletins a até 20 min da hora cheia) e `verify` para temperatura, vento e pressão; atualiza a visão `model_skill`.
+- Workers: `ingest_metars` (de hora em hora, METAR de rotina tem prioridade sobre SPECI, só boletins a até 20 min da hora cheia) e `verify` para temperatura, vento e pressão; atualiza a visão `model_skill`. (Ajustado na publicação: verificação agregada por dia.)
 - API: `/v1/observations/latest` (só estação representativa: até 25 km e até 150 m de diferença de altitude) e `/v1/skill` (ranking, precisa do banco). `/v1/forecast/compare` passa a devolver a altitude do local.
 - Site: "Observado: 28° · GRU · há 25 min · consenso +0,3°" quando há estação representativa.
 - Teste de integração completo (METAR → observations → forecast_verifications) rodando no CI com PostGIS. 33 testes.

@@ -1,0 +1,27 @@
+# Preparação do banco: rode manualmente (aba Actions > Banco > Run workflow).
+name: Banco
+on:
+  workflow_dispatch:
+    inputs:
+      pontos:
+        description: "Quantos pontos monitorados criar (0 = só migrações)"
+        default: "120"
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/api } }
+    env:
+      WW_DATABASE_URL: ${{ secrets.WW_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements-worker.txt
+      - name: Migrações
+        run: python scripts/migrate.py
+      - name: Pontos monitorados
+        if: inputs.pontos != '0'
+        run: |
+          n=$(psql "$WW_DATABASE_URL" -Atc "select count(*) from watch_points" 2>/dev/null || echo 0)
+          if [ "$n" = "0" ]; then python scripts/seed_watchpoints.py --limit "${{ inputs.pontos }}" --per-country 3;
+          else echo "Já existem $n pontos; nada a fazer."; fi

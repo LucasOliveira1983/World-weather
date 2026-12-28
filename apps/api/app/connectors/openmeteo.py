@@ -93,6 +93,30 @@ class OpenMeteo:
         runs = await self.run_times(models)
         return parse_forecast(payload, models, variables, runs)
 
+    async def forecast_many(self, points: list[tuple[float, float]], models: list[str], variables: list[str],
+                            days: int = 7, step_hours: int = 1) -> list[ForecastBundle]:
+        """Previsão para vários pontos de uma vez (o Open-Meteo aceita listas de coordenadas)."""
+        if not points:
+            return []
+        cache.spend(self.name)
+        params = _params({
+            "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
+            "longitude": ",".join(f"{lon:.4f}" for _, lon in points),
+            "timezone": "auto", "forecast_days": days,
+            "hourly": ",".join(VARIABLES[v] for v in variables), "models": ",".join(models),
+        })
+        if step_hours == 3:
+            params["temporal_resolution"] = "hourly_3"
+        r = await self.client.get(f"{settings.open_meteo_url}/v1/forecast", params=params)
+        r.raise_for_status()
+        payload = r.json()
+        if isinstance(payload, dict):
+            if payload.get("error"):
+                raise RuntimeError(payload.get("reason", "erro do Open-Meteo"))
+            payload = [payload]
+        runs = await self.run_times(models)
+        return [parse_forecast(p, models, variables, runs) for p in payload]
+
     async def geocode(self, q: str, lang: str = "pt", count: int = 8) -> list[dict]:
         key = f"om:geo:{lang}:{q.lower()}"
         hit = cache.get(key)

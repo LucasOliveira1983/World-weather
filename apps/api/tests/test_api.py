@@ -58,3 +58,18 @@ def test_nws_alert_fields_are_preserved():
     a = parse_alerts({"features": [{"properties": {"id": "x", "event": "Winter Storm Warning", "severity": "Severe",
                                                     "senderName": "NWS New York NY", "expires": "2026-12-28T12:00:00-05:00"}}]})[0]
     assert a["severity"] == "Severe" and a["issuer"] == "NWS New York NY" and a["expires"]
+
+
+@respx.mock
+def test_forecast_many_splits_locations():
+    import asyncio
+
+    from app.connectors.openmeteo import OpenMeteo
+
+    a, b = payload(), {**payload(), "latitude": 40.7, "longitude": -74.0, "timezone": "America/New_York"}
+    route = respx.get(url__regex=r".*/v1/forecast.*").mock(return_value=httpx.Response(200, json=[a, b]))
+    respx.get(url__regex=r".*/static/meta.json").mock(return_value=httpx.Response(200, json={"last_run_initialisation_time": 1798372800}))
+    bundles = asyncio.run(OpenMeteo().forecast_many([(-23.96, -46.33), (40.71, -74.01)], MODELS, ["temp"], days=1, step_hours=3))
+    assert route.call_count == 1                       # uma requisição para os dois pontos
+    assert [b.timezone for b in bundles] == ["America/Sao_Paulo", "America/New_York"]
+    assert "-23.9600,40.7100" in str(route.calls[0].request.url).replace("%2C", ",")

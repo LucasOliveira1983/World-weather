@@ -67,7 +67,8 @@ DB = os.environ.get("WW_TEST_DATABASE_URL")
 def test_metar_ingestion_and_verification():
     import psycopg
 
-    from workers.tasks import store_metars, verify
+    from app.connectors.base import ForecastBundle, ModelForecast
+    from workers.tasks import _store_bundle, store_metars, verify
 
     obs = parse_metar_csv((FIX / "metars_sample.csv").read_text())
     # SPECI sintético na mesma hora cheia: o METAR de rotina deve prevalecer
@@ -81,19 +82,22 @@ def test_metar_ingestion_and_verification():
             db.execute("""insert into airports(icao, iata, name, country, geom, point_id) values
                 ('SBGR', 'GRU', 'Guarulhos', 'BR', 'SRID=4326;POINT(-46.469 -23.432)', %s)
                 on conflict (icao) do update set point_id = excluded.point_id""", (pid,))
-            run = db.execute("""insert into model_runs(model_id, run_time, source_id)
-                values ('gfs_seamless', '2026-12-28T00:00Z', 'open-meteo') returning id""").fetchone()[0]
-            db.execute("""insert into forecast_points(run_id, point_id, valid_local, tz, temp_c, wind_kmh)
-                values (%s, %s, '2026-12-28 12:00', 'America/Sao_Paulo', 31.5, 10)""", (run, pid))
+            # previsão gravada pelo mesmo caminho da coleta (_store_bundle)
+            bundle = ForecastBundle(lat=-23.43, lon=-46.47, timezone="America/Sao_Paulo", step_hours=1, models=[
+                ModelForecast("gfs_seamless", "2026-12-28T00:00:00+00:00", ["2026-12-28T11:00", "2026-12-28T12:00"],
+                              {"temp": [30.0, 31.5], "rain": [0, 0], "wind": [9, 10], "pressure": [1012, 1012]})])
+            assert _store_bundle(db, pid, bundle) == 2
 
             assert store_metars(db, obs) == 2  # METAR + SPECI de SBGR; outras estações não monitoradas
             t = db.execute("select temp_c, report_type from observations where point_id = %s", (pid,)).fetchall()
             assert t == [(30.0, "METAR")]
 
             assert verify(db, date(2026, 12, 28)) == 2  # temp e vento
-            v = {r[0]: r[1:] for r in db.execute("""select variable, abs_error, bias, lead_hours
+            v = {r[0]: r[1:] for r in db.execute("""select variable, n, sum_abs, sum_bias, lead_day
                                    from forecast_verifications where point_id = %s""", (pid,)).fetchall()}
-            assert v["temp"] == (1.5, 1.5, 15)              # 12:00 em SP = 15:00 UTC, run das 00 UTC
-            assert v["wind"][0] == pytest.approx(4.8, abs=0.01)  # 10 km/h previsto vs 8 kt (14,8 km/h)
+            assert v["temp"] == (1, 1.5, 1.5, 0)            # run das 00 UTC do dia 28 -> antecedência 0 dias
+            assert v["wind"][1] == pytest.approx(4.8, abs=0.01)  # 10 km/h previsto vs 8 kt (14,8 km/h)
+            # previsões do dia verificado foram apagadas para economizar espaço
+            assert db.execute("select count(*) from forecast_points where point_id = %s", (pid,)).fetchone()[0] == 0
         finally:
             tx.__exit__(Exception, Exception("rollback"), None)

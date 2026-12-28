@@ -27,8 +27,8 @@ from app.settings import settings
 
 celery = Celery("worldweather", broker=settings.redis_url or "redis://localhost:6379/0")
 celery.conf.beat_schedule = {
-    # Modelos globais rodam a cada 6 h e ficam disponíveis algumas horas depois.
-    "ingest": {"task": "workers.tasks.ingest_watchlist", "schedule": crontab(minute=20, hour="*/3")},
+    # Uma rodada por dia: às 08:40 UTC as execuções das 00 UTC de todos os modelos já saíram.
+    "ingest": {"task": "workers.tasks.ingest_watchlist", "schedule": crontab(minute=40, hour=8)},
     "metars": {"task": "workers.tasks.ingest_metars", "schedule": crontab(minute=12)},
     "verify": {"task": "workers.tasks.verify_day", "schedule": crontab(minute=0, hour=4)},
 }
@@ -41,32 +41,43 @@ def ingest_watchlist() -> int:
     return asyncio.run(_ingest())
 
 
-async def _ingest() -> int:
+async def _ingest(batch: int = 25) -> int:
     om = OpenMeteo()
     n = 0
     with psycopg.connect(settings.database_url) as db:
-        points = db.execute("select id, ST_Y(geom::geometry), ST_X(geom::geometry) from watch_points where active").fetchall()
-        for pid, lat, lon in points:
+        points = db.execute("select id, ST_Y(geom::geometry), ST_X(geom::geometry) from watch_points where active order by id").fetchall()
+        calls = 0
+        for i in range(0, len(points), batch):
+            chunk = points[i:i + batch]
             try:
-                bundle = await om.forecast(lat, lon, DEFAULT_MODELS, VARS, days=7, step_hours=1)
+                bundles = await om.forecast_many([(lat, lon) for _, lat, lon in chunk], DEFAULT_MODELS, VARS, days=5, step_hours=3)
+                calls += 1
             except Exception as e:
-                db.execute("insert into ingestion_logs(source_id, status, message) values ('open-meteo','error',%s)", (str(e),))
+                db.execute("insert into ingestion_logs(source_id, status, message) values ('open-meteo','error',%s)", (str(e)[:500],))
+                db.commit()
                 continue
-            for mf in bundle.models:
-                if not mf.run_time:
-                    continue
-                run_id = db.execute(
-                    """insert into model_runs(model_id, run_time, source_id) values (%s,%s,'open-meteo')
-                       on conflict (model_id, run_time) do update set fetched_at = now() returning id""",
-                    (mf.model_id, mf.run_time)).fetchone()[0]
-                rows = [(run_id, pid, t, bundle.timezone, *(mf.values[v][i] for v in VARS))
-                        for i, t in enumerate(mf.times)]
-                with db.cursor() as cur:
-                    cur.executemany(
-                        """insert into forecast_points(run_id, point_id, valid_local, tz, temp_c, precip_mm, wind_kmh, pressure_hpa)
-                           values (%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing""", rows)
-                n += len(rows)
-        db.execute("insert into ingestion_logs(source_id, status, rows) values ('open-meteo','ok',%s)", (n,))
+            for (pid, _, _), bundle in zip(chunk, bundles):
+                n += _store_bundle(db, pid, bundle)
+            db.commit()
+        db.execute("insert into ingestion_logs(source_id, status, rows, calls) values ('open-meteo','ok',%s,%s)", (n, calls))
+    return n
+
+
+def _store_bundle(db, pid: int, bundle) -> int:
+    n = 0
+    for mf in bundle.models:
+        if not mf.run_time:
+            continue
+        run_id = db.execute(
+            """insert into model_runs(model_id, run_time, source_id) values (%s,%s,'open-meteo')
+               on conflict (model_id, run_time) do update set fetched_at = now() returning id""",
+            (mf.model_id, mf.run_time)).fetchone()[0]
+        rows = [(run_id, pid, t, bundle.timezone, *(mf.values[v][i] for v in VARS)) for i, t in enumerate(mf.times)]
+        with db.cursor() as cur:
+            cur.executemany(
+                """insert into forecast_points(run_id, point_id, valid_local, tz, temp_c, precip_mm, wind_kmh, pressure_hpa)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing""", rows)
+        n += len(rows)
     return n
 
 
@@ -119,18 +130,23 @@ def verify_day(day: str | None = None) -> int:
 
 
 def verify(db, d: date) -> int:
+    """Grava o erro agregado do dia d e apaga previsões que já não serão verificadas."""
     total = 0
     for var, col in VERIFY_VARS.items():
         cur = db.execute(
-            f"""insert into forecast_verifications(model_id, point_id, variable, lead_hours, valid_date, abs_error, bias)
+            f"""insert into forecast_verifications(model_id, point_id, variable, lead_day, valid_date, n, sum_abs, sum_bias)
                 select r.model_id, f.point_id, %s,
-                       (extract(epoch from (f.valid_local - (r.run_time at time zone f.tz))) / 3600)::int,
-                       %s, abs(f.{col} - o.{col}), f.{col} - o.{col}
+                       floor(extract(epoch from (f.valid_local - (r.run_time at time zone f.tz))) / 86400)::smallint as lead_day,
+                       %s, count(*), sum(abs(f.{col} - o.{col})), sum(f.{col} - o.{col})
                   from forecast_points f
                   join model_runs r on r.id = f.run_id
                   join observations o on o.point_id = f.point_id and o.observed_local = f.valid_local
                  where f.valid_local::date = %s and f.{col} is not null and o.{col} is not null
+                 group by 1, 2, 4
                 on conflict do nothing""", (var, d, d))
         total += cur.rowcount
+    # previsões do dia verificado (e anteriores) não servem mais: libera espaço
+    db.execute("delete from forecast_points where valid_local < %s", (d + timedelta(days=1),))
+    db.execute("delete from observations where observed_local < %s", (d - timedelta(days=30),))
     db.execute("refresh materialized view model_skill")
     return total

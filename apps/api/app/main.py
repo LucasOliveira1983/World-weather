@@ -116,9 +116,9 @@ def skill(variable: str = "temp", country: str | None = None):
     import psycopg
 
     try:
-        with psycopg.connect(settings.database_url, connect_timeout=3) as db:
+        with psycopg.connect(settings.database_url, connect_timeout=3, prepare_threshold=None) as db:
             rows = db.execute(
-                """select model_id, lead_band, avg(mae)::float, sum(n)::int from model_skill
+                """select model_id, lead_band, (sum(mae * n) / sum(n))::float, sum(n)::int from model_skill
                     where variable = %s and (%s::text is null or country = %s)
                     group by 1, 2 order by 2, 3""", (variable, country, country)).fetchall()
     except psycopg.Error:

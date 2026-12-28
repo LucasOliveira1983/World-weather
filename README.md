@@ -14,6 +14,10 @@ prototype/       protótipo estático com dados reais (abre sem backend)
 docs/            Prompt Mestre, revisão crítica, estado do projeto
 ```
 
+## Publicar
+
+Passo a passo com Supabase, Vercel e GitHub Actions (tudo gratuito): [`docs/PUBLICAR.md`](docs/PUBLICAR.md).
+
 ## Rodar
 
 **Tudo com Docker**
@@ -29,7 +33,7 @@ docker compose up --build
 ```bash
 cd apps/api
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt   # requirements.txt = só a API (Vercel)
 pytest -q
 uvicorn app.main:app --reload
 ```

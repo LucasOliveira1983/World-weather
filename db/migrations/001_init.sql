@@ -147,23 +147,26 @@ create table consensus_forecasts (
   primary key (point_id, issued_at, valid_local, variable, mode)
 );
 
+-- Verificação agregada por dia (cabe no plano gratuito): uma linha por
+-- modelo × ponto × variável × dia de antecedência × data verificada.
 create table forecast_verifications (
   model_id    text not null references models(id),
   point_id    bigint not null references watch_points(id),
   variable    text not null,
-  lead_hours  integer not null,
+  lead_day    smallint not null,                  -- antecedência em dias inteiros: 0 = até 24 h após a execução
   valid_date  date not null,
-  abs_error   real not null,
-  bias        real not null,
-  primary key (model_id, point_id, variable, lead_hours, valid_date)
+  n           integer not null,
+  sum_abs     real not null,                      -- soma dos erros absolutos
+  sum_bias    real not null,                      -- soma dos vieses (previsto − observado)
+  primary key (model_id, point_id, variable, lead_day, valid_date)
 );
-create index on forecast_verifications (variable, lead_hours);
+create index on forecast_verifications (variable, lead_day);
 
--- Ranking: erro médio por modelo, variável, região e faixa de horizonte
+-- Ranking: erro médio por modelo, variável, país e faixa de horizonte (90 dias)
 create materialized view model_skill as
 select v.model_id, v.variable, wp.country,
-       case when v.lead_hours < 48 then '0-48h' when v.lead_hours < 120 then '48-120h' else '120h+' end as lead_band,
-       avg(v.abs_error) as mae, avg(v.bias) as bias, count(*) as n
+       case when v.lead_day < 2 then '0-48h' when v.lead_day < 5 then '48-120h' else '120h+' end as lead_band,
+       sum(v.sum_abs) / sum(v.n) as mae, sum(v.sum_bias) / sum(v.n) as bias, sum(v.n) as n
   from forecast_verifications v join watch_points wp on wp.id = v.point_id
  where v.valid_date > current_date - 90
  group by 1, 2, 3, 4;
