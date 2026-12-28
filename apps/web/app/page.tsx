@@ -15,6 +15,8 @@ import { askPosition, placeFromCoords } from "@/lib/geo";
 const BRASILIA: Place = { name: "Brasília", lat: -15.79, lon: -47.88, country_code: "BR", kind: "city", admin1: "Distrito Federal", country: "Brasil" };
 const VARS: Variable[] = ["temp", "rain", "wind"];
 const MODES: Mode[] = ["consensus", "median", "mean", "weighted"];
+const RANGES = ["5", "10", "15"] as const;
+type Range = (typeof RANGES)[number];
 
 // Link compartilhável: ?lat=…&lon=…&name=…&kind=…
 function placeFromUrl(): Place | null {
@@ -38,6 +40,7 @@ export default function Home() {
   const [obs, setObs] = useState<LatestObs | null>(null);
   const [mode, setMode] = useState<Mode>("consensus");
   const [variable, setVariable] = useState<Variable>("temp");
+  const [range, setRange] = useState<Range>("5");
   const [data, setData] = useState<Compare | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -56,7 +59,10 @@ export default function Home() {
   // Se a pessoa permitir, troca para a cidade dela (coordenada arredondada a ~1 km).
   useEffect(() => {
     let en = false;
-    try { en = localStorage.getItem("ww-lang") === "en"; if (en) setLang("en"); } catch {}
+    try {
+      en = localStorage.getItem("ww-lang") === "en"; if (en) setLang("en");
+      const r = localStorage.getItem("ww-range"); if (r === "10" || r === "15") setRange(r);
+    } catch {}
     const fromUrl = placeFromUrl();
     if (fromUrl) { setPlace(fromUrl); return; }
     let live = true;
@@ -98,12 +104,21 @@ export default function Home() {
     return n;
   });
 
-  const n = data?.times.length ?? 0;
-  const cons = useMemo(() => (data ? seriesFor(data.models, variable, mode, enabled, n) : []), [data, variable, mode, enabled, n]);
-  const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, n) : []), [data, mode, enabled, n]);
-  const days = useMemo(() => (data ? dailySummary(data.times, data.models, mode, enabled) : []), [data, mode, enabled]);
+  // Período escolhido: o gráfico e os cartões usam só os primeiros N dias (a API já trouxe 15).
+  const view = useMemo<Compare | null>(() => {
+    if (!data) return null;
+    const k = Math.min(data.times.length, (Number(range) * 24) / data.step_hours);
+    return { ...data, times: data.times.slice(0, k), models: data.models.map((m) => ({
+      ...m, values: Object.fromEntries(Object.entries(m.values).map(([v, a]) => [v, a?.slice(0, k)])) as typeof m.values })) };
+  }, [data, range]);
+  const n = view?.times.length ?? 0;
+  const cons = useMemo(() => (view ? seriesFor(view.models, variable, mode, enabled, n) : []), [view, variable, mode, enabled, n]);
+  const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, data.times.length) : []), [data, mode, enabled]);
+  const days = useMemo(() => (view ? dailySummary(view.times, view.models, mode, enabled) : []), [view, mode, enabled]);
+  const groupsOn = useMemo(() => new Set(data?.models.filter((m) => enabled(m.id)).map((m) => m.group)).size, [data, enabled]);
 
   function choose(p: Place) { setPlace(p); setHidden(new Set()); setGeo("idle"); placeToUrl(p); }
+  function changeRange(r: Range) { setRange(r); try { localStorage.setItem("ww-range", r); } catch {} }
   function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
   async function share() {
     placeToUrl(place);
@@ -163,12 +178,13 @@ export default function Home() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
               <Seg label={t.modeLabel} items={MODES} value={mode} onChange={setMode} text={(m) => t[m]} />
+              <Seg label={t.rangeLabel} items={[...RANGES]} value={range} onChange={changeRange} text={(r) => t.rangeDays(Number(r))} />
             </div>
             <p className="mt-2 min-h-10 text-sm text-muted" aria-live="polite">{t.modeHelp[mode]}</p>
             <h2 className="mt-3 text-sm font-semibold">{t.chartTitle[variable]}</h2>
-            {data && <Chart data={data} variable={variable} label={t[mode]} nowIndex={data.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
+            {view && <Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
             {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-surface-2 sm:h-[380px]" />}
-            {data && <Legend t={t} data={data} enabled={enabled} toggle={toggle} reset={() => setHidden(new Set())} />}
+            {view && <Legend t={t} data={view} enabled={enabled} toggle={toggle} reset={() => setHidden(new Set())} />}
             <p className="mt-3 text-xs text-muted">{t.chartHelp}</p>
           </div>
         </div>
@@ -180,9 +196,9 @@ export default function Home() {
         <>
           <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
             <h2 className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
-            <p className="mt-1 text-sm text-muted">{t.daysHelp}</p>
+            <p className="mt-1 text-sm text-muted">{t.daysHelp}{range !== "5" && <> {t.rangeHelp}</>}</p>
             <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} />)}
+              {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} groupsOn={groupsOn} />)}
             </ol>
           </section>
 
@@ -289,16 +305,19 @@ function Legend({ t, data, enabled, toggle, reset }: { t: Dict; data: Compare; e
   );
 }
 
-function DayCard({ t, lang, d, first }: { t: Dict; lang: Lang; d: Day; first: boolean }) {
+function DayCard({ t, lang, d, first, groupsOn }: { t: Dict; lang: Lang; d: Day; first: boolean; groupsOn: number }) {
   const p = d.rain?.rain_prob ?? 0;
   const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
+  const ng = d.tmax?.n_groups ?? 0, few = ng > 0 && ng < 3; // com 1–2 institutos, "concordância" não diz nada
   return (
     <li className={`rounded-xl border p-4 ${first ? "border-primary bg-surface shadow-card" : "border-line-strong"}`}>
       <p className="text-sm font-semibold capitalize">{first ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
       <p className="mt-2 font-display text-3xl font-extrabold">{num(d.tmax?.value, lang)}° <span className="text-lg font-semibold text-muted">{num(d.tmin?.value, lang)}°</span></p>
       <p className="mt-2 text-sm">{t.rain}: {num(p * 100, lang)}% · {num(d.rain?.value, lang, 1)} mm</p>
       <p className="text-sm text-muted">{t.windMax} {num(d.wind?.value, lang)} km/h</p>
-      {ag != null && <p className="mt-2 text-xs text-muted">{t.agreement} {agreementWord(ag, lang)}</p>}
+      {few ? <p className="mt-2 text-xs font-semibold text-warning">{t.fewModels}</p>
+        : ag != null && <p className="mt-2 text-xs text-muted">{t.agreement} {agreementWord(ag, lang)}</p>}
+      {ng > 0 && ng < groupsOn && <p className="text-xs text-muted">{t.institutes(ng, groupsOn)}</p>}
     </li>
   );
 }
@@ -308,21 +327,24 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
   const idx = data.times.flatMap((x, i) => (x.startsWith(today) ? [i] : []));
   return (
     <div className="mt-4 overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
+      <table className="w-full min-w-[720px] text-sm">
         <thead className="text-left text-xs text-muted">
-          <tr><th className="p-2">{t.use}</th><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.updated}</th><th className="p-2 text-right">{t.todayMax}</th></tr>
+          <tr><th className="p-2">{t.use}</th><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.horizon}</th><th className="p-2">{t.updated}</th><th className="p-2 text-right">{t.todayMax}</th></tr>
         </thead>
         <tbody>
           {data.models.map((m) => {
             const hrs = m.run_time ? (Date.now() - Date.parse(m.run_time)) / 3.6e6 : null;
             const state = hrs == null ? "none" : hrs > 30 ? "stale" : "fresh";
             const maxT = Math.max(...idx.map((i) => m.values.temp?.[i]).filter((v): v is number => v != null));
+            const last = (m.values.temp ?? []).reduce((acc: number, v, i) => (v != null ? i : acc), -1);
+            const reach = last < 0 ? null : Math.floor(((last + 1) * data.step_hours) / 24);
             return (
               <tr key={m.id} className={`border-t border-line ${enabled(m.id) ? "" : "opacity-50"}`}>
                 <td className="p-2"><input type="checkbox" className="h-5 w-5 accent-primary" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></td>
                 <td className="p-2"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colorOf(m.id) }} />{m.institute}</td>
                 <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">IA</span>}</td>
                 <td className="p-2 text-muted">{m.resolution}</td>
+                <td className="p-2 tabular-nums">{reach ? t.horizonDays(reach) : "–"}</td>
                 <td className="p-2">
                   {m.run_time ? ago(m.run_time, lang) : "–"}{" "}
                   <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${state === "fresh" ? "bg-success-bg text-success" : state === "stale" ? "bg-warning-bg text-warning" : "bg-surface-2 text-muted"}`}>

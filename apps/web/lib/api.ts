@@ -44,7 +44,7 @@ async function get<T>(path: string): Promise<T> {
 export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=${encodeURIComponent(q)}&lang=${lang}`);
 
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
-  get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}${models ? `&models=${models.join(",")}` : ""}`);
+  get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}&days=15${models ? `&models=${models.join(",")}` : ""}`);
 
 export const nearby = (lat: number, lon: number, lang = "pt") => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
 

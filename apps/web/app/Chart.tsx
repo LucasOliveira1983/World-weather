@@ -23,7 +23,6 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     const isRain = variable === "rain";
     const c = { main: css("--ww-chart-main"), band: css("--ww-chart-band"), grid: css("--ww-chart-grid"), muted: css("--ww-muted"),
       line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now") };
-    const narrow = el.current.clientWidth < 560;
     const on = data.models.filter((m) => enabled(m.id));
     // Modelos como linhas finas (chuva em degraus), a combinação em destaque por cima.
     const series: echarts.SeriesOption[] = on.map((m) => ({
@@ -62,7 +61,7 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
       },
       xAxis: {
         type: "category", data: data.times, boundaryGap: isRain,
-        axisLabel: { color: c.muted, fontFamily: "Roboto", interval: Math.round(24 / data.step_hours) * (narrow ? 2 : 1) - 1, formatter: (v: string) => axisLabel(v, lang) },
+        axisLabel: { color: c.muted, fontFamily: "Roboto", interval: Math.round(24 / data.step_hours) * Math.max(1, Math.ceil((data.times.length * data.step_hours) / 24 / Math.max(1, Math.floor(el.current.clientWidth / 90)))) - 1, formatter: (v: string) => axisLabel(v, lang) },
         axisLine: { lineStyle: { color: c.line } }, axisTick: { show: false },
       },
       yAxis: { type: "value", scale: variable === "temp", axisLabel: { color: c.muted, fontFamily: "Roboto", formatter: (v: number) => `${v}` },

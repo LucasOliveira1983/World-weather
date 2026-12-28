@@ -170,7 +170,7 @@ async def compare(
     models: str | None = None,
     variables: str = "temp,rain,wind",
     mode: Literal["mean", "weighted", "median", "consensus"] = "consensus",
-    days: int = Query(5, ge=1, le=10),
+    days: int = Query(5, ge=1, le=16),
     step_hours: Literal[1, 3] = 3,
 ):
     model_ids = [m for m in (models.split(",") if models else DEFAULT_MODELS) if m in MODELS]

@@ -1,5 +1,11 @@
 # Estado do projeto
 
+## 28/12/2026 (noite) — Previsão de até 15 dias
+
+- Seletor **Período: 5 · 10 · 15 dias** (gráfico e cartões; escolha salva no aparelho). A API busca 15 dias de uma vez (`days` até 16).
+- Alcance real dos modelos (Open-Meteo, 28/12): ECMWF IFS/AIFS ~15 d, GFS 16 d, JMA 11 d, GEM 10 d, ICON 8 d, UKMO 7 d, Météo-France 4 d. Dias com menos institutos mostram "N de 7 institutos"; com 1–2, "Poucos institutos: confiança menor" no lugar da concordância.
+- Tabela "Modelo a modelo" ganhou a coluna "Prevê até".
+
 ## 28/12/2026 (noite) — Cidade inicial e localização automática
 
 - Site abre em **Brasília** e já pede a localização. Permitida: troca para a cidade de quem acessa (coordenada arredondada a ~1 km). Recusada: fica em Brasília com uma dica. Link com lugar (?lat=…): abre o lugar do link, sem pedir localização.
