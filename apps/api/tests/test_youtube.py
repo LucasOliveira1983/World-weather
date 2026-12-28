@@ -19,7 +19,10 @@ def test_keep_drops_shows_clocks_games_and_other_towns():
     assert not keep("🔴 AO VIVO | BORA FAZER GRANA E ROUBO! - Brasília Roleplay", "", "Brasília")
     assert not keep("🔴 UBER AO VIVO NO RIO DE JANEIRO! ÚLTIMA SEGUNDA DO ANO", "", "Rio de Janeiro")
     assert not keep("Trem Ao Vivo em Barra Mansa - Rio de Janeiro.", "", "Rio de Janeiro")
+    assert not keep("LIVE - AEROPORTO SANTOS DUMONT / RIO DE JANEIRO - BRASIL SDU", "", "Santos")
+    assert not keep("🔴 AO VIVO :  Benção de todos os santos I MILAGRES HOJE", "", "Santos")
     # e as câmeras de verdade continuam
+    assert keep("LIVE - AEROPORTO SANTOS DUMONT / RIO DE JANEIRO - BRASIL SDU", "", "Rio de Janeiro")
     assert keep("Porto ao Vivo - Entrada no Canal do Porto de Santos", "", "Santos")
     assert keep("🔴 Praia da Aparecida AO VIVO | Veja o mar e a orla de Santos em tempo real", "", "Santos")
     assert keep("🔴 AO VIVO - RIO DE JANEIRO: BARRA DA TIJUCA, SÃO CONRADO, COPACABANA", "", "Rio de Janeiro")

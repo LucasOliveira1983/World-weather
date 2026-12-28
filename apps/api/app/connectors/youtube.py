@@ -36,7 +36,11 @@ NOT_CAM = re.compile(
     r"loteria|leil[aã]o|venda|promo|"
     # vistos em 28/12: programas esportivos, relógios "horário de Brasília", jogos, transmissões pessoais (IRL)
     r"\?|\bespn\b|bate-?bola|gabigol|mercado da bola|contrata|refor[cç]o|uber|\birl\b|festival|roleplay|\brp\b|\bgta\b|"
-    r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual", re.I)
+    r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual|milagre|b[eê]n[cç][aã]o", re.I)
+
+# Nomes que contêm o da cidade mas falam de outra coisa (Santos Dumont é aeroporto do Rio).
+FALSE_FRIENDS = {"santos": ("santos dumont", "todos os santos"), "vitoria": ("vitoria da conquista",),
+                 "sao paulo": ("sao paulo fc", "sao paulo x", "x sao paulo")}
 
 
 def keep(title: str, description: str, city: str) -> bool:
@@ -45,6 +49,8 @@ def keep(title: str, description: str, city: str) -> bool:
     if not re.search(rf"(^|[^a-z0-9]){re.escape(fold(city))}($|[^a-z0-9])", t):
         return False
     if NOT_CAM.search(title):
+        return False
+    if any(f in t for f in FALSE_FRIENDS.get(fold(city), ())):
         return False
     # "Trem ao vivo em Barra Mansa - Rio de Janeiro": o lugar é outro; a cidade aparece só como estado.
     m = re.search(rf"\bem\s+(.+?)\s*[-–—|,]\s*{re.escape(fold(city))}", t)
