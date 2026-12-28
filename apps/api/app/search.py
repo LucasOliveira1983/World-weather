@@ -127,3 +127,42 @@ def nearest_airport(lat: float, lon: float, max_km: float = 60) -> dict | None:
     return {"icao": best["icao"], "iata": best["iata"] or None, "name": best["name"], "city": best["city"],
             "country_code": best["country"], "distance_km": round(km(best), 1),
             "elevation_m": round(best["elevation_ft"] * 0.3048)}
+
+
+# ---------- cidade mais próxima (para nomear uma posição de GPS) ----------
+CITIES = Path(__file__).parent / "data" / "cities.tsv"
+
+
+@lru_cache(maxsize=1)
+def _city_grid() -> dict[tuple[int, int], list[tuple[float, float, str, str]]]:
+    """Cidades GeoNames agrupadas em células de 1°, para achar a mais próxima sem varrer tudo."""
+    grid: dict[tuple[int, int], list[tuple[float, float, str, str]]] = {}
+    with open(CITIES, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#"):
+                continue
+            la, lo, name, cc = line.rstrip("\n").split("\t")
+            lat, lon = float(la), float(lo)
+            grid.setdefault((int(lat // 1), int(lon // 1)), []).append((lat, lon, name, cc))
+    return grid
+
+
+def nearest_city(lat: float, lon: float, max_km: float = 40) -> dict | None:
+    """Cidade (1.000+ habitantes) mais próxima. Nome em ASCII da GeoNames; a API traduz depois."""
+    from math import asin, cos, radians, sin, sqrt
+
+    def km(la: float, lo: float) -> float:
+        p1, p2 = radians(lat), radians(la)
+        dp, dl = p2 - p1, radians(lo - lon)
+        return 2 * 6371 * asin(sqrt(sin(dp / 2) ** 2 + cos(p1) * cos(p2) * sin(dl / 2) ** 2))
+
+    grid, cy, cx = _city_grid(), int(lat // 1), int(lon // 1)
+    cand = [c for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+            for c in grid.get((cy + dy, ((cx + dx + 180) % 360) - 180), [])]
+    if not cand:
+        return None
+    best = min(cand, key=lambda c: km(c[0], c[1]))
+    d = km(best[0], best[1])
+    if d > max_km:
+        return None
+    return {"name": best[2], "country_code": best[3], "lat": best[0], "lon": best[1], "distance_km": round(d, 1)}

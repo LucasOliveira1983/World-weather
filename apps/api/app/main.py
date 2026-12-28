@@ -25,7 +25,7 @@ from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
 from .connectors.windy import map_url
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
-from .search import looks_like_code, nearest_airport, now_index, parse_coordinates, search_airports
+from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
 from .settings import settings
 
 app = FastAPI(title="WORLD WEATHER API", version="0.1.0")
@@ -79,9 +79,24 @@ async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt
 
 
 @app.get("/v1/nearby")
-def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
-    """Contexto para uma posição de GPS: cidade e aeroporto mais próximos (até 60 km)."""
-    return {"lat": round(lat, 4), "lon": round(lon, 4), "airport": nearest_airport(lat, lon)}
+async def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+                 lang: Literal["pt", "en"] = "pt"):
+    """Contexto para uma posição de GPS: cidade (até 40 km) e aeroporto (até 60 km) mais próximos.
+
+    A cidade vem da GeoNames (nome sem acento) e é traduzida pelo geocodificador, que devolve
+    "São Paulo" e "Niterói" com estado e país; sem ele, fica o nome da GeoNames.
+    """
+    city = nearest_city(lat, lon)
+    if city:
+        try:
+            hits = [c for c in await openmeteo.geocode(city["name"], lang, count=10)
+                    if c.get("country_code") == city["country_code"]]
+            near = min(hits, key=lambda c: (c["lat"] - city["lat"]) ** 2 + (c["lon"] - city["lon"]) ** 2, default=None)
+            if near and abs(near["lat"] - city["lat"]) < 0.3 and abs(near["lon"] - city["lon"]) < 0.3:
+                city.update(name=near["name"], admin1=near.get("admin1"), country=near.get("country"))
+        except Exception:
+            pass  # geocodificador fora do ar: fica o nome da GeoNames
+    return {"lat": round(lat, 4), "lon": round(lon, 4), "city": city, "airport": nearest_airport(lat, lon)}
 
 
 # Representatividade: uma estação só "fala" por um lugar se estiver perto e na mesma altitude.

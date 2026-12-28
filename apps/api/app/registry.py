@@ -56,4 +56,9 @@ SOURCES = {
         "commercial": "plano profissional",
         "attribution": "Webcams provided by windy.com (link obrigatório)",
     },
+    "geonames": {
+        "license": "CC BY 4.0; base cities1000 embutida em app/data/cities.tsv (nome da cidade mais próxima da posição de GPS)",
+        "commercial": "permitido com atribuição",
+        "attribution": "Cidades: GeoNames (CC BY 4.0)",
+    },
 }

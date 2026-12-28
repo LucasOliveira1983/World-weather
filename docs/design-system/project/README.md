@@ -38,7 +38,7 @@ O símbolo são **seis círculos em degradê ao redor de um círculo branco**. C
 - Área de proteção: metade do diâmetro de um círculo em volta do símbolo.
 - Tamanho mínimo: 16px (com `logo-icone-pequeno.svg`).
 - Não recolorir, não trocar o degradê, não girar, não esticar, não pôr texto dentro do círculo central, não aplicar sobre fotos agitadas, não reforçar a sombra.
-- No tema escuro o símbolo é o mesmo: o centro branco é o que faz ele aparecer.
+- Em tamanho pequeno sobre fundo claro (cabeçalho do site), o símbolo fica num quadrado de cantos `radius-lg` em `surface-2`, com sombra leve, para o círculo branco do centro aparecer. No tema escuro o centro branco já se destaca: o quadrado continua em `surface-2`, sem sombra.
 
 **Nome**: `WORLD WEATHER`, em caixa alta, Plus Jakarta Sans 800, em uma só cor (`ink`), à direita do símbolo, estilo `wordmark`. A frase "O mundo inteiro. Todas as previsões. Uma única plataforma." vai embaixo, em Roboto 12px, `muted`.
 

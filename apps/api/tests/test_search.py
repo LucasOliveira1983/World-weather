@@ -73,3 +73,12 @@ def test_geocode_dms_and_nearby():
     assert r[0]["kind"] == "coordinate" and r[0]["lat"] == pytest.approx(-23.95)
     n = client.get("/v1/nearby", params={"lat": -23.43, "lon": -46.47}).json()
     assert n["airport"]["icao"] == "SBGR"
+
+
+def test_nearest_city_names_gps_positions():
+    from app.search import nearest_city
+    assert nearest_city(-23.96, -46.33)["name"] == "Santos"
+    assert nearest_city(-22.88, -43.10)["name"] == "Niteroi"   # não "Rio de Janeiro"
+    assert nearest_city(-23.45, -46.53)["name"] == "Guarulhos" # não "São Paulo"
+    assert nearest_city(-15.79, -47.88)["country_code"] == "BR"
+    assert nearest_city(0.0, -30.0) is None                    # meio do Atlântico

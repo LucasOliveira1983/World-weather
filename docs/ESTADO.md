@@ -1,5 +1,12 @@
 # Estado do projeto
 
+## 28/12/2026 (noite) — Cidade inicial e localização automática
+
+- Site abre em **Brasília** e já pede a localização. Permitida: troca para a cidade de quem acessa (coordenada arredondada a ~1 km). Recusada: fica em Brasília com uma dica. Link com lugar (?lat=…): abre o lugar do link, sem pedir localização.
+- Nome da cidade: base **GeoNames cities1000** (CC BY 4.0) em `apps/api/app/data/cities.tsv` (`scripts/update_cities.py`); `/v1/nearby` devolve a cidade mais próxima (até 40 km), com nome acentuado, estado e país via geocodificador. Antes o nome vinha do aeroporto mais próximo e errava (Niterói → Rio, Santos → "perto de São Paulo").
+- Logo do cabeçalho sobre quadrado `surface-2` com sombra leve, para o círculo branco aparecer no tema claro.
+
+
 ## 28/12/2026 (noite) — Nova identidade visual e design system
 
 - **Logo:** o símbolo enviado pelo Lucas (seis círculos em degradê #00C8B3 → #0F74D0 ao redor de um círculo branco) recriado em vetor a partir das medidas do arquivo original (`docs/marca/gerar_logo.py`). Versões com sombra, sem sombra, ícone pequeno (favicon) e ícone de app. Logos anteriores em `docs/marca/v1` e `v2`.

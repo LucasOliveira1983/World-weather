@@ -111,6 +111,10 @@ html { background: var(--ww-bg); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--ww-primary); outline-offset: 2px; }
 
+/* Logo em tamanho pequeno: sombra leve para o círculo branco do centro se destacar */
+.logo-lift { filter: drop-shadow(0 1px 1.5px rgba(11, 27, 42, 0.28)); }
+[data-theme="dark"] .logo-lift { filter: none; }
+
 /* Assinatura da marca: filete com o degradê do logo no topo da página */
 .brand-rule { border-top: 3px solid transparent; border-image: var(--ww-gradient) 1; }
 

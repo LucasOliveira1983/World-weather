@@ -12,7 +12,10 @@ export interface Place {
   icao?: string; iata?: string | null; sub?: string;
 }
 
-export interface Nearby { lat: number; lon: number; airport: { icao: string; iata: string | null; name: string; city: string; country_code: string; distance_km: number } | null }
+export interface Nearby {
+  lat: number; lon: number;
+  city: { name: string; admin1?: string | null; country?: string | null; country_code: string; distance_km: number } | null;
+  airport: { icao: string; iata: string | null; name: string; city: string; country_code: string; distance_km: number } | null }
 
 export interface Consolidated {
   value: number; agreement: number; spread: number; p10: number; p90: number;
@@ -43,7 +46,7 @@ export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
   get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}${models ? `&models=${models.join(",")}` : ""}`);
 
-export const nearby = (lat: number, lon: number) => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}`);
+export const nearby = (lat: number, lon: number, lang = "pt") => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
 
 export interface LatestObs {
   station: { icao: string; iata: string | null; name: string; city: string; distance_km: number } | null;

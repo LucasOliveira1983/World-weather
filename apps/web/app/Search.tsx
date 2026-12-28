@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { geocode, nearby, type Place } from "@/lib/api";
+import { geocode, type Place } from "@/lib/api";
+import { placeFromCoords } from "@/lib/geo";
 import type { Dict, Lang } from "@/lib/i18n";
 
 const RECENT_KEY = "ww-recent";
@@ -61,14 +62,9 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
     setBusy(true); setStatus(t.locating);
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
-        const lat = +coords.latitude.toFixed(4), lon = +coords.longitude.toFixed(4);
-        let sub = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-        try {
-          const n = await nearby(lat, lon);
-          if (n.airport) sub = `${t.near} ${n.airport.city || n.airport.name} (${n.airport.iata ?? n.airport.icao})`;
-        } catch { /* sem contexto, mostra só a coordenada */ }
+        const p = await placeFromCoords(coords.latitude, coords.longitude, t, lang);
         setBusy(false); setStatus(null);
-        pick({ name: t.myLocation, lat, lon, kind: "gps", sub });
+        pick(p);
       },
       (err) => {
         setBusy(false); setOpen(true);

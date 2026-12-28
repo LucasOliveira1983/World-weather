@@ -9,8 +9,10 @@ import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
 import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
+import { askPosition, placeFromCoords } from "@/lib/geo";
 
-const SANTOS: Place = { name: "Santos", lat: -23.96, lon: -46.33, country_code: "BR", kind: "city", admin1: "São Paulo", country: "Brasil" };
+// Cidade inicial enquanto o navegador não informa onde a pessoa está.
+const BRASILIA: Place = { name: "Brasília", lat: -15.79, lon: -47.88, country_code: "BR", kind: "city", admin1: "Distrito Federal", country: "Brasil" };
 const VARS: Variable[] = ["temp", "rain", "wind"];
 const MODES: Mode[] = ["consensus", "median", "mean", "weighted"];
 
@@ -31,7 +33,7 @@ function placeToUrl(p: Place) {
 export default function Home() {
   const [lang, setLang] = useState<Lang>("pt");
   const t = dict[lang];
-  const [place, setPlace] = useState<Place>(SANTOS);
+  const [place, setPlace] = useState<Place>(BRASILIA);
   const [copied, setCopied] = useState(false);
   const [obs, setObs] = useState<LatestObs | null>(null);
   const [mode, setMode] = useState<Mode>("consensus");
@@ -41,6 +43,7 @@ export default function Home() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [geo, setGeo] = useState<"idle" | "locating" | "denied">("idle");
   const fav = useFavorites();
   const { theme, toggle: toggleTheme } = useTheme();
   useEffect(() => {
@@ -49,10 +52,24 @@ export default function Home() {
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", up); };
   }, []);
 
+  // Abre no lugar do link, se houver; senão em Brasília e já pede a localização.
+  // Se a pessoa permitir, troca para a cidade dela (coordenada arredondada a ~1 km).
   useEffect(() => {
+    let en = false;
+    try { en = localStorage.getItem("ww-lang") === "en"; if (en) setLang("en"); } catch {}
     const fromUrl = placeFromUrl();
-    if (fromUrl) setPlace(fromUrl);
-    try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
+    if (fromUrl) { setPlace(fromUrl); return; }
+    let live = true;
+    setGeo("locating");
+    askPosition().then(async (r) => {
+      if (!live) return;
+      if (r === "denied" || r === "failed") { setGeo(r === "denied" ? "denied" : "idle"); return; }
+      const p = await placeFromCoords(r.lat, r.lon, dict[en ? "en" : "pt"], en ? "en" : "pt", 2);
+      if (!live) return;
+      setGeo("idle");
+      setPlace((cur) => (cur === BRASILIA ? p : cur)); // não passa por cima de uma busca feita enquanto isso
+    });
+    return () => { live = false; };
   }, []);
   useEffect(() => { document.documentElement.lang = lang === "pt" ? "pt-BR" : "en"; }, [lang]);
 
@@ -86,9 +103,10 @@ export default function Home() {
   const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, n) : []), [data, mode, enabled, n]);
   const days = useMemo(() => (data ? dailySummary(data.times, data.models, mode, enabled) : []), [data, mode, enabled]);
 
-  function choose(p: Place) { setPlace(p); setHidden(new Set()); placeToUrl(p); }
+  function choose(p: Place) { setPlace(p); setHidden(new Set()); setGeo("idle"); placeToUrl(p); }
   function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
   async function share() {
+    placeToUrl(place);
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   }
 
@@ -98,7 +116,10 @@ export default function Home() {
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
           <a href="/" className="mr-auto flex min-w-0 items-center gap-3" aria-label="WORLD WEATHER — início">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.svg" alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
+            {/* Fundo cinza-claro + sombra leve: o círculo branco do centro aparece também no tema claro */}
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2 sm:h-12 sm:w-12" aria-hidden="true">
+              <img src="/logo.svg" alt="" width={36} height={36} className="logo-lift h-8 w-8 sm:h-9 sm:w-9" />
+            </span>
             <span className="min-w-0 font-display text-xl font-extrabold leading-none tracking-tight sm:text-2xl">
               WORLD WEATHER
               <span className="mt-1 block font-sans text-xs font-normal tracking-normal text-muted">{t.tagline}</span>
@@ -123,6 +144,12 @@ export default function Home() {
           <div className="min-w-0">
             <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
             <p className="mt-1 text-sm text-muted">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+            {geo !== "idle" && place === BRASILIA && (
+              <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted">
+                {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />}
+                {geo === "locating" ? t.autoLocating : t.autoDenied}
+              </p>
+            )}
             {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
               : !data ? <Skeleton t={t} />
               : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} />}
