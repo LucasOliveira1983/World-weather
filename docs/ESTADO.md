@@ -1,5 +1,27 @@
 # Estado do projeto
 
+## 28/12/2026 — Observações reais (METAR) e verificação
+
+**Entregue**
+- Conector `awc` (NOAA Aviation Weather Center, domínio público): coleta horária pelo arquivo de cache com todos os METARs atuais do mundo (~5.200 estações, um único download por hora) e consulta pontual "observado agora" com cache de 10 min.
+- Migração `003_observations_metar.sql`: colunas de boletim (horário real, ponto de orvalho, rajada, direção, tipo, texto bruto), fonte e licença do AWC.
+- `scripts/seed_watchpoints.py`: cria os pontos monitorados a partir dos grandes aeroportos (padrão: 300 pontos, até 3 por país, fuso calculado offline com `timezonefinder`).
+- Workers: `ingest_metars` (de hora em hora, METAR de rotina tem prioridade sobre SPECI, só boletins a até 20 min da hora cheia) e `verify` para temperatura, vento e pressão; atualiza a visão `model_skill`.
+- API: `/v1/observations/latest` (só estação representativa: até 25 km e até 150 m de diferença de altitude) e `/v1/skill` (ranking, precisa do banco). `/v1/forecast/compare` passa a devolver a altitude do local.
+- Site: "Observado: 28° · GRU · há 25 min · consenso +0,3°" quando há estação representativa.
+- Teste de integração completo (METAR → observations → forecast_verifications) rodando no CI com PostGIS. 33 testes.
+
+**Decisões**
+- Pressão: só a pressão ao nível do mar (SLP, publicada quase só nos EUA) é verificada. O QNH do altímetro não é comparável à `pressure_msl` dos modelos em aeroportos altos.
+- Chuva ainda não é verificada: o METAR só traz acumulado em poucos países (sobretudo EUA). Próxima fonte para isso: INMET e SYNOP.
+
+**Para ligar em produção**
+1. `docker compose up -d db redis`
+2. `python scripts/seed_watchpoints.py --limit 300`
+3. `docker compose up -d worker` (coleta a cada 3 h, METAR a cada hora, verificação às 04:00)
+4. Ranking confiável após ~90 dias de dados.
+
+
 ## 27/12/2026 — Etapa 02 (busca global e geolocalização)
 
 **Entregue**

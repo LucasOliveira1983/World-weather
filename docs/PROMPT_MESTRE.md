@@ -88,7 +88,8 @@ Para cada instante (ou dia) e variável:
 3. Dispersão: desvio-padrão entre grupos, p10, p90, mínimo e máximo entre modelos.
 4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); chuva, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar (0,2 mm/3 h; 1 mm/dia).
 5. Valores diários são consolidados a partir dos valores diários de cada modelo, não da média das médias.
-6. Modelos com resolução temporal maior (ex.: JMA e AIFS a cada 6 h) não devem ter a chuva comparada a cada 3 h; consolide chuva em janelas ≥ 6 h ou diárias.
+6. Observação só vale para um local se a estação for representativa: até 25 km e até 150 m de diferença de altitude.
+7. Modelos com resolução temporal maior (ex.: JMA e AIFS a cada 6 h) não devem ter a chuva comparada a cada 3 h; consolide chuva em janelas ≥ 6 h ou diárias.
 
 Qualquer mudança no algoritmo começa em `app/consensus.py` com teste, e só depois é espelhada no frontend.
 
@@ -101,7 +102,7 @@ Ordem de implementação e regras de cada fonte:
 | Open-Meteo | modelos globais e regionais, geocodificação | Gratuito só para uso não comercial e até 10.000 chamadas/dia. Produção: plano pago ou instância própria (AGPLv3). |
 | ECMWF Open Data | IFS (0,25° e 0,1°) e AIFS (0,25°) direto da fonte | CC BY 4.0, uso comercial permitido com atribuição. |
 | NOAA/NWS | alertas e observações dos EUA | Domínio público; User-Agent identificável. |
-| Aviation Weather Center | METAR, TAF, SIGMET | Verificar termos antes de integrar. |
+| Aviation Weather Center | METAR (integrado), TAF, SIGMET | Domínio público, sem chave; ~100 req/min por IP; volume grande só pelos arquivos de cache. |
 | DWD, Météo-France, JMA, Met Office, INMET | dados nacionais | Verificar licença de cada produto. |
 | Copernicus Marine | ondas, correntes, temperatura do mar | Cadastro e termos Copernicus. |
 | NASA Earthdata, EUMETSAT | satélite | Verificar termos de redistribuição. |

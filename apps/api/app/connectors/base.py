@@ -34,6 +34,7 @@ class ForecastBundle:
     lon: float
     timezone: str
     step_hours: int
+    elevation: float | None = None
     models: list[ModelForecast] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
 

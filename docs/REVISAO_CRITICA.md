@@ -63,12 +63,12 @@ Para o MVP, manter o checklist de 12 itens e adiar radar, satélite e câmeras p
 
 O protótipo já gera essa explicação por regras: onde a divergência é maior, se cresce com o horizonte, quais modelos puxam para cima ou para baixo, onde a chuva está dividida e quais modelos não cobrem o período. Um assistente de IA pode vir depois, sempre ancorado nesses números calculados, nunca inventando a explicação.
 
-## Status do MVP 1.0 (atualizado na Etapa 02)
+## Status do MVP 1.0 (atualizado em 28/12/2026)
 
 | # | Critério | Status |
 | --- | --- | --- |
 | 1 | Pesquisa global por cidades e coordenadas | Feito: cidades, aeroportos (ICAO/IATA), coordenadas e GPS |
-| 2 | Previsão atual, horária e diária | Parcial: 3-horária e diária; "atual" é o consenso do próximo intervalo, ainda sem observação |
+| 2 | Previsão atual, horária e diária | Feito: 3-horária, diária, "agora" no fuso local e observação METAR quando há estação representativa |
 | 3 | Três ou mais modelos independentes | Feito: 8 modelos, 7 grupos |
 | 4 | Visualização individual | Feito |
 | 5 | Comparação lado a lado | Feito |

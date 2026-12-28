@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     open_meteo_url: str = "https://api.open-meteo.com"
     open_meteo_geocoding_url: str = "https://geocoding-api.open-meteo.com"
     open_meteo_api_key: str | None = None  # plano comercial ou instância própria
+    awc_url: str = "https://aviationweather.gov"
     nws_user_agent: str = "WORLD WEATHER (contato@exemplo.org)"
     database_url: str = "postgresql://ww:ww@localhost:5432/worldweather"
     redis_url: str | None = None

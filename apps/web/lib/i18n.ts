@@ -16,6 +16,7 @@ export const dict = {
     recent: "Buscas recentes", noResults: "Nada encontrado. Tente o nome da cidade, um código de aeroporto (GRU, SBGR) ou coordenadas.",
     kind: { city: "Cidade", airport: "Aeroporto", coordinate: "Coordenada", gps: "GPS" },
     nowFor: "consenso para", share: "Copiar link", copied: "Link copiado",
+    observed: "Observado", obsDiff: "consenso", ago: "há", min: "min",
   },
   en: {
     tagline: "The whole world. Every forecast. One platform.",
@@ -32,6 +33,7 @@ export const dict = {
     recent: "Recent searches", noResults: "Nothing found. Try a city name, an airport code (JFK, KJFK) or coordinates.",
     kind: { city: "City", airport: "Airport", coordinate: "Coordinate", gps: "GPS" },
     nowFor: "consensus for", share: "Copy link", copied: "Link copied",
+    observed: "Observed", obsDiff: "consensus", ago: "", min: "min ago",
   },
 } as const;
 

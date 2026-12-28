@@ -7,6 +7,7 @@ services:
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./db/migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./db/migrations/003_observations_metar.sql:/docker-entrypoint-initdb.d/003_observations_metar.sql:ro
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U ww"], interval: 5s, retries: 10 }
 
   redis:

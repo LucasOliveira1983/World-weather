@@ -3,8 +3,11 @@
 - ingest_watchlist: a cada ciclo de modelo, grava o que cada modelo previu para
   os pontos monitorados (model_runs + forecast_points). É o histórico próprio
   que permite o ranking mundial de desempenho.
+- ingest_metars: uma vez por hora baixa o arquivo de cache do AWC (todos os
+  METARs atuais do mundo, um único download) e grava as observações dos
+  aeroportos ligados a watch_points.
 - verify_day: compara previsões antigas com observações e grava o erro em
-  forecast_verifications; daí saem os pesos do modo ponderado.
+  forecast_verifications; daí saem os pesos do modo ponderado e o ranking.
 
 Rodar:  celery -A workers.tasks worker -B --loglevel=info
 """
@@ -17,7 +20,8 @@ import psycopg
 from celery import Celery
 from celery.schedules import crontab
 
-from app.connectors import OpenMeteo
+from app.connectors import AviationWeather, OpenMeteo
+from app.connectors.awc import hour_slot
 from app.registry import DEFAULT_MODELS
 from app.settings import settings
 
@@ -25,6 +29,7 @@ celery = Celery("worldweather", broker=settings.redis_url or "redis://localhost:
 celery.conf.beat_schedule = {
     # Modelos globais rodam a cada 6 h e ficam disponíveis algumas horas depois.
     "ingest": {"task": "workers.tasks.ingest_watchlist", "schedule": crontab(minute=20, hour="*/3")},
+    "metars": {"task": "workers.tasks.ingest_metars", "schedule": crontab(minute=12)},
     "verify": {"task": "workers.tasks.verify_day", "schedule": crontab(minute=0, hour=4)},
 }
 
@@ -66,18 +71,66 @@ async def _ingest() -> int:
 
 
 @celery.task
+def ingest_metars() -> int:
+    obs = asyncio.run(AviationWeather().all_current())
+    with psycopg.connect(settings.database_url) as db:
+        n = store_metars(db, obs)
+        db.execute("insert into ingestion_logs(source_id, status, rows, calls) values ('awc','ok',%s,1)", (n,))
+        return n
+
+
+def store_metars(db, observations: list[dict]) -> int:
+    """Grava METARs dos aeroportos monitorados, na hora cheia local que representam.
+
+    Um METAR de rotina tem prioridade sobre um SPECI da mesma hora; boletins
+    repetidos não duplicam (chave point_id + hora + fonte).
+    """
+    stations = {icao: (pid, tz) for icao, pid, tz in db.execute(
+        """select a.icao, a.point_id, w.tz from airports a
+             join watch_points w on w.id = a.point_id where w.active""").fetchall()}
+    rows = []
+    for o in sorted(observations, key=lambda o: o["type"] != "METAR"):  # METAR primeiro
+        if o["station"] not in stations:
+            continue
+        pid, tz = stations[o["station"]]
+        slot = hour_slot(o["observed_utc"], tz)
+        if slot is None:
+            continue
+        rows.append((pid, slot, o["station"], o["temp_c"], o["wind_kmh"], o["pressure_hpa"], o["observed_utc"],
+                     o["dewpoint_c"], o["gust_kmh"], o["wind_dir_deg"], o["type"], o["raw"]))
+    with db.cursor() as cur:
+        cur.executemany(
+            """insert into observations(point_id, observed_local, source_id, station_id, temp_c, wind_kmh, pressure_hpa,
+                                        observed_utc, dewpoint_c, gust_kmh, wind_dir_deg, report_type, raw_text)
+               values (%s,%s,'awc',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing""", rows)
+    return len(rows)
+
+
+# variável na verificação -> coluna em forecast_points / observations
+VERIFY_VARS = {"temp": "temp_c", "wind": "wind_kmh", "pressure": "pressure_hpa"}
+
+
+@celery.task
 def verify_day(day: str | None = None) -> int:
     """Erro absoluto por modelo, variável e horizonte para o dia indicado (padrão: ontem)."""
     d = date.fromisoformat(day) if day else date.today() - timedelta(days=1)
     with psycopg.connect(settings.database_url) as db:
+        return verify(db, d)
+
+
+def verify(db, d: date) -> int:
+    total = 0
+    for var, col in VERIFY_VARS.items():
         cur = db.execute(
-            """insert into forecast_verifications(model_id, point_id, variable, lead_hours, valid_date, abs_error, bias)
-               select r.model_id, f.point_id, 'temp',
-                      extract(epoch from (f.valid_local - (r.run_time at time zone f.tz))) / 3600,
-                      %s, abs(f.temp_c - o.temp_c), f.temp_c - o.temp_c
-                 from forecast_points f
-                 join model_runs r on r.id = f.run_id
-                 join observations o on o.point_id = f.point_id and o.observed_local = f.valid_local
-                where f.valid_local::date = %s and f.temp_c is not null and o.temp_c is not null
-               on conflict do nothing""", (d, d))
-        return cur.rowcount
+            f"""insert into forecast_verifications(model_id, point_id, variable, lead_hours, valid_date, abs_error, bias)
+                select r.model_id, f.point_id, %s,
+                       (extract(epoch from (f.valid_local - (r.run_time at time zone f.tz))) / 3600)::int,
+                       %s, abs(f.{col} - o.{col}), f.{col} - o.{col}
+                  from forecast_points f
+                  join model_runs r on r.id = f.run_id
+                  join observations o on o.point_id = f.point_id and o.observed_local = f.valid_local
+                 where f.valid_local::date = %s and f.{col} is not null and o.{col} is not null
+                on conflict do nothing""", (var, d, d))
+        total += cur.rowcount
+    db.execute("refresh materialized view model_skill")
+    return total

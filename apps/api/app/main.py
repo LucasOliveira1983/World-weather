@@ -7,6 +7,8 @@ Endpoints do MVP:
   GET /v1/geocode?q=           busca global: cidade, aeroporto (ICAO/IATA) ou coordenada
   GET /v1/nearby?lat&lon       aeroporto mais próximo de uma posição de GPS
   GET /v1/forecast/compare     previsões por modelo + consolidado no mesmo payload
+  GET /v1/observations/latest  METAR mais recente perto de um ponto
+  GET /v1/skill                ranking de modelos (precisa do banco)
   GET /v1/alerts?lat&lon       alertas oficiais (EUA nesta versão)
 """
 from __future__ import annotations
@@ -18,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .cache import BudgetExceeded
-from .connectors import NWSAlerts, OpenMeteo
+from .connectors import AviationWeather, NWSAlerts, OpenMeteo
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, now_index, parse_coordinates, search_airports
@@ -29,6 +31,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 
 openmeteo = OpenMeteo()
 nws = NWSAlerts()
+awc = AviationWeather()
 
 KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure"}
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
@@ -78,6 +81,51 @@ def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180
     return {"lat": round(lat, 4), "lon": round(lon, 4), "airport": nearest_airport(lat, lon)}
 
 
+# Representatividade: uma estação só "fala" por um lugar se estiver perto e na mesma altitude.
+OBS_MAX_KM = 25
+OBS_MAX_DELEV_M = 150
+
+
+@app.get("/v1/observations/latest")
+async def latest_observation(
+    lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), elevation: float | None = None,
+):
+    """Observação mais recente (METAR) de uma estação representativa do local.
+
+    Exige estação a até 25 km e, se a altitude do local for informada, diferença
+    de até 150 m. Ex.: Congonhas não representa Santos (50 km e ~800 m acima).
+    """
+    ap = nearest_airport(lat, lon, max_km=OBS_MAX_KM)
+    if not ap:
+        return {"station": None, "observation": None, "reason": f"nenhuma estação a até {OBS_MAX_KM} km"}
+    if elevation is not None and abs(ap["elevation_m"] - elevation) > OBS_MAX_DELEV_M:
+        return {"station": ap, "observation": None,
+                "reason": f"estação {abs(ap['elevation_m'] - elevation):.0f} m acima/abaixo do local"}
+    try:
+        obs = await awc.latest(ap["icao"])
+    except BudgetExceeded as e:
+        raise HTTPException(503, str(e))
+    except Exception:
+        obs = None  # observação é complemento: falha não derruba a página
+    return {"station": ap, "observation": obs}
+
+
+@app.get("/v1/skill")
+def skill(variable: str = "temp", country: str | None = None):
+    """Ranking de modelos: erro médio absoluto dos últimos 90 dias (visão model_skill)."""
+    import psycopg
+
+    try:
+        with psycopg.connect(settings.database_url, connect_timeout=3) as db:
+            rows = db.execute(
+                """select model_id, lead_band, avg(mae)::float, sum(n)::int from model_skill
+                    where variable = %s and (%s::text is null or country = %s)
+                    group by 1, 2 order by 2, 3""", (variable, country, country)).fetchall()
+    except psycopg.Error:
+        raise HTTPException(503, "banco de verificação indisponível")
+    return [{"model_id": m, "lead_band": b, "mae": mae, "n": n} for m, b, mae, n in rows]
+
+
 @app.get("/v1/forecast/compare")
 async def compare(
     lat: float = Query(ge=-90, le=90),
@@ -107,7 +155,7 @@ async def compare(
             series, mode=mode, kind=KIND[v], rain_threshold=RAIN_THRESHOLD_STEP * step_hours / 3)]
 
     return {
-        "location": {"lat": bundle.lat, "lon": bundle.lon, "timezone": bundle.timezone},
+        "location": {"lat": bundle.lat, "lon": bundle.lon, "timezone": bundle.timezone, "elevation": bundle.elevation},
         "step_hours": bundle.step_hours,
         "times": times,
         "now_index": now_index(times, bundle.timezone),

@@ -25,7 +25,7 @@ export interface ModelSeries {
 }
 
 export interface Compare {
-  location: { lat: number; lon: number; timezone: string };
+  location: { lat: number; lon: number; timezone: string; elevation: number | null };
   step_hours: number; times: string[]; now_index: number; mode: Mode;
   models: ModelSeries[]; unavailable: Record<string, string>;
   consolidated: Record<Variable, (Consolidated | null)[]>;
@@ -44,3 +44,10 @@ export const compare = (p: Place, mode: Mode, models?: string[]) =>
   get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}${models ? `&models=${models.join(",")}` : ""}`);
 
 export const nearby = (lat: number, lon: number) => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}`);
+
+export interface LatestObs {
+  station: { icao: string; iata: string | null; name: string; city: string; distance_km: number } | null;
+  observation: { station: string; observed_utc: string; temp_c: number | null; wind_kmh: number | null; gust_kmh: number | null; raw: string; source: string } | null;
+}
+export const latestObs = (lat: number, lon: number, elevation?: number | null) =>
+  get<LatestObs>(`/v1/observations/latest?lat=${lat}&lon=${lon}${elevation != null ? `&elevation=${elevation}` : ""}`);

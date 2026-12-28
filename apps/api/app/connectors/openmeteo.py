@@ -32,7 +32,8 @@ def parse_forecast(payload: dict, models: list[str], variables: list[str],
         t0, t1 = (datetime.fromisoformat(t) for t in times[:2])
         step = int((t1 - t0).total_seconds() // 3600)
     bundle = ForecastBundle(lat=payload.get("latitude"), lon=payload.get("longitude"),
-                            timezone=payload.get("timezone", "GMT"), step_hours=step)
+                            timezone=payload.get("timezone", "GMT"), step_hours=step,
+                            elevation=payload.get("elevation"))
     for m in models:
         vals = {}
         for v in variables:

@@ -125,4 +125,5 @@ def nearest_airport(lat: float, lon: float, max_km: float = 60) -> dict | None:
     if not best or km(best) > max_km:
         return None
     return {"icao": best["icao"], "iata": best["iata"] or None, "name": best["name"], "city": best["city"],
-            "country_code": best["country"], "distance_km": round(km(best), 1)}
+            "country_code": best["country"], "distance_km": round(km(best), 1),
+            "elevation_m": round(best["elevation_ft"] * 0.3048)}
