@@ -9,6 +9,9 @@ if not raw:
     sys.exit("WW_DATABASE_URL vazio: o segredo não chegou ao workflow.")
 if raw != raw.strip():
     problems.append("há espaço ou quebra de linha no começo/fim do segredo")
+if "[" in raw or "]" in raw:
+    problems.append("o endereço ainda contém colchetes [ ] (troque [YOUR-PASSWORD] pela senha, sem colchetes)")
+    raw = raw.replace("[", "").replace("]", "")
 u = urlsplit(raw.strip())
 pw = u.password or ""
 print(f"esquema: {u.scheme}")
@@ -23,8 +26,8 @@ if "pooler.supabase.com" not in (u.hostname or ""):
     problems.append("servidor não é o Session pooler (…pooler.supabase.com)")
 if u.port != 5432:
     problems.append("porta deveria ser 5432 (Session pooler)")
-if "[" in pw or "]" in pw or "YOUR" in pw.upper():
-    problems.append("a senha ainda contém [ ] ou o texto YOUR-PASSWORD")
+if "YOUR" in pw.upper() and "PASSWORD" in pw.upper():
+    problems.append("a senha ainda é o texto YOUR-PASSWORD")
 if pw != unquote(pw):
     print("aviso: senha tem caracteres codificados com %")
 if any(c in pw for c in " @#/?:"):
@@ -32,3 +35,4 @@ if any(c in pw for c in " @#/?:"):
 if not pw:
     problems.append("senha vazia")
 print("PROBLEMAS: " + "; ".join(problems) if problems else "Formato OK — se a conexão falhar, a senha não é a atual do banco.")
+sys.exit(1 if problems else 0)
