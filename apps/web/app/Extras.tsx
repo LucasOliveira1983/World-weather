@@ -5,6 +5,9 @@ import { webcams, type Compare, type Place, type Webcams } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 
+const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const WINDY_ADD = "https://webcams-admin.windy.com";
+
 /* ---------- Por que comparar institutos? ---------- */
 export function WhyCompare({ t, lang, data, place }: { t: Dict; lang: Lang; data: Compare; place: Place }) {
   const [hidden, setHidden] = useState(false);
@@ -59,10 +62,17 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
+  // Há câmera na própria cidade? (mesmo nome, ou a até 5 km quando o Windy não informa a cidade)
+  const cams = res?.available ? res.webcams.slice(0, 8) : [];
+  const inCity = cams.some((c) => (c.city && fold(c.city) === fold(place.name)) || (c.distance_km != null && c.distance_km <= 5));
+  const region = cams.length > 0 && !inCity;
+  const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd} ↗</a>;
+
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5" aria-labelledby="cams">
-      <h2 id="cams" className="font-display text-2xl font-extrabold">{t.camsTitle(place.name)}</h2>
+      <h2 id="cams" className="font-display text-2xl font-extrabold">{region ? t.camsTitleRegion(place.name) : t.camsTitle(place.name)}</h2>
       <p className="mt-1 text-sm text-muted">{t.camsHelp}</p>
+      {region && <p className="mt-2 text-sm">{t.camsNoneInCity(place.name)}</p>}
       {!res && <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-video animate-pulse rounded-xl bg-surface-2" />)}</div>}
       {res && !res.available && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
@@ -71,12 +81,17 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
         </div>
       )}
       {res?.available && res.webcams.length === 0 && (
-        <p className="mt-4 text-sm">{t.camsNone} <a className="underline" href={res.map_url} target="_blank" rel="noopener noreferrer">{t.camsMap} ↗</a></p>
+        <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
+          <p>{t.camsNone}</p>
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <a className="text-primary underline underline-offset-4" href={res.map_url} target="_blank" rel="noopener noreferrer">{t.camsMap} ↗</a>{addLink}
+          </p>
+        </div>
       )}
       {res?.available && res.webcams.length > 0 && (
         <>
           <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {res.webcams.slice(0, 8).map((c) => (
+            {cams.map((c) => (
               <li key={c.id} className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
                 <button className="group block w-full text-left" onClick={() => c.player ? setOpen({ title: c.title, player: c.player, page: c.page }) : window.open(c.page, "_blank", "noopener")}
                   aria-label={`${c.title} — ${t.camsTimelapse}`}>
@@ -94,7 +109,9 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted"><a href="https://www.windy.com/webcams" target="_blank" rel="noopener noreferrer" className="underline">{t.camsCredit}</a></p>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            <a href="https://www.windy.com/webcams" target="_blank" rel="noopener noreferrer" className="underline">{t.camsCredit}</a>{addLink}
+          </p>
         </>
       )}
       {open && (
