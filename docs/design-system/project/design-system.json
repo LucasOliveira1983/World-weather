@@ -1,0 +1,71 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-28T21:22:23Z"
+ },
+ "title": "WORLD WEATHER",
+ "namespace": "WorldWeather",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Logos"
+ ],
+ "assetGroups": {
+  "Logos": {
+   "name": "Logos",
+   "tile": "l",
+   "order": [
+    "logo.svg",
+    "logo-sem-sombra.svg",
+    "logo-icone-pequeno.svg",
+    "icone-app-512.png",
+    "logo-1024.png"
+   ],
+   "files": {
+    "logo.svg": {
+     "name": "logo.svg",
+     "blob": "56a89cbe7d5bc876287fa55906d3f1f1",
+     "size": 2115,
+     "type": "image/svg+xml"
+    },
+    "logo-sem-sombra.svg": {
+     "name": "logo-sem-sombra.svg",
+     "blob": "66811fe4924026334664c3a00df13d64",
+     "size": 1633,
+     "type": "image/svg+xml"
+    },
+    "logo-icone-pequeno.svg": {
+     "name": "logo-icone-pequeno.svg",
+     "blob": "e620a1f848fc6daf2339fe32833725ad",
+     "size": 1633,
+     "type": "image/svg+xml"
+    },
+    "icone-app-512.png": {
+     "name": "icone-app-512.png",
+     "blob": "9b17c711fc3b5083b2e33ed6dc9f2100",
+     "size": 35330,
+     "type": "image/png"
+    },
+    "logo-1024.png": {
+     "name": "logo-1024.png",
+     "blob": "4dd1684e7cf16426db103de3c866c0d2",
+     "size": 148536,
+     "type": "image/png"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Lucas Rios",
+  "at": "2026-12-28T21:22:23Z",
+  "via": "Claude (chat)",
+  "note": "Design system criado a partir do logo enviado e do código do site (globals.css)."
+ }
+}

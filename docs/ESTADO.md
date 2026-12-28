@@ -1,5 +1,13 @@
 # Estado do projeto
 
+## 28/12/2026 (noite) — Nova identidade visual e design system
+
+- **Logo:** o símbolo enviado pelo Lucas (seis círculos em degradê #00C8B3 → #0F74D0 ao redor de um círculo branco) recriado em vetor a partir das medidas do arquivo original (`docs/marca/gerar_logo.py`). Versões com sombra, sem sombra, ícone pequeno (favicon) e ícone de app. Logos anteriores em `docs/marca/v1` e `v2`.
+- **Fontes:** Plus Jakarta Sans (alternativa gratuita à Gilroy, que é paga) para títulos e números; Roboto para texto. Servidas pelo próprio site.
+- **Cores e temas:** tokens semânticos em `apps/web/app/globals.css` (`--ww-*`), tema claro e escuro; primeira visita segue o sistema, botão lua/sol no cabeçalho, escolha salva. Contraste AA medido nos dois temas. Gráfico lê as cores do tema.
+- **Design system:** artifact "WORLD WEATHER" (Design System) em https://claude.ai/artifact/PaUVpjGHUrh3rF8JSAvDs6 — cópia em `docs/design-system/project/`.
+
+
 ## 28/12/2026 — Câmeras, explicação, favoritos e app
 
 - **Câmeras por cidade:** `/v1/webcams` (Windy API v3, chave só no servidor, cache de 5 min porque os links das imagens expiram em 10). No site: até 8 câmeras num raio de 50 km, com "imagem de há X min", distância, link obrigatório para o Windy e timelapse do dia numa janela. Avisa que não é vídeo ao vivo. Sem chave: botão para o mapa de câmeras do Windy.

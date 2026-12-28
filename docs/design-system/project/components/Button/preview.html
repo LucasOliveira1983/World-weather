@@ -1,0 +1,21 @@
+<!-- @dsCard group="Ações" height=150 -->
+<style>
+body{margin:0;padding:16px;background:var(--hero);color:var(--ink);font-family:var(--font-sans);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cap{font-size:12px;color:var(--muted);margin:0 0 8px}
+</style><style>
+.b{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:var(--radius-md);font:500 14px/1 var(--font-sans);cursor:pointer;border:1px solid transparent}
+.p{background:var(--primary);color:var(--on-primary)} .p:hover{background:var(--primary-hover)}
+.o{background:transparent;border-color:var(--line-strong);color:var(--ink)} .o:hover{background:var(--surface-2)}
+.s{background:transparent;border-color:var(--star);color:var(--star)}
+.i{width:44px;padding:0;justify-content:center}
+.b:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+</style>
+<div>
+<p class="cap">Primário · contornado · salvo · só ícone</p>
+<div class="row">
+<button class="b p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instalar app</button>
+<button class="b o"><span aria-hidden="true">☆</span>Salvar local</button>
+<button class="b s" aria-pressed="true"><span aria-hidden="true">★</span>Salvo</button>
+<button class="b o i" aria-label="Mudar para tema escuro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z"/></svg></button>
+</div></div>

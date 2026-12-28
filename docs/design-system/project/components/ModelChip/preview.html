@@ -1,0 +1,22 @@
+<!-- @dsCard group="Dados" height=140 -->
+<style>
+body{margin:0;padding:16px;background:var(--hero);color:var(--ink);font-family:var(--font-sans);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cap{font-size:12px;color:var(--muted);margin:0 0 8px}
+</style><style>
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:var(--radius-full);border:1px solid var(--line-strong);background:transparent;color:var(--ink);font:400 12px var(--font-sans);cursor:pointer}
+.chip .dot{width:10px;height:10px;border-radius:var(--radius-full);border:2px solid currentColor;box-sizing:border-box}
+.chip[aria-pressed=false]{border-style:dashed;color:var(--muted);opacity:.6}
+.chip[aria-pressed=false] .dot{background:transparent!important}
+.link{font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:4px;background:none;border:0;cursor:pointer}
+</style>
+<div class="row">
+<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-ecmwf-ifs);background:var(--model-ecmwf-ifs)"></span>ECMWF · IFS HRES</button>
+<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-gfs);background:var(--model-gfs)"></span>NOAA · GFS + HRRR</button>
+<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-icon);background:var(--model-icon)"></span>DWD · ICON global/EU/D2</button>
+<button class="chip" aria-pressed="false"><span class="dot" style="color:var(--model-ukmo);background:var(--model-ukmo)"></span>UK Met Office · UM global + UKV</button>
+<button class="link">Mostrar todos</button>
+</div>
+<script>
+document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true')})});
+</script>

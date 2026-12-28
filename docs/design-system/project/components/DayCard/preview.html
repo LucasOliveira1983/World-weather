@@ -1,0 +1,18 @@
+<!-- @dsCard group="Dados" height=230 -->
+<style>
+body{margin:0;padding:16px;background:var(--hero);color:var(--ink);font-family:var(--font-sans);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cap{font-size:12px;color:var(--muted);margin:0 0 8px}
+</style><style>
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,200px));gap:12px;padding:0;margin:0;list-style:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--shadow-card)}
+.card.today{border-color:var(--primary)}
+.d{margin:0;font:600 14px var(--font-sans)} .d span{font-weight:400;color:var(--muted)}
+.t{margin:8px 0 0;font:800 30px/1.2 var(--font-display)} .t span{font-size:18px;font-weight:600;color:var(--muted)}
+.l{margin:8px 0 0;font-size:14px} .m{margin:0;font-size:14px;color:var(--muted)} .a{margin:8px 0 0;font-size:12px;color:var(--muted)}
+</style>
+<ol class="grid">
+<li class="card today"><p class="d">Hoje <span>27</span></p><p class="t">31° <span>26°</span></p><p class="l">Chuva: 100% · 5,9 mm</p><p class="m">vento máx. 15 km/h</p><p class="a">Concordância média</p></li>
+<li class="card"><p class="d">Seg <span>28</span></p><p class="t">29° <span>26°</span></p><p class="l">Chuva: 100% · 10,0 mm</p><p class="m">vento máx. 13 km/h</p><p class="a">Concordância alta</p></li>
+<li class="card"><p class="d">Ter <span>29</span></p><p class="t">31° <span>26°</span></p><p class="l">Chuva: 29% · 1,0 mm</p><p class="m">vento máx. 11 km/h</p><p class="a">Concordância média</p></li>
+</ol>
