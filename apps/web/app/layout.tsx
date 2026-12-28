@@ -11,7 +11,16 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   applicationName: "World Weather",
   appleWebApp: { capable: true, title: "World Weather", statusBarStyle: "default" },
-  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: "/apple-touch-icon.png" },
+  // "?v=3": nome novo a cada troca de logo, para o navegador não manter o ícone antigo em cache.
+  icons: {
+    icon: [
+      { url: "/favicon.ico?v=3", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.svg?v=3", type: "image/svg+xml" },
+      { url: "/favicon.png?v=3", type: "image/png", sizes: "48x48" },
+    ],
+    shortcut: "/favicon.ico?v=3",
+    apple: "/apple-touch-icon.png?v=3",
+  },
   formatDetection: { telephone: false },
 };
 
