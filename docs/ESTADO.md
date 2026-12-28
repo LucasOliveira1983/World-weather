@@ -5,7 +5,7 @@
 - `/v1/livecams?city=&country=&lang=`: YouTube Data API v3 (busca ao vivo + checagem dos vídeos), cache de 6 h por cidade, teto de 90 buscas/dia. Curadoria: título com o nome da cidade, cara de câmera, sem noticiário/culto/jogo; só ao vivo e incorporável.
 - No site: grupo "Ao vivo agora" (selo AO VIVO, pessoas assistindo, player oficial youtube-nocookie, sem som ao abrir) acima das imagens do Windy.
 - Pesquisa em 28/12: Santos tem várias câmeras 24 h no YouTube (Janelas TV, Surfistafotografo, Olhar 013); Brasília quase nenhuma (só o aeroporto).
-- **Pendente:** chave `WW_YOUTUBE_API_KEY` no Vercel (ver `docs/PUBLICAR.md`, passo 7).
+- Chave `WW_YOUTUBE_API_KEY` configurada no Vercel em 28/12 (19h40). Filtro ajustado com títulos reais: fora programas esportivos, relógios "horário de Brasília", jogos/roleplay, transmissões pessoais (Uber, IRL) e "em <outra cidade> - <estado>".
 
 ## 28/12/2026 (noite) — Mapa do mundo (/mapa)
 

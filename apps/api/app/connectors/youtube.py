@@ -33,7 +33,10 @@ CAM = re.compile(r"c[aâ]mera|\bcam\b|webcam|live ?cam|ao vivo|\b24 ?h|24 horas|
 NOT_CAM = re.compile(
     r"missa|culto|igreja|louvor|ora[cç][aã]o|ter[cç]o|not[ií]cia|jornal|\bnews\b|telejornal|podcast|futebol|\bjogo\b|"
     r"gameplay|minecraft|roblox|free ?fire|r[aá]dio|\bshow\b|entrevista|debate|pol[ií]tic|novela|filme|\bdj\b|karaok|"
-    r"loteria|leil[aã]o|venda|promo", re.I)
+    r"loteria|leil[aã]o|venda|promo|"
+    # vistos em 28/12: programas esportivos, relógios "horário de Brasília", jogos, transmissões pessoais (IRL)
+    r"\?|\bespn\b|bate-?bola|gabigol|mercado da bola|contrata|refor[cç]o|uber|\birl\b|festival|roleplay|\brp\b|\bgta\b|"
+    r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual", re.I)
 
 
 def keep(title: str, description: str, city: str) -> bool:
@@ -42,6 +45,10 @@ def keep(title: str, description: str, city: str) -> bool:
     if not re.search(rf"(^|[^a-z0-9]){re.escape(fold(city))}($|[^a-z0-9])", t):
         return False
     if NOT_CAM.search(title):
+        return False
+    # "Trem ao vivo em Barra Mansa - Rio de Janeiro": o lugar é outro; a cidade aparece só como estado.
+    m = re.search(rf"\bem\s+(.+?)\s*[-–—|,]\s*{re.escape(fold(city))}", t)
+    if m and fold(city) not in m.group(1):
         return False
     return bool(CAM.search(title) or CAM.search(description or ""))
 
