@@ -22,9 +22,9 @@ A especificação é sólida: acerta ao priorizar o comparador e o motor de cons
 - Produtos *seamless* misturam modelo regional e global do mesmo instituto: um grupo por instituto.
 - O próprio Open-Meteo é redistribuidor: "GFS via Open-Meteo" + "GFS via NOAA" = um GFS. O `independence_group` no banco resolve isso.
 
-## 4. Metadados desatualizados acontecem de verdade
+## 4. Monitorar a atualidade de cada modelo
 
-O metadado de execução do GEM global (Canadá) no Open-Meteo marca **26/05/2026**, sete meses atrás, enquanto os outros modelos estão em 27/12/2026. Pode ser só o arquivo de metadados ou o dado em si; precisa investigar. O protótipo já sinaliza "desatualizado". O Módulo 12 precisa desse monitor desde o início, não no fim.
+Correção (28/12/2026): o "GEM parado em maio/2026" apontado na primeira versão desta revisão era erro nosso: líamos o metadado de uma versão antiga do modelo (`cmc_gem_gdps`). O arquivo atual (`cmc_gem_gdps_15km`) está em dia. A lição continua valendo: o metadado de execução de cada modelo precisa ser monitorado (Módulo 12), e o caminho de cada um conferido quando o provedor muda de versão. Também vimos o metadado do ICON falhar de forma passageira; agora há nova tentativa e a falha não fica em cache.
 
 ## 5. Resoluções temporais diferentes distorcem a comparação de chuva
 

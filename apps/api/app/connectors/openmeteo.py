@@ -60,15 +60,19 @@ class OpenMeteo:
             if hit is not None:
                 out[m] = hit or None
                 continue
-            try:
-                cache.spend(self.name)
-                r = await self.client.get(f"{settings.open_meteo_url}/data/{MODELS[m].meta_path}/static/meta.json")
-                r.raise_for_status()
-                ts = r.json().get("last_run_initialisation_time")
-                out[m] = datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None
-            except Exception:
-                out[m] = None
-            cache.set(key, out[m] or "", 900)
+            ts = None
+            for _ in range(2):  # uma nova tentativa: falhas desse arquivo costumam ser passageiras
+                try:
+                    cache.spend(self.name)
+                    r = await self.client.get(f"{settings.open_meteo_url}/data/{MODELS[m].meta_path}/static/meta.json")
+                    r.raise_for_status()
+                    ts = r.json().get("last_run_initialisation_time")
+                    break
+                except Exception:
+                    continue
+            out[m] = datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None
+            # sucesso fica 15 min em cache; falha só 1 min, para não esconder o modelo
+            cache.set(key, out[m] or "", 900 if ts else 60)
         return out
 
     async def forecast(self, lat: float, lon: float, models: list[str], variables: list[str],

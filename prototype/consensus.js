@@ -10,7 +10,7 @@ export const MODELS = [
   { id: 'icon_seamless', inst: 'DWD', name: 'ICON global/EU/D2', res: '13 · 7 · 2 km', group: 'dwd', color: '#1f9d6b', meta: 'dwd_icon' },
   { id: 'meteofrance_seamless', inst: 'Météo-France', name: 'ARPEGE + AROME', res: '0,25° · 1,3 km', group: 'mf', color: '#8a4fd6', meta: 'meteofrance_arpege_world025' },
   { id: 'jma_seamless', inst: 'JMA', name: 'GSM + MSM', res: '0,5° · 5 km', group: 'jma', color: '#d6377c', meta: 'jma_gsm' },
-  { id: 'gem_seamless', inst: 'ECCC', name: 'GEM global/regional', res: '15 · 10 · 2,5 km', group: 'eccc', color: '#c9861a', meta: 'cmc_gem_gdps' },
+  { id: 'gem_seamless', inst: 'ECCC', name: 'GEM global/regional', res: '15 · 10 · 2,5 km', group: 'eccc', color: '#c9861a', meta: 'cmc_gem_gdps_15km' },
   { id: 'ukmo_seamless', inst: 'UK Met Office', name: 'UM global + UKV', res: '10 · 2 km', group: 'ukmo', color: '#18a3b8', meta: 'ukmo_global_deterministic_10km' },
 ];
 

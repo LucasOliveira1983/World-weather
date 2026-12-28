@@ -28,7 +28,7 @@ MODELS: dict[str, ModelInfo] = {m.id: m for m in [
     ModelInfo("icon_seamless", "DWD", "ICON global/EU/D2", "dwd", "13 · 7 · 2 km", "dwd_icon", 7, regions=("global", "eu")),
     ModelInfo("meteofrance_seamless", "Météo-France", "ARPEGE + AROME", "meteofrance", "0.25° · 1.3 km", "meteofrance_arpege_world025", 4, regions=("global", "fr")),
     ModelInfo("jma_seamless", "JMA", "GSM + MSM", "jma", "0.5° · 5 km", "jma_gsm", 11, regions=("global", "jp")),
-    ModelInfo("gem_seamless", "ECCC", "GEM global/regional", "eccc", "15 · 10 · 2.5 km", "cmc_gem_gdps", 10, regions=("global", "ca")),
+    ModelInfo("gem_seamless", "ECCC", "GEM global/regional", "eccc", "15 · 10 · 2.5 km", "cmc_gem_gdps_15km", 10, regions=("global", "ca")),
     ModelInfo("ukmo_seamless", "UK Met Office", "UM global + UKV", "ukmo", "10 · 2 km", "ukmo_global_deterministic_10km", 7, regions=("global", "uk")),
 ]}
 

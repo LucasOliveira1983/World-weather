@@ -2,6 +2,8 @@
 
 **Global Weather Intelligence Platform** — *O mundo inteiro. Todas as previsões. Uma única plataforma.*
 
+**No ar:** https://world-weather-livid.vercel.app
+
 Portal mundial e gratuito que mostra lado a lado as previsões dos principais institutos (ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office…) e calcula uma previsão consolidada que respeita a independência entre modelos.
 
 ## Estrutura

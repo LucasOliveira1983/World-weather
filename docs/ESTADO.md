@@ -1,5 +1,14 @@
 # Estado do projeto
 
+## 28/12/2026 — No ar
+
+- Site: https://world-weather-livid.vercel.app
+- API: https://world-weather-api.vercel.app (docs em /docs)
+- Banco: Supabase (us-east-1), 120 pontos monitorados em 56 países
+- Coleta: GitHub Actions (METAR de hora em hora, previsões às 08:40 UTC, verificação às 07:15 UTC)
+- Correções: metadado do GEM lia versão antiga do modelo (agora `cmc_gem_gdps_15km`); metadado do ICON com nova tentativa.
+
+
 ## 28/12/2026 — Publicação
 
 **Entregue**
