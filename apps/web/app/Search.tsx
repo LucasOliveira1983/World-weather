@@ -91,33 +91,33 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
         value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         placeholder={t.search} aria-label={t.search} role="combobox" aria-expanded={open} aria-controls={listId} autoComplete="off"
         aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
-        className="h-11 w-full min-w-0 rounded-lg border border-[#2c6578] bg-[#0b2f3b] px-4 text-base text-on placeholder:text-onm"
+        className="h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted"
       />
       <button onClick={locate} disabled={busy} title={t.myLocation} aria-label={t.myLocation}
-        className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-[#2c6578] px-3 text-sm text-on hover:bg-band2 disabled:opacity-50">
+        className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-line-strong px-3 text-sm text-ink hover:bg-surface-2 disabled:opacity-50">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
         </svg>
         <span className="hidden sm:inline">{busy ? t.locating : t.myLocationShort}</span>
       </button>
       {open && (items.length > 0 || status) && (
-        <div className="absolute inset-x-0 top-12 z-20 overflow-hidden rounded-lg bg-white text-slate-900 shadow-xl">
-          {showingRecent && items.length > 0 && <p className="px-4 pt-2 text-xs text-slate-500">{t.recent}</p>}
+        <div className="absolute inset-x-0 top-12 z-20 overflow-hidden rounded-lg border border-line bg-surface text-ink shadow-xl">
+          {showingRecent && items.length > 0 && <p className="px-4 pt-2 text-xs text-muted">{t.recent}</p>}
           <ul id={listId} role="listbox">
             {items.map((p, i) => (
               <li key={`${p.kind}-${p.lat},${p.lon}-${i}`} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
                 <button onMouseEnter={() => setActive(i)} onClick={() => pick(p)}
-                  className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left ${i === active ? "bg-sky-50" : ""}`}>
-                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">{t.kind[p.kind ?? "city"]}</span>
+                  className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left ${i === active ? "bg-primary/10" : ""}`}>
+                  <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-muted">{t.kind[p.kind ?? "city"]}</span>
                   <span className="min-w-0">
                     <span className="block truncate">{p.name}</span>
-                    <small className="block truncate text-slate-500">{subtitle(p, t)}</small>
+                    <small className="block truncate text-muted">{subtitle(p, t)}</small>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          {status && <p role="status" className="px-4 py-3 text-sm text-slate-600">{status}</p>}
+          {status && <p role="status" className="px-4 py-3 text-sm text-muted">{status}</p>}
         </div>
       )}
     </div>

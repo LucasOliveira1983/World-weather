@@ -8,10 +8,12 @@ import type { Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
 
 const UNIT: Record<Variable, string> = { temp: "°C", rain: "mm", wind: "km/h" };
+// Cores do gráfico vêm dos tokens do tema (globals.css), então claro e escuro ficam certos.
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export default function Chart({ data, variable, label, nowIndex, cons, enabled, lang, title }: {
+export default function Chart({ data, variable, label, nowIndex, cons, enabled, lang, title, theme }: {
   data: Compare; variable: Variable; label: string; nowIndex: number; cons: (Consolidated | null)[];
-  enabled: (id: string) => boolean; lang: Lang; title: string;
+  enabled: (id: string) => boolean; lang: Lang; title: string; theme: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
 
@@ -19,6 +21,8 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     if (!el.current) return;
     const chart = echarts.getInstanceByDom(el.current) ?? echarts.init(el.current);
     const isRain = variable === "rain";
+    const c = { main: css("--ww-chart-main"), band: css("--ww-chart-band"), grid: css("--ww-chart-grid"), muted: css("--ww-muted"),
+      line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now") };
     const narrow = el.current.clientWidth < 560;
     const on = data.models.filter((m) => enabled(m.id));
     // Modelos como linhas finas (chuva em degraus), a combinação em destaque por cima.
@@ -30,21 +34,21 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     if (!isRain) {
       series.unshift(
         { name: "p10", type: "line", data: cons.map((c) => c?.p10 ?? null), stack: "band", lineStyle: { opacity: 0 }, showSymbol: false, silent: true, tooltip: { show: false } },
-        { name: "p90", type: "line", data: cons.map((c) => (c ? c.p90 - c.p10 : null)), stack: "band", lineStyle: { opacity: 0 }, areaStyle: { color: "rgba(255,255,255,.14)" }, showSymbol: false, silent: true, tooltip: { show: false } },
+        { name: "p90", type: "line", data: cons.map((c) => (c ? c.p90 - c.p10 : null)), stack: "band", lineStyle: { opacity: 0 }, areaStyle: { color: c.band }, showSymbol: false, silent: true, tooltip: { show: false } },
       );
     }
     series.push({
       name: label, type: isRain ? "bar" : "line", data: cons.map((c) => (c ? +c.value.toFixed(1) : null)),
       showSymbol: false, smooth: true, barWidth: "60%", z: 5,
-      lineStyle: { width: 4, color: "#ffffff" }, itemStyle: { color: isRain ? "rgba(255,255,255,.75)" : "#ffffff" },
-      markLine: { silent: true, symbol: "none", lineStyle: { color: "#ff6a3d", type: "dashed", width: 1.5 },
-        label: { show: true, formatter: lang === "pt" ? "agora" : "now", color: "#ff9b7a", position: "insideEndTop" }, data: [{ xAxis: nowIndex }] },
+      lineStyle: { width: 4, color: c.main }, itemStyle: { color: c.main, opacity: isRain ? 0.8 : 1 },
+      markLine: { silent: true, symbol: "none", lineStyle: { color: c.now, type: "dashed", width: 1.5 },
+        label: { show: true, formatter: lang === "pt" ? "agora" : "now", color: c.now, position: "insideEndTop", fontFamily: "Roboto" }, data: [{ xAxis: nowIndex }] },
     });
     chart.setOption({
       animation: false,
       grid: { left: 40, right: 14, top: 24, bottom: 36 },
       tooltip: {
-        trigger: "axis", backgroundColor: "#0b2f3b", borderColor: "#2c6578", textStyle: { color: "#eef6f8", fontSize: 12 }, confine: true,
+        trigger: "axis", backgroundColor: c.surface, borderColor: c.line, textStyle: { color: c.ink, fontSize: 12, fontFamily: "Roboto" }, confine: true,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         formatter: (ps: any) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,18 +62,18 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
       },
       xAxis: {
         type: "category", data: data.times, boundaryGap: isRain,
-        axisLabel: { color: "#a9c7d0", interval: Math.round(24 / data.step_hours) * (narrow ? 2 : 1) - 1, formatter: (v: string) => axisLabel(v, lang) },
-        axisLine: { lineStyle: { color: "#2c6578" } }, axisTick: { show: false },
+        axisLabel: { color: c.muted, fontFamily: "Roboto", interval: Math.round(24 / data.step_hours) * (narrow ? 2 : 1) - 1, formatter: (v: string) => axisLabel(v, lang) },
+        axisLine: { lineStyle: { color: c.line } }, axisTick: { show: false },
       },
-      yAxis: { type: "value", scale: variable === "temp", axisLabel: { color: "#a9c7d0", formatter: (v: number) => `${v}` },
-        splitLine: { lineStyle: { color: "#1d5062" } } },
+      yAxis: { type: "value", scale: variable === "temp", axisLabel: { color: c.muted, fontFamily: "Roboto", formatter: (v: number) => `${v}` },
+        splitLine: { lineStyle: { color: c.grid } } },
       dataZoom: [{ type: "inside" }],
       series,
     }, true);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el.current);
     return () => ro.disconnect();
-  }, [data, variable, label, nowIndex, cons, enabled, lang, title]);
+  }, [data, variable, label, nowIndex, cons, enabled, lang, title, theme]);
 
   return <div ref={el} className="h-[320px] w-full min-w-0 sm:h-[380px]" role="img" aria-label={title} />;
 }

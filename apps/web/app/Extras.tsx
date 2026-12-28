@@ -17,23 +17,23 @@ export function WhyCompare({ t, lang, data, place }: { t: Dict; lang: Lang; data
   const hot = highs[0], cold = highs.at(-1);
   if (hidden) return null;
   return (
-    <section className="border-b border-slate-200 bg-sky-50/60 dark:border-slate-800 dark:bg-slate-900/40" aria-labelledby="why">
+    <section className="border-b border-line bg-surface-2" aria-labelledby="why">
       <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h2 id="why" className="font-display text-2xl font-extrabold">{t.whyTitle}</h2>
           <button onClick={() => { setHidden(true); try { localStorage.setItem("ww-why-hidden", "1"); } catch {} }}
-            className="min-h-10 text-sm text-slate-500 underline underline-offset-4 hover:text-slate-800 dark:hover:text-slate-200">{t.whyHide}</button>
+            className="min-h-10 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.whyHide}</button>
         </div>
         <p className="mt-2 max-w-3xl text-base">{t.whyLead}</p>
         <ol className="mt-5 grid gap-3 md:grid-cols-3">
           {t.whySteps.map(([h, p]) => (
-            <li key={h} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-              <p className="font-semibold">{h}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{p}</p>
+            <li key={h} className="rounded-xl border border-line bg-surface p-4 shadow-card">
+              <p className="font-semibold">{h}</p><p className="mt-1 text-sm text-muted">{p}</p>
             </li>
           ))}
         </ol>
         {hot && cold && hot.v - cold.v >= 1 && (
-          <p className="mt-4 rounded-xl bg-band px-4 py-3 text-sm text-on">
+          <p className="mt-4 rounded-xl bg-primary px-4 py-3 text-sm text-on-primary">
             {t.whyExample(place.name, `${hot.m.institute} (${hot.m.name})`, `${num(hot.v, lang)}°`, `${cold.m.institute} (${cold.m.name})`, `${num(cold.v, lang)}°`)}
           </p>
         )}
@@ -62,12 +62,12 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5" aria-labelledby="cams">
       <h2 id="cams" className="font-display text-2xl font-extrabold">{t.camsTitle(place.name)}</h2>
-      <p className="mt-1 text-sm text-slate-500">{t.camsHelp}</p>
-      {!res && <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-video animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />)}</div>}
+      <p className="mt-1 text-sm text-muted">{t.camsHelp}</p>
+      {!res && <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="aspect-video animate-pulse rounded-xl bg-surface-2" />)}</div>}
       {res && !res.available && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <p className="text-sm">{t.camsOff}</p>
-          <a href={res.map_url} target="_blank" rel="noopener noreferrer" className="min-h-10 rounded-lg bg-band px-4 py-2 text-sm font-semibold text-on">{t.camsMap} ↗</a>
+          <a href={res.map_url} target="_blank" rel="noopener noreferrer" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.camsMap} ↗</a>
         </div>
       )}
       {res?.available && res.webcams.length === 0 && (
@@ -77,35 +77,35 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
         <>
           <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {res.webcams.slice(0, 8).map((c) => (
-              <li key={c.id} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <li key={c.id} className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
                 <button className="group block w-full text-left" onClick={() => c.player ? setOpen({ title: c.title, player: c.player, page: c.page }) : window.open(c.page, "_blank", "noopener")}
                   aria-label={`${c.title} — ${t.camsTimelapse}`}>
                   {/* imagem no tamanho original ou menor, como pedem os termos do Windy */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={c.image} alt={c.title} loading="lazy" className="aspect-video w-full bg-slate-100 object-cover transition group-hover:opacity-90 dark:bg-slate-800" />
+                  <img src={c.image} alt={c.title} loading="lazy" className="aspect-video w-full bg-surface-2 object-cover transition group-hover:opacity-90" />
                 </button>
                 <div className="p-3">
                   <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted">
                     {c.updated ? `${t.camsUpdated} ${ago(c.updated, lang)}` : ""}{c.distance_km != null ? ` · ${num(c.distance_km, lang)} ${t.camsKm}` : ""}
                   </p>
-                  <a href={c.page} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-sky-700 underline underline-offset-4 dark:text-sky-300">{t.camsOpen} ↗</a>
+                  <a href={c.page} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.camsOpen} ↗</a>
                 </div>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-slate-500"><a href="https://www.windy.com/webcams" target="_blank" rel="noopener noreferrer" className="underline">{t.camsCredit}</a></p>
+          <p className="mt-3 text-xs text-muted"><a href="https://www.windy.com/webcams" target="_blank" rel="noopener noreferrer" className="underline">{t.camsCredit}</a></p>
         </>
       )}
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={open.title} onClick={() => setOpen(null)}>
-          <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-white dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-surface" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-3 p-3">
               <p className="min-w-0 truncate font-semibold">{open.title}</p>
-              <button onClick={() => setOpen(null)} autoFocus className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm dark:border-slate-700">{t.camsClose}</button>
+              <button onClick={() => setOpen(null)} autoFocus className="min-h-10 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2">{t.camsClose}</button>
             </div>
             <iframe src={open.player} title={open.title} className="aspect-video w-full" allowFullScreen />
-            <p className="p-3 text-xs text-slate-500"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{t.camsOpen} ↗</a> · {t.camsCredit}</p>
+            <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{t.camsOpen} ↗</a> · {t.camsCredit}</p>
           </div>
         </div>
       )}
@@ -132,7 +132,7 @@ export function useFavorites() {
 export function FavButton({ t, on, onClick }: { t: Dict; on: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} aria-pressed={on}
-      className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm ${on ? "border-[#f2b33d] text-[#f2b33d]" : "border-[#2c6578] text-on hover:bg-band2"}`}>
+      className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm ${on ? "border-star text-star" : "border-line-strong text-ink hover:bg-surface-2"}`}>
       <span aria-hidden="true">{on ? "★" : "☆"}</span>{on ? t.faved : t.fav}
     </button>
   );
@@ -141,13 +141,13 @@ export function FavButton({ t, on, onClick }: { t: Dict; on: boolean; onClick: (
 export function FavBar({ t, favs, current, onPick, onRemove }: { t: Dict; favs: Place[]; current: Place; onPick: (p: Place) => void; onRemove: (p: Place) => void }) {
   if (!favs.length) return null;
   return (
-    <nav className="border-t border-[#1d5062] bg-band text-on" aria-label={t.favTitle}>
+    <nav className="border-t border-line bg-hero text-ink" aria-label={t.favTitle}>
       <div className="mx-auto flex max-w-[1240px] items-center gap-2 overflow-x-auto px-4 py-2 sm:px-5">
-        <span className="shrink-0 text-xs text-onm">★ {t.favTitle}</span>
+        <span className="shrink-0 text-xs text-muted">★ {t.favTitle}</span>
         {favs.map((f) => {
           const active = same(f, current);
           return (
-            <span key={`${f.lat},${f.lon}`} className={`flex shrink-0 items-center rounded-full border ${active ? "border-on bg-on text-band" : "border-[#2c6578]"}`}>
+            <span key={`${f.lat},${f.lon}`} className={`flex shrink-0 items-center rounded-full border ${active ? "border-primary bg-primary text-on-primary" : "border-line-strong"}`}>
               <button onClick={() => onPick(f)} className="min-h-9 pl-3 pr-1 text-sm" aria-current={active ? "true" : undefined}>{f.name}</button>
               <button onClick={() => onRemove(f)} aria-label={`${t.favRemove} ${f.name}`} className="min-h-9 px-2 text-sm opacity-60 hover:opacity-100">×</button>
             </span>
@@ -181,11 +181,55 @@ export function InstallApp({ t }: { t: Dict }) {
   return (
     <div className="relative">
       <button onClick={async () => { if (evt) { await evt.prompt(); setEvt(null); } else setShowIos((s) => !s); }}
-        className="flex h-11 items-center gap-2 rounded-lg bg-on px-3 text-sm font-semibold text-band">
+        className="flex h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
         {t.install}
       </button>
-      {showIos && <p role="status" className="absolute right-0 top-12 z-30 w-64 rounded-lg bg-white p-3 text-sm text-slate-900 shadow-xl">{t.installIos}</p>}
+      {showIos && <p role="status" className="absolute right-0 top-12 z-30 w-64 rounded-lg border border-line bg-surface p-3 text-sm text-ink shadow-xl">{t.installIos}</p>}
     </div>
+  );
+}
+
+/* ---------- Tema claro / escuro ---------- */
+// Primeira visita segue o sistema; depois que a pessoa escolhe, a escolha fica salva no aparelho.
+export function useTheme() {
+  const [theme, setTheme] = useState("light");
+  useEffect(() => {
+    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = (e: MediaQueryListEvent) => {
+      let saved: string | null = null;
+      try { saved = localStorage.getItem("ww-theme"); } catch {}
+      if (saved) return;
+      const t = e.matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t; setTheme(t);
+    };
+    mq.addEventListener("change", follow);
+    return () => mq.removeEventListener("change", follow);
+  }, []);
+  const toggle = () => {
+    const t = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t; setTheme(t);
+    try { localStorage.setItem("ww-theme", t); } catch {}
+  };
+  return { theme, toggle };
+}
+
+export function ThemeToggle({ t, theme, onToggle }: { t: Dict; theme: string; onToggle: () => void }) {
+  const dark = theme === "dark";
+  const label = dark ? t.themeToLight : t.themeToDark;
+  return (
+    <button onClick={onToggle} aria-label={label} title={label}
+      className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-surface-2">
+      {dark ? (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+        </svg>
+      ) : (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" />
+        </svg>
+      )}
+    </button>
   );
 }

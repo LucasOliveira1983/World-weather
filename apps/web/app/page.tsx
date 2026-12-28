@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import Search, { subtitle } from "./Search";
-import { FavBar, FavButton, InstallApp, WebcamSection, WhyCompare, useFavorites } from "./Extras";
+import { FavBar, FavButton, InstallApp, ThemeToggle, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
 import { compare, latestObs, type Compare, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
 import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
@@ -42,6 +42,7 @@ export default function Home() {
   const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(false);
   const fav = useFavorites();
+  const { theme, toggle: toggleTheme } = useTheme();
   useEffect(() => {
     const up = () => setOffline(!navigator.onLine);
     up(); window.addEventListener("online", up); window.addEventListener("offline", up);
@@ -93,39 +94,41 @@ export default function Home() {
 
   return (
     <main className="overflow-x-clip">
-      <header className="bg-band text-on">
+      <header className="brand-rule bg-hero text-ink">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
           <a href="/" className="mr-auto flex min-w-0 items-center gap-3" aria-label="WORLD WEATHER — início">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.svg" alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
-            <span className="min-w-0 font-display text-2xl font-extrabold leading-none tracking-tight">
+            <span className="min-w-0 font-display text-xl font-extrabold leading-none tracking-tight sm:text-2xl">
               WORLD WEATHER
-              <span className="mt-1 block font-sans text-xs font-medium tracking-normal text-onm">{t.tagline}</span>
+              <span className="mt-1 block font-sans text-xs font-normal tracking-normal text-muted">{t.tagline}</span>
             </span>
           </a>
           <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={choose} /></div>
           <InstallApp t={t} />
-          <div className="flex overflow-hidden rounded-lg border border-[#2c6578]" role="group" aria-label="Idioma / Language">
+          <ThemeToggle t={t} theme={theme} onToggle={toggleTheme} />
+          <div className="flex overflow-hidden rounded-lg border border-line-strong" role="group" aria-label="Idioma / Language">
             {(["pt", "en"] as Lang[]).map((l) => (
               <button key={l} aria-pressed={lang === l} onClick={() => changeLang(l)}
-                className={`h-11 min-w-12 ${lang === l ? "bg-on font-semibold text-band" : "text-onm hover:text-on"}`}>{l.toUpperCase()}</button>
+                className={`h-11 min-w-12 ${lang === l ? "bg-primary font-semibold text-on-primary" : "text-muted hover:text-ink"}`}>{l.toUpperCase()}</button>
             ))}
           </div>
         </div>
       </header>
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
-      {offline && <p role="status" className="bg-[#f2b33d] px-4 py-2 text-center text-sm font-semibold text-slate-900">{t.offline}</p>}
+      {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
-      <section className="bg-band pb-10 text-on">
+      <section className="border-b border-line bg-hero pb-10 text-ink">
         <div className="mx-auto grid max-w-[1240px] gap-8 px-4 sm:px-5 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="min-w-0">
             <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
-            <p className="mt-1 text-sm text-onm">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+            <p className="mt-1 text-sm text-muted">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
             {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
               : !data ? <Skeleton t={t} />
               : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} />}
             <div className="mt-2 flex flex-wrap items-center gap-4">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
-              <button onClick={share} className="mt-3 min-h-10 text-sm text-onm underline decoration-[#2c6578] underline-offset-4 hover:text-on">{copied ? `✓ ${t.copied}` : t.share}</button>
+              <button onClick={share} className="mt-3 min-h-10 text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
             </div>
           </div>
 
@@ -134,12 +137,12 @@ export default function Home() {
               <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
               <Seg label={t.modeLabel} items={MODES} value={mode} onChange={setMode} text={(m) => t[m]} />
             </div>
-            <p className="mt-2 min-h-10 text-sm text-onm" aria-live="polite">{t.modeHelp[mode]}</p>
+            <p className="mt-2 min-h-10 text-sm text-muted" aria-live="polite">{t.modeHelp[mode]}</p>
             <h2 className="mt-3 text-sm font-semibold">{t.chartTitle[variable]}</h2>
-            {data && <Chart data={data} variable={variable} label={t[mode]} nowIndex={data.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} />}
-            {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-band2 sm:h-[380px]" />}
+            {data && <Chart data={data} variable={variable} label={t[mode]} nowIndex={data.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
+            {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-surface-2 sm:h-[380px]" />}
             {data && <Legend t={t} data={data} enabled={enabled} toggle={toggle} reset={() => setHidden(new Set())} />}
-            <p className="mt-3 text-xs text-onm">{t.chartHelp}</p>
+            <p className="mt-3 text-xs text-muted">{t.chartHelp}</p>
           </div>
         </div>
       </section>
@@ -150,7 +153,7 @@ export default function Home() {
         <>
           <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
             <h2 className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t.daysHelp}</p>
+            <p className="mt-1 text-sm text-muted">{t.daysHelp}</p>
             <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} />)}
             </ol>
@@ -160,7 +163,7 @@ export default function Home() {
 
           <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5">
             <h2 className="font-display text-2xl font-extrabold">{t.tableTitle}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t.tableHelp}</p>
+            <p className="mt-1 text-sm text-muted">{t.tableHelp}</p>
             <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
           </section>
         </>
@@ -170,18 +173,18 @@ export default function Home() {
         <h2 className="font-display text-2xl font-extrabold">{t.howTitle}</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {t.how.map(([q, a]) => (
-            <details key={q} className="group rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+            <details key={q} className="group rounded-lg border border-line bg-surface p-4">
               <summary className="cursor-pointer list-none font-semibold marker:hidden">
                 <span className="mr-2 inline-block transition-transform group-open:rotate-90" aria-hidden="true">›</span>{q}
               </summary>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{a}</p>
+              <p className="mt-2 text-sm text-muted">{a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800">
-        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-slate-500 sm:px-5">{t.sources}</p>
+      <footer className="border-t border-line">
+        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-muted sm:px-5">{t.sources}</p>
       </footer>
     </main>
   );
@@ -190,11 +193,11 @@ export default function Home() {
 function Seg<T extends string>({ label, items, value, onChange, text }: { label: string; items: T[]; value: T; onChange: (v: T) => void; text: (v: T) => string }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1 text-xs text-onm">{label}</p>
-      <div className="flex flex-wrap rounded-lg bg-[#0a2a35] p-1" role="radiogroup" aria-label={label}>
+      <p className="mb-1 text-xs text-muted">{label}</p>
+      <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={label}>
         {items.map((i) => (
           <button key={i} role="radio" aria-checked={value === i} onClick={() => onChange(i)}
-            className={`min-h-10 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-on font-semibold text-band" : "text-onm hover:bg-band2 hover:text-on"}`}>{text(i)}</button>
+            className={`min-h-10 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}>{text(i)}</button>
         ))}
       </div>
     </div>
@@ -208,7 +211,7 @@ function Now({ t, lang, data, temps, day, obs }: { t: Dict; lang: Lang; data: Co
   const ag = next.length ? Math.round(next.reduce((s, c) => s + c!.agreement, 0) / next.length) : null;
   return (
     <div className="mt-6">
-      <p className="text-sm font-semibold text-onm">{t.nowTitle} · {t.between} {hour(from, lang)}{to ? ` ${t.to} ${hour(to, lang)}` : ""}</p>
+      <p className="text-sm font-semibold text-muted">{t.nowTitle} · {t.between} {hour(from, lang)}{to ? ` ${t.to} ${hour(to, lang)}` : ""}</p>
       <p className="font-display text-8xl font-extrabold leading-none">{now ? `${Math.round(now.value)}°` : "–"}</p>
       {day && (
         <p className="mt-3 text-base">
@@ -218,12 +221,12 @@ function Now({ t, lang, data, temps, day, obs }: { t: Dict; lang: Lang; data: Co
       )}
       {obs?.observation?.temp_c != null && obs.station && <ObsLine t={t} lang={lang} o={obs} forecast={now?.value} />}
       {ag != null && now && (
-        <div className="mt-4 rounded-lg bg-band2 p-3">
+        <div className="mt-4 rounded-lg bg-surface-2 p-3">
           <div className="flex items-baseline justify-between text-sm"><span>{t.agreement}</span><b>{ag}/100 · {agreementWord(ag, lang)}</b></div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#0a2a35]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ag} aria-label={t.agreement}>
-            <div className="h-full rounded-full" style={{ width: `${ag}%`, background: ag >= 75 ? "#3ccf91" : ag >= 50 ? "#f2b33d" : "#ff6a3d" }} />
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ag} aria-label={t.agreement}>
+            <div className="h-full rounded-full" style={{ width: `${ag}%`, background: ag >= 75 ? "var(--ww-good)" : ag >= 50 ? "var(--ww-mid)" : "var(--ww-low)" }} />
           </div>
-          <p className="mt-2 text-xs text-onm">{t.agreeSentence(agreementWord(ag, lang), now.n_models, now.n_groups)}</p>
+          <p className="mt-2 text-xs text-muted">{t.agreeSentence(agreementWord(ag, lang), now.n_models, now.n_groups)}</p>
         </div>
       )}
     </div>
@@ -234,9 +237,9 @@ function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; 
   const ob = o.observation!, st = o.station!;
   const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
   return (
-    <p className="mt-3 rounded-lg border border-[#2c6578] px-3 py-2 text-sm" title={ob.raw}>
+    <p className="mt-3 rounded-lg border border-line px-3 py-2 text-sm" title={ob.raw}>
       <b>{t.observed}: {Math.round(ob.temp_c!)}°</b> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
-      {diff != null && <span className="text-onm"> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</span>}
+      {diff != null && <span className="text-muted"> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</span>}
     </p>
   );
 }
@@ -248,12 +251,12 @@ function Legend({ t, data, enabled, toggle, reset }: { t: Dict; data: Compare; e
       <div className="flex flex-wrap gap-2">
         {data.models.map((m) => (
           <button key={m.id} aria-pressed={enabled(m.id)} onClick={() => toggle(m.id)}
-            className={`flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs transition ${enabled(m.id) ? "border-[#2c6578] text-on" : "border-dashed border-[#2c6578] text-onm opacity-60"}`}>
+            className={`flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs transition ${enabled(m.id) ? "border-line-strong text-ink" : "border-dashed border-line-strong text-muted opacity-60"}`}>
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: enabled(m.id) ? colorOf(m.id) : "transparent", border: `2px solid ${colorOf(m.id)}` }} />
             {m.institute} · {m.name}
           </button>
         ))}
-        {anyHidden && <button onClick={reset} className="min-h-9 px-2 text-xs text-onm underline underline-offset-4 hover:text-on">{t.allModels}</button>}
+        {anyHidden && <button onClick={reset} className="min-h-9 px-2 text-xs text-muted underline underline-offset-4 hover:text-ink">{t.allModels}</button>}
       </div>
     </div>
   );
@@ -263,12 +266,12 @@ function DayCard({ t, lang, d, first }: { t: Dict; lang: Lang; d: Day; first: bo
   const p = d.rain?.rain_prob ?? 0;
   const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
   return (
-    <li className={`rounded-xl border p-4 ${first ? "border-band bg-band/5 dark:border-[#2c6578]" : "border-slate-200 dark:border-slate-800"}`}>
-      <p className="text-sm font-semibold capitalize">{first ? t.today : weekday(d.date, lang)} <span className="font-normal text-slate-500">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
-      <p className="mt-2 font-display text-3xl font-extrabold">{num(d.tmax?.value, lang)}° <span className="text-lg font-semibold text-slate-500">{num(d.tmin?.value, lang)}°</span></p>
+    <li className={`rounded-xl border p-4 ${first ? "border-primary bg-surface shadow-card" : "border-line-strong"}`}>
+      <p className="text-sm font-semibold capitalize">{first ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
+      <p className="mt-2 font-display text-3xl font-extrabold">{num(d.tmax?.value, lang)}° <span className="text-lg font-semibold text-muted">{num(d.tmin?.value, lang)}°</span></p>
       <p className="mt-2 text-sm">{t.rain}: {num(p * 100, lang)}% · {num(d.rain?.value, lang, 1)} mm</p>
-      <p className="text-sm text-slate-500">{t.windMax} {num(d.wind?.value, lang)} km/h</p>
-      {ag != null && <p className="mt-2 text-xs text-slate-500">{t.agreement} {agreementWord(ag, lang)}</p>}
+      <p className="text-sm text-muted">{t.windMax} {num(d.wind?.value, lang)} km/h</p>
+      {ag != null && <p className="mt-2 text-xs text-muted">{t.agreement} {agreementWord(ag, lang)}</p>}
     </li>
   );
 }
@@ -279,7 +282,7 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
   return (
     <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
-        <thead className="text-left text-xs text-slate-500">
+        <thead className="text-left text-xs text-muted">
           <tr><th className="p-2">{t.use}</th><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.updated}</th><th className="p-2 text-right">{t.todayMax}</th></tr>
         </thead>
         <tbody>
@@ -288,14 +291,14 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
             const state = hrs == null ? "none" : hrs > 30 ? "stale" : "fresh";
             const maxT = Math.max(...idx.map((i) => m.values.temp?.[i]).filter((v): v is number => v != null));
             return (
-              <tr key={m.id} className={`border-t border-slate-200 dark:border-slate-800 ${enabled(m.id) ? "" : "opacity-50"}`}>
-                <td className="p-2"><input type="checkbox" className="h-5 w-5 accent-[#0e3a4a]" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></td>
+              <tr key={m.id} className={`border-t border-line ${enabled(m.id) ? "" : "opacity-50"}`}>
+                <td className="p-2"><input type="checkbox" className="h-5 w-5 accent-primary" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></td>
                 <td className="p-2"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colorOf(m.id) }} />{m.institute}</td>
-                <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">IA</span>}</td>
-                <td className="p-2 text-slate-500">{m.resolution}</td>
+                <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">IA</span>}</td>
+                <td className="p-2 text-muted">{m.resolution}</td>
                 <td className="p-2">
                   {m.run_time ? ago(m.run_time, lang) : "–"}{" "}
-                  <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${state === "fresh" ? "bg-emerald-100 text-emerald-800" : state === "stale" ? "bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-600"}`}>
+                  <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${state === "fresh" ? "bg-success-bg text-success" : state === "stale" ? "bg-warning-bg text-warning" : "bg-surface-2 text-muted"}`}>
                     {state === "fresh" ? t.fresh : state === "stale" ? t.stale : t.noRun}
                   </span>
                 </td>
@@ -306,7 +309,7 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
         </tbody>
       </table>
       {Object.keys(data.unavailable).length > 0 && (
-        <p className="mt-2 text-xs text-slate-500">{Object.keys(data.unavailable).join(", ")}: {t.unavailable}</p>
+        <p className="mt-2 text-xs text-muted">{Object.keys(data.unavailable).join(", ")}: {t.unavailable}</p>
       )}
     </div>
   );
@@ -315,19 +318,19 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
 function Skeleton({ t }: { t: Dict }) {
   return (
     <div className="mt-6" aria-busy="true">
-      <p className="text-sm text-onm">{t.loading}</p>
-      <div className="mt-2 h-24 w-40 animate-pulse rounded-lg bg-band2" />
-      <div className="mt-4 h-20 animate-pulse rounded-lg bg-band2" />
+      <p className="text-sm text-muted">{t.loading}</p>
+      <div className="mt-2 h-24 w-40 animate-pulse rounded-lg bg-surface-2" />
+      <div className="mt-4 h-20 animate-pulse rounded-lg bg-surface-2" />
     </div>
   );
 }
 
 function ErrorBox({ t, err, onRetry }: { t: Dict; err: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="mt-6 rounded-lg bg-band2 p-4">
+    <div role="alert" className="mt-6 rounded-lg bg-surface-2 p-4">
       <p className="font-semibold">{t.error}</p>
-      <p className="mt-1 text-sm text-onm">{err}</p>
-      <button onClick={onRetry} className="mt-3 min-h-10 rounded-lg bg-on px-4 text-sm font-semibold text-band">{t.retry}</button>
+      <p className="mt-1 text-sm text-muted">{err}</p>
+      <button onClick={onRetry} className="mt-3 min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.retry}</button>
     </div>
   );
 }

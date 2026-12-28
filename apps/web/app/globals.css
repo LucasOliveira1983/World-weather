@@ -1,14 +1,118 @@
 @import "tailwindcss";
 
-@theme {
-  --color-band: #0e3a4a;
-  --color-band2: #134a5d;
-  --color-on: #eef6f8;
-  --color-onm: #a9c7d0;
-  --color-acc: #ff6a3d;
-  --font-display: "Archivo", system-ui, sans-serif;
+/* Tema escuro controlado por data-theme no <html> (escolha do usuário, ou do sistema na primeira visita). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* ============================================================
+   WORLD WEATHER — Design system (tokens)
+   Marca: degradê turquesa → azul do logo. Detalhes em docs/DESIGN_SYSTEM.md
+   ============================================================ */
+
+:root {
+  /* Marca (iguais nos dois temas) */
+  --ww-teal: #00c8b3;
+  --ww-blue: #0f74d0;
+  --ww-gradient: linear-gradient(135deg, var(--ww-teal) 0%, var(--ww-blue) 100%);
+
+  /* Semânticos — tema claro */
+  --ww-bg: #f5f8fb;
+  --ww-hero: #ffffff;
+  --ww-surface: #ffffff;
+  --ww-surface-2: #eef3f7;
+  --ww-line: #dce4eb;
+  --ww-line-strong: #8396a8;
+  --ww-ink: #0b1b2a;
+  --ww-muted: #52667a;
+  --ww-primary: #0f74d0;
+  --ww-primary-hover: #0b5daa;
+  --ww-on-primary: #ffffff;
+
+  /* Sinais */
+  --ww-good: #009e8e;
+  --ww-mid: #e0941a;
+  --ww-low: #d9443c;
+  --ww-success: #066359;
+  --ww-success-bg: #e3f8f5;
+  --ww-warning: #8a5300;
+  --ww-warning-bg: #fef1d6;
+  --ww-warning-solid: #f5a524;
+  --ww-now: #a35800;
+  --ww-star: #965800;
+
+  /* Gráfico */
+  --ww-chart-main: #0b1b2a;
+  --ww-chart-band: rgba(11, 27, 42, 0.1);
+  --ww-chart-grid: #e3eaf0;
+
+  --ww-shadow-card: 0 1px 2px rgba(11, 27, 42, 0.06), 0 4px 16px rgba(11, 27, 42, 0.05);
+  color-scheme: light;
 }
 
-body { font-family: Inter, system-ui, sans-serif; }
+[data-theme="dark"] {
+  --ww-bg: #071521;
+  --ww-hero: #0a1c2c;
+  --ww-surface: #0e2335;
+  --ww-surface-2: #142d42;
+  --ww-line: #213b52;
+  --ww-line-strong: #56748f;
+  --ww-ink: #eaf2f8;
+  --ww-muted: #9bb0c2;
+  --ww-primary: #4fa8f5;
+  --ww-primary-hover: #7dbff8;
+  --ww-on-primary: #06182a;
+
+  --ww-good: #1fd6c2;
+  --ww-mid: #f5b142;
+  --ww-low: #f0716a;
+  --ww-success: #5ee6d6;
+  --ww-success-bg: rgba(0, 200, 179, 0.16);
+  --ww-warning: #fbc96b;
+  --ww-warning-bg: rgba(245, 165, 36, 0.16);
+  --ww-warning-solid: #f5a524;
+  --ww-now: #f5a524;
+  --ww-star: #f5b94a;
+
+  --ww-chart-main: #ffffff;
+  --ww-chart-band: rgba(255, 255, 255, 0.14);
+  --ww-chart-grid: #1a3348;
+
+  --ww-shadow-card: none;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-teal: var(--ww-teal);
+  --color-blue: var(--ww-blue);
+  --color-bg: var(--ww-bg);
+  --color-hero: var(--ww-hero);
+  --color-surface: var(--ww-surface);
+  --color-surface-2: var(--ww-surface-2);
+  --color-line: var(--ww-line);
+  --color-line-strong: var(--ww-line-strong);
+  --color-ink: var(--ww-ink);
+  --color-muted: var(--ww-muted);
+  --color-primary: var(--ww-primary);
+  --color-primary-hover: var(--ww-primary-hover);
+  --color-on-primary: var(--ww-on-primary);
+  --color-success: var(--ww-success);
+  --color-success-bg: var(--ww-success-bg);
+  --color-warning: var(--ww-warning);
+  --color-warning-bg: var(--ww-warning-bg);
+  --color-warning-solid: var(--ww-warning-solid);
+  --color-star: var(--ww-star);
+
+  /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. */
+  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-card: var(--ww-shadow-card);
+}
+
+html { background: var(--ww-bg); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--ww-primary); outline-offset: 2px; }
+
+/* Assinatura da marca: filete com o degradê do logo no topo da página */
+.brand-rule { border-top: 3px solid transparent; border-image: var(--ww-gradient) 1; }
+
 /* Seta do select com folga da borda */
 select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2.5rem; }
