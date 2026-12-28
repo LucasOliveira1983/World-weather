@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   applicationName: "World Weather",
   appleWebApp: { capable: true, title: "World Weather", statusBarStyle: "black-translucent" },
-  icons: { icon: "/favicon.png", apple: "/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.png", type: "image/png" }], apple: "/apple-touch-icon.png" },
   formatDetection: { telephone: false },
 };
 

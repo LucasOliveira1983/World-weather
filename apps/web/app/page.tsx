@@ -95,8 +95,12 @@ export default function Home() {
     <main className="overflow-x-clip">
       <header className="bg-band text-on">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-          <a href="/" className="mr-auto min-w-0 font-display text-2xl font-extrabold">
-            WORLD WEATHER<span className="block font-sans text-xs font-medium text-onm">{t.tagline}</span>
+          <a href="/" className="mr-auto flex min-w-0 items-center gap-3" aria-label="WORLD WEATHER — início">
+            <img src="/logo.svg" alt="" width={44} height={44} className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
+            <span className="min-w-0 font-display text-2xl font-extrabold leading-none tracking-tight">
+              WORLD <span className="text-acc">WEATHER</span>
+              <span className="mt-1 block font-sans text-xs font-medium tracking-normal text-onm">{t.tagline}</span>
+            </span>
           </a>
           <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={choose} /></div>
           <InstallApp t={t} />

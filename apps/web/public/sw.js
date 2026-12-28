@@ -1,5 +1,5 @@
 // WORLD WEATHER — service worker: abre como app e mostra a última previsão sem internet.
-const VERSION = "ww-v1";
+const VERSION = "ww-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
