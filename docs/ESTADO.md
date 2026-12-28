@@ -1,5 +1,25 @@
 # Estado do projeto
 
+## 28/12/2026 — Revisão de UX (princípios de Don Norman)
+
+**Problemas encontrados no site publicado**
+- No celular a página ficava mais larga que a tela: texto, seletores e gráfico cortados.
+- Oito linhas coloridas sem legenda: impossível saber qual linha era qual modelo.
+- Termos sem explicação (consenso, ponderada, concordância 73/100, grupos independentes) e fuso/coordenadas crus.
+- O modo "Ponderada" não mudava nada e não dizia por quê.
+- Datas no formato "12-28 15:00"; nenhuma visão por dia (máx./mín., chance de chuva).
+- Tabela sem cor do modelo, sem indicar atraso nem explicar o "–" do horário.
+
+**O que mudou**
+- Layout que cabe em 375 px; seletores com rótulo ("Ver", "Como combinar os modelos") e frase que explica o modo escolhido, inclusive que a ponderada ainda usa pesos iguais.
+- "Agora · das 15h às 18h" + máx./mín. e chance de chuva do dia; concordância com palavra (alta/média/baixa), barra e frase.
+- Legenda clicável com a mesma cor de cada modelo; esconder/mostrar modelos recalcula a combinação na hora (a tabela tem as mesmas caixas).
+- Eixos e dicas do gráfico em linguagem comum ("seg 28 · 15h"), linha "agora" rotulada, chuva como barras da combinação sobre os modelos.
+- Cartões dos próximos 5 dias; tabela com cor, selo IA, "atualizado há X h" e selo em dia/atrasado/sem horário, máx. de hoje por modelo.
+- Seção "Como ler esta página"; estados de carregamento e de erro com "Tentar de novo"; botão "Perto de mim" com texto.
+- Trocar o modo não refaz a chamada à API: o cálculo é feito na tela (espelho de `consensus.py`).
+
+
 ## 28/12/2026 — No ar
 
 - Site: https://world-weather-livid.vercel.app

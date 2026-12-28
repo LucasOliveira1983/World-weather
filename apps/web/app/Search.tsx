@@ -86,7 +86,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
   }
 
   return (
-    <div ref={box} className="relative flex w-full max-w-md flex-1 gap-2">
+    <div ref={box} className="relative flex w-full min-w-0 gap-2 sm:max-w-lg sm:flex-1">
       <input
         value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         placeholder={t.search} aria-label={t.search} role="combobox" aria-expanded={open} aria-controls={listId} autoComplete="off"
@@ -94,10 +94,11 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
         className="h-11 w-full min-w-0 rounded-lg border border-[#2c6578] bg-[#0b2f3b] px-4 text-base text-on placeholder:text-onm"
       />
       <button onClick={locate} disabled={busy} title={t.myLocation} aria-label={t.myLocation}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-[#2c6578] text-on disabled:opacity-50">
+        className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-[#2c6578] px-3 text-sm text-on hover:bg-band2 disabled:opacity-50">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
         </svg>
+        <span className="hidden sm:inline">{busy ? t.locating : t.myLocationShort}</span>
       </button>
       {open && (items.length > 0 || status) && (
         <div className="absolute inset-x-0 top-12 z-20 overflow-hidden rounded-lg bg-white text-slate-900 shadow-xl">

@@ -1,0 +1,60 @@
+// Espelho de apps/api/app/consensus.py, usado só para os resumos diários na tela.
+// A fonte da verdade do algoritmo continua sendo o Python.
+import type { Consolidated, ModelSeries, Mode, Variable } from "./api";
+
+const SCALE = { temp: 4, wind: 15 } as const;
+const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const std = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); if (s.length === 1) return s[0]; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+
+export function consolidate(values: { group: string; v: number | null }[], mode: Mode, kind: Variable, rainThreshold = 1): Consolidated | null {
+  const groups = new Map<string, number[]>();
+  const all: number[] = [];
+  for (const { group, v } of values) {
+    if (v == null || Number.isNaN(v)) continue;
+    all.push(v);
+    groups.set(group, [...(groups.get(group) ?? []), v]);
+  }
+  if (!groups.size) return null;
+  const vals = [...groups.values()].map(mean);
+  const sorted = [...vals].sort((a, b) => a - b);
+  const value = mode === "median" ? median(vals)
+    : mode === "consensus" ? mean(sorted.length >= 5 ? sorted.slice(1, -1) : sorted)
+    : mean(vals); // "weighted" usa pesos iguais até existir histórico de verificação
+  const spread = vals.length > 1 ? std(vals) : 0;
+  let agreement: number, rain_prob: number | null = null;
+  if (kind === "rain") { rain_prob = vals.filter((v) => v >= rainThreshold).length / vals.length; agreement = Math.round(100 * Math.abs(2 * rain_prob - 1)); }
+  else agreement = Math.round(100 * Math.max(0, 1 - spread / SCALE[kind]));
+  return { value, agreement, spread, p10: q(vals, 0.1), p90: q(vals, 0.9), min: Math.min(...all), max: Math.max(...all), n_models: all.length, n_groups: vals.length, rain_prob };
+}
+
+export interface Day { date: string; tmax: Consolidated | null; tmin: Consolidated | null; rain: Consolidated | null; wind: Consolidated | null }
+
+/** Agrega cada modelo por dia local e só então consolida (não é média das médias). */
+export function dailySummary(times: string[], models: ModelSeries[], mode: Mode, enabled: (id: string) => boolean): Day[] {
+  const days = [...new Set(times.map((t) => t.slice(0, 10)))];
+  const out: Day[] = [];
+  for (const d of days) {
+    const idx = times.flatMap((t, i) => (t.startsWith(d) ? [i] : []));
+    if (idx.length < Math.max(2, Math.round(times.length / days.length * 0.75))) continue; // dia incompleto
+    const per = (v: Variable, f: (xs: number[]) => number) => models.filter((m) => enabled(m.id)).map((m) => {
+      const xs = idx.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
+      return { group: m.group, v: xs.length >= idx.length * 0.75 ? f(xs) : null };
+    });
+    out.push({
+      date: d,
+      tmax: consolidate(per("temp", (xs) => Math.max(...xs)), mode, "temp"),
+      tmin: consolidate(per("temp", (xs) => Math.min(...xs)), mode, "temp"),
+      rain: consolidate(per("rain", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 1),
+      wind: consolidate(per("wind", (xs) => Math.max(...xs)), mode, "wind"),
+    });
+  }
+  return out;
+}
+
+/** Consolida passo a passo só com os modelos ligados (legenda/tabela). */
+export function seriesFor(models: ModelSeries[], v: Variable, mode: Mode, enabled: (id: string) => boolean, n: number): (Consolidated | null)[] {
+  const on = models.filter((m) => enabled(m.id));
+  return Array.from({ length: n }, (_, i) => consolidate(on.map((m) => ({ group: m.group, v: m.values[v]?.[i] ?? null })), mode, v, 0.2));
+}

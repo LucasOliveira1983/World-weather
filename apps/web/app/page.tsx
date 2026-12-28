@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import Search, { subtitle } from "./Search";
 import { compare, latestObs, type Compare, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
+import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
+import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
+import { colorOf } from "@/lib/models";
 
 const SANTOS: Place = { name: "Santos", lat: -23.96, lon: -46.33, country_code: "BR", kind: "city", admin1: "São Paulo", country: "Brasil" };
+const VARS: Variable[] = ["temp", "rain", "wind"];
+const MODES: Mode[] = ["consensus", "median", "mean", "weighted"];
 
 // Link compartilhável: ?lat=…&lon=…&name=…&kind=…
 function placeFromUrl(): Place | null {
@@ -21,8 +26,6 @@ function placeToUrl(p: Place) {
   if (sub) u.set("sub", sub);
   window.history.replaceState(null, "", `?${u}`);
 }
-const VARS: Variable[] = ["temp", "rain", "wind"];
-const MODES: Mode[] = ["mean", "weighted", "median", "consensus"];
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>("pt");
@@ -34,21 +37,24 @@ export default function Home() {
   const [variable, setVariable] = useState<Variable>("temp");
   const [data, setData] = useState<Compare | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const fromUrl = placeFromUrl();
     if (fromUrl) setPlace(fromUrl);
     try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
   }, []);
+  useEffect(() => { document.documentElement.lang = lang === "pt" ? "pt-BR" : "en"; }, [lang]);
 
+  // A previsão é pedida uma vez por lugar; trocar o modo recalcula na tela, sem esperar a rede.
   useEffect(() => {
     let live = true;
     setErr(null); setData(null);
-    compare(place, mode).then((d) => live && setData(d)).catch((e) => live && setErr(String(e.message ?? e)));
+    compare(place, "consensus").then((d) => live && setData(d)).catch((e) => live && setErr(String(e.message ?? e)));
     return () => { live = false; };
-  }, [place, mode]);
+  }, [place, attempt]);
 
-  // Espera a previsão para saber a altitude do local e só mostrar estação representativa.
   const elev = data?.location.elevation;
   useEffect(() => {
     let live = true;
@@ -58,104 +64,248 @@ export default function Home() {
     return () => { live = false; };
   }, [place, elev]);
 
-  function choose(p: Place) { setPlace(p); placeToUrl(p); }
+  const enabled = useCallback((id: string) => !hidden.has(id), [hidden]);
+  const toggle = (id: string) => setHidden((h) => {
+    const n = new Set(h);
+    if (n.has(id)) n.delete(id);
+    else if (data && data.models.length - n.size > 1) n.add(id); // nunca esconder o último modelo
+    return n;
+  });
+
+  const n = data?.times.length ?? 0;
+  const cons = useMemo(() => (data ? seriesFor(data.models, variable, mode, enabled, n) : []), [data, variable, mode, enabled, n]);
+  const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, n) : []), [data, mode, enabled, n]);
+  const days = useMemo(() => (data ? dailySummary(data.times, data.models, mode, enabled) : []), [data, mode, enabled]);
+
+  function choose(p: Place) { setPlace(p); setHidden(new Set()); placeToUrl(p); }
   function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
   async function share() {
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   }
 
-  const ni = data?.now_index ?? 0;
-  const now = data?.consolidated.temp[ni] ?? data?.consolidated.temp.find(Boolean);
-  const nowTime = data?.times[ni];
-
   return (
-    <main>
+    <main className="overflow-x-clip">
       <header className="bg-band text-on">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-4 px-5 py-4">
-          <div className="mr-auto font-display text-2xl font-extrabold">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+          <a href="/" className="mr-auto min-w-0 font-display text-2xl font-extrabold">
             WORLD WEATHER<span className="block font-sans text-xs font-medium text-onm">{t.tagline}</span>
-          </div>
-          <Search t={t} lang={lang} onPick={choose} />
-          <div className="flex overflow-hidden rounded-lg border border-[#2c6578]">
+          </a>
+          <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={choose} /></div>
+          <div className="flex overflow-hidden rounded-lg border border-[#2c6578]" role="group" aria-label="Idioma / Language">
             {(["pt", "en"] as Lang[]).map((l) => (
               <button key={l} aria-pressed={lang === l} onClick={() => changeLang(l)}
-                className={`h-11 min-w-12 ${lang === l ? "bg-on text-band" : "text-onm"}`}>{l.toUpperCase()}</button>
+                className={`h-11 min-w-12 ${lang === l ? "bg-on font-semibold text-band" : "text-onm hover:text-on"}`}>{l.toUpperCase()}</button>
             ))}
           </div>
         </div>
       </header>
 
-      <section className="bg-band pb-8 text-on">
-        <div className="mx-auto grid max-w-[1240px] gap-7 px-5 md:grid-cols-[300px_minmax(0,1fr)]">
-          <div>
-            <h1 className="font-display text-5xl font-extrabold">{place.name}</h1>
-            <p className="mt-1 text-sm text-onm">{[subtitle(place, t), `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`, data?.location.timezone].filter(Boolean).join(" · ")}</p>
-            <button onClick={share} className="mt-3 min-h-10 rounded-lg border border-[#2c6578] px-3 text-sm text-onm hover:text-on">{copied ? t.copied : t.share}</button>
-            <p className="mt-6 font-display text-8xl font-extrabold">{now ? `${Math.round(now.value)}°` : "–"}</p>
-            {obs?.observation?.temp_c != null && obs.station && (
-              <ObsLine o={obs} t={t} consensus={now?.value} />
-            )}
-            {now && <p className="text-sm text-onm">{t.nowFor} {nowTime?.replace("T", " ").slice(5, 16)} · {now.n_models} {t.models} · {now.n_groups} {t.groups} · {t.agreement} {now.agreement}/100</p>}
+      <section className="bg-band pb-10 text-on">
+        <div className="mx-auto grid max-w-[1240px] gap-8 px-4 sm:px-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
+            <p className="mt-1 text-sm text-onm">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+            {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
+              : !data ? <Skeleton t={t} />
+              : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} />}
+            <button onClick={share} className="mt-5 min-h-10 text-sm text-onm underline decoration-[#2c6578] underline-offset-4 hover:text-on">{copied ? `✓ ${t.copied}` : t.share}</button>
           </div>
-          <div>
-            <div className="mb-3 flex flex-wrap justify-between gap-2">
-              <Seg items={VARS} value={variable} onChange={setVariable} label={(v) => t[v]} />
-              <Seg items={MODES} value={mode} onChange={setMode} label={(m) => t[m]} />
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
+              <Seg label={t.modeLabel} items={MODES} value={mode} onChange={setMode} text={(m) => t[m]} />
             </div>
-            {err && <p role="alert" className="rounded-lg bg-band2 p-4">{t.error}: {err}</p>}
-            {!data && !err && <p className="p-4 text-onm">{t.loading}</p>}
-            {data && <Chart data={data} variable={variable} label={t[mode]} nowIndex={ni} />}
+            <p className="mt-2 min-h-10 text-sm text-onm" aria-live="polite">{t.modeHelp[mode]}</p>
+            <h2 className="mt-3 text-sm font-semibold">{t.chartTitle[variable]}</h2>
+            {data && <Chart data={data} variable={variable} label={t[mode]} nowIndex={data.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} />}
+            {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-band2 sm:h-[380px]" />}
+            {data && <Legend t={t} data={data} enabled={enabled} toggle={toggle} reset={() => setHidden(new Set())} />}
+            <p className="mt-3 text-xs text-onm">{t.chartHelp}</p>
           </div>
         </div>
       </section>
 
       {data && (
-        <section className="mx-auto max-w-[1240px] px-5 py-10">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500">
-                <tr><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.run}</th></tr>
-              </thead>
-              <tbody>
-                {data.models.map((m) => (
-                  <tr key={m.id} className="border-t border-slate-200 dark:border-slate-800">
-                    <td className="p-2">{m.institute}</td><td className="p-2">{m.name}</td><td className="p-2">{m.resolution}</td>
-                    <td className="p-2">{m.run_time?.slice(0, 16).replace("T", " ") ?? "–"}</td>
-                  </tr>
-                ))}
-                {Object.keys(data.unavailable).map((id) => (
-                  <tr key={id} className="border-t border-slate-200 text-slate-500"><td className="p-2" colSpan={4}>{id}: {t.unavailable}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-6 text-xs text-slate-500">{data.attribution.join(" · ")}</p>
-        </section>
+        <>
+          <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
+            <h2 className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.daysHelp}</p>
+            <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} />)}
+            </ol>
+          </section>
+
+          <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5">
+            <h2 className="font-display text-2xl font-extrabold">{t.tableTitle}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.tableHelp}</p>
+            <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
+          </section>
+        </>
       )}
+
+      <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-5">
+        <h2 className="font-display text-2xl font-extrabold">{t.howTitle}</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {t.how.map(([q, a]) => (
+            <details key={q} className="group rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+              <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                <span className="mr-2 inline-block transition-transform group-open:rotate-90" aria-hidden="true">›</span>{q}
+              </summary>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-200 dark:border-slate-800">
+        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-slate-500 sm:px-5">{t.sources}</p>
+      </footer>
     </main>
   );
 }
 
-function Seg<T extends string>({ items, value, onChange, label }: { items: T[]; value: T; onChange: (v: T) => void; label: (v: T) => string }) {
+function Seg<T extends string>({ label, items, value, onChange, text }: { label: string; items: T[]; value: T; onChange: (v: T) => void; text: (v: T) => string }) {
   return (
-    <div className="flex flex-wrap rounded-lg bg-[#0a2a35] p-1" role="group">
-      {items.map((i) => (
-        <button key={i} aria-pressed={value === i} onClick={() => onChange(i)}
-          className={`min-h-10 rounded-md px-3 text-sm ${value === i ? "bg-on font-semibold text-band" : "text-onm"}`}>{label(i)}</button>
-      ))}
+    <div className="min-w-0">
+      <p className="mb-1 text-xs text-onm">{label}</p>
+      <div className="flex flex-wrap rounded-lg bg-[#0a2a35] p-1" role="radiogroup" aria-label={label}>
+        {items.map((i) => (
+          <button key={i} role="radio" aria-checked={value === i} onClick={() => onChange(i)}
+            className={`min-h-10 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-on font-semibold text-band" : "text-onm hover:bg-band2 hover:text-on"}`}>{text(i)}</button>
+        ))}
+      </div>
     </div>
   );
 }
 
-function ObsLine({ o, t, consensus }: { o: LatestObs; t: Dict; consensus?: number }) {
-  const ob = o.observation!, st = o.station!;
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(ob.observed_utc)) / 60000));
-  const diff = consensus != null && ob.temp_c != null ? consensus - ob.temp_c : null;
+function Now({ t, lang, data, temps, day, obs }: { t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; day?: Day; obs: LatestObs | null }) {
+  const i = data.now_index, now = temps[i];
+  const from = data.times[i], to = data.times[i + 1];
+  const next = temps.slice(i, i + Math.round(48 / data.step_hours)).filter(Boolean);
+  const ag = next.length ? Math.round(next.reduce((s, c) => s + c!.agreement, 0) / next.length) : null;
   return (
-    <p className="mb-2 rounded-lg bg-band2 px-3 py-2 text-sm text-on" title={ob.raw}>
-      <b>{t.observed}: {Math.round(ob.temp_c!)}°</b> · {st.iata ?? st.icao} ({st.distance_km} km) · {t.ago} {mins} {t.min}
-      {diff != null && <span className="text-onm"> · {t.obsDiff} {diff > 0 ? "+" : ""}{diff.toFixed(1)}°</span>}
-      <span className="block text-xs text-onm">METAR · {ob.source}</span>
+    <div className="mt-6">
+      <p className="text-sm font-semibold text-onm">{t.nowTitle} · {t.between} {hour(from, lang)}{to ? ` ${t.to} ${hour(to, lang)}` : ""}</p>
+      <p className="font-display text-8xl font-extrabold leading-none">{now ? `${Math.round(now.value)}°` : "–"}</p>
+      {day && (
+        <p className="mt-3 text-base">
+          {t.max} <b>{num(day.tmax?.value, lang)}°</b> · {t.min} <b>{num(day.tmin?.value, lang)}°</b>
+          {day.rain && <> · {num((day.rain.rain_prob ?? 0) * 100, lang)}% {t.rainChance}</>}
+        </p>
+      )}
+      {obs?.observation?.temp_c != null && obs.station && <ObsLine t={t} lang={lang} o={obs} forecast={now?.value} />}
+      {ag != null && now && (
+        <div className="mt-4 rounded-lg bg-band2 p-3">
+          <div className="flex items-baseline justify-between text-sm"><span>{t.agreement}</span><b>{ag}/100 · {agreementWord(ag, lang)}</b></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#0a2a35]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ag} aria-label={t.agreement}>
+            <div className="h-full rounded-full" style={{ width: `${ag}%`, background: ag >= 75 ? "#3ccf91" : ag >= 50 ? "#f2b33d" : "#ff6a3d" }} />
+          </div>
+          <p className="mt-2 text-xs text-onm">{t.agreeSentence(agreementWord(ag, lang), now.n_models, now.n_groups)}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; forecast?: number }) {
+  const ob = o.observation!, st = o.station!;
+  const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
+  return (
+    <p className="mt-3 rounded-lg border border-[#2c6578] px-3 py-2 text-sm" title={ob.raw}>
+      <b>{t.observed}: {Math.round(ob.temp_c!)}°</b> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
+      {diff != null && <span className="text-onm"> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</span>}
     </p>
+  );
+}
+
+function Legend({ t, data, enabled, toggle, reset }: { t: Dict; data: Compare; enabled: (id: string) => boolean; toggle: (id: string) => void; reset: () => void }) {
+  const anyHidden = data.models.some((m) => !enabled(m.id));
+  return (
+    <div className="mt-3" role="group" aria-label={t.legendLabel}>
+      <div className="flex flex-wrap gap-2">
+        {data.models.map((m) => (
+          <button key={m.id} aria-pressed={enabled(m.id)} onClick={() => toggle(m.id)}
+            className={`flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs transition ${enabled(m.id) ? "border-[#2c6578] text-on" : "border-dashed border-[#2c6578] text-onm opacity-60"}`}>
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: enabled(m.id) ? colorOf(m.id) : "transparent", border: `2px solid ${colorOf(m.id)}` }} />
+            {m.institute} · {m.name}
+          </button>
+        ))}
+        {anyHidden && <button onClick={reset} className="min-h-9 px-2 text-xs text-onm underline underline-offset-4 hover:text-on">{t.allModels}</button>}
+      </div>
+    </div>
+  );
+}
+
+function DayCard({ t, lang, d, first }: { t: Dict; lang: Lang; d: Day; first: boolean }) {
+  const p = d.rain?.rain_prob ?? 0;
+  const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
+  return (
+    <li className={`rounded-xl border p-4 ${first ? "border-band bg-band/5 dark:border-[#2c6578]" : "border-slate-200 dark:border-slate-800"}`}>
+      <p className="text-sm font-semibold capitalize">{first ? t.today : weekday(d.date, lang)} <span className="font-normal text-slate-500">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
+      <p className="mt-2 font-display text-3xl font-extrabold">{num(d.tmax?.value, lang)}° <span className="text-lg font-semibold text-slate-500">{num(d.tmin?.value, lang)}°</span></p>
+      <p className="mt-2 text-sm">{t.rain}: {num(p * 100, lang)}% · {num(d.rain?.value, lang, 1)} mm</p>
+      <p className="text-sm text-slate-500">{t.windMax} {num(d.wind?.value, lang)} km/h</p>
+      {ag != null && <p className="mt-2 text-xs text-slate-500">{t.agreement} {agreementWord(ag, lang)}</p>}
+    </li>
+  );
+}
+
+function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; data: Compare; enabled: (id: string) => boolean; toggle: (id: string) => void }) {
+  const today = data.times[0]?.slice(0, 10);
+  const idx = data.times.flatMap((x, i) => (x.startsWith(today) ? [i] : []));
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead className="text-left text-xs text-slate-500">
+          <tr><th className="p-2">{t.use}</th><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.updated}</th><th className="p-2 text-right">{t.todayMax}</th></tr>
+        </thead>
+        <tbody>
+          {data.models.map((m) => {
+            const hrs = m.run_time ? (Date.now() - Date.parse(m.run_time)) / 3.6e6 : null;
+            const state = hrs == null ? "none" : hrs > 30 ? "stale" : "fresh";
+            const maxT = Math.max(...idx.map((i) => m.values.temp?.[i]).filter((v): v is number => v != null));
+            return (
+              <tr key={m.id} className={`border-t border-slate-200 dark:border-slate-800 ${enabled(m.id) ? "" : "opacity-50"}`}>
+                <td className="p-2"><input type="checkbox" className="h-5 w-5 accent-[#0e3a4a]" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></td>
+                <td className="p-2"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colorOf(m.id) }} />{m.institute}</td>
+                <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">IA</span>}</td>
+                <td className="p-2 text-slate-500">{m.resolution}</td>
+                <td className="p-2">
+                  {m.run_time ? ago(m.run_time, lang) : "–"}{" "}
+                  <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${state === "fresh" ? "bg-emerald-100 text-emerald-800" : state === "stale" ? "bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-600"}`}>
+                    {state === "fresh" ? t.fresh : state === "stale" ? t.stale : t.noRun}
+                  </span>
+                </td>
+                <td className="p-2 text-right font-semibold tabular-nums">{Number.isFinite(maxT) ? `${num(maxT, lang, 1)}°` : "–"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {Object.keys(data.unavailable).length > 0 && (
+        <p className="mt-2 text-xs text-slate-500">{Object.keys(data.unavailable).join(", ")}: {t.unavailable}</p>
+      )}
+    </div>
+  );
+}
+
+function Skeleton({ t }: { t: Dict }) {
+  return (
+    <div className="mt-6" aria-busy="true">
+      <p className="text-sm text-onm">{t.loading}</p>
+      <div className="mt-2 h-24 w-40 animate-pulse rounded-lg bg-band2" />
+      <div className="mt-4 h-20 animate-pulse rounded-lg bg-band2" />
+    </div>
+  );
+}
+
+function ErrorBox({ t, err, onRetry }: { t: Dict; err: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="mt-6 rounded-lg bg-band2 p-4">
+      <p className="font-semibold">{t.error}</p>
+      <p className="mt-1 text-sm text-onm">{err}</p>
+      <button onClick={onRetry} className="mt-3 min-h-10 rounded-lg bg-on px-4 text-sm font-semibold text-band">{t.retry}</button>
+    </div>
   );
 }
