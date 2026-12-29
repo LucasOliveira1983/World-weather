@@ -28,10 +28,18 @@ WAVE_MODELS: dict[str, tuple[str, str, str]] = {
 }
 FIELDS = {"wave": "wave_height", "period": "wave_period", "dir": "wave_direction", "swell": "swell_wave_height"}
 MAX_KM = 40  # célula de mar mais longe que isso: a cidade não é do litoral
-# Um modelo sozinho não basta: a grade larga de um deles "vê" mar em cidade de serra (Petrópolis, Blumenau, Porto Alegre).
+# Medido em 80 cidades (29/12/2026): as grades largas da NOAA e do DWD "veem" mar em cidade de serra ou longe da praia
+# (Petrópolis, Blumenau, Joinville, Linhares, Caracas). Só vale com 2 institutos, um deles dos que respeitam a costa.
 MIN_INSTITUTES = 2
-GREAT_LAKES = (41.0, 49.1, -92.3, -76.0)  # têm ondas nos modelos, mas não são mar (Chicago, Toronto)
-
+COAST_AWARE = {"ecmwf_wam", "meteofrance_wave"}
+# Têm ondas nos modelos, mas são rio, lago ou laguna. (sul, norte, oeste, leste)
+NOT_SEA = {
+    "Grandes Lagos": (41.0, 49.1, -92.3, -76.0),
+    "Guaíba e Lagoa dos Patos": (-31.95, -29.6, -52.7, -50.95),
+    "Belém e rio Pará": (-2.7, -1.0, -50.5, -48.2),
+    "Macapá, foz do Amazonas": (-0.6, 0.7, -51.7, -50.6),
+    "Rio da Prata": (-35.2, -33.8, -59.0, -57.0),
+}
 
 def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -56,9 +64,9 @@ def parse_marine(payload: dict, lat: float, lon: float) -> dict:
         models.append({"id": mid, "institute": inst, "name": name, "group": group, "values": vals})
     sea_lat, sea_lon = payload.get("latitude"), payload.get("longitude")
     dist = km(lat, lon, sea_lat, sea_lon) if sea_lat is not None and sea_lon is not None else None
-    s, n, w, e = GREAT_LAKES
-    lake = s <= lat <= n and w <= lon <= e
-    if len(models) < MIN_INSTITUTES or lake or (dist is not None and dist > MAX_KM):
+    fresh = any(s <= lat <= n and w <= lon <= e for s, n, w, e in NOT_SEA.values())
+    coastal = len(models) >= MIN_INSTITUTES and any(m["id"] in COAST_AWARE for m in models)
+    if fresh or not coastal or (dist is not None and dist > MAX_KM):
         return {"available": False, "reason": "sem mar perto deste lugar"}
     return {
         "available": True,

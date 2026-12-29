@@ -27,15 +27,27 @@ def test_coastal_city_gets_four_institutes():
     assert r["location"]["distance_km"] < 15
 
 
-def test_one_institute_alone_is_not_enough():
-    # Petrópolis (serra): só a grade larga do DWD alcança o mar; não é cidade de litoral
-    only_dwd = sea(lat=-22.5, lon=-43.2, **{f"wave_height_{m}": [None] * 3 for m in ["ecmwf_wam", "meteofrance_wave", "ncep_gfswave025"]})
-    assert parse_marine(only_dwd, -22.5, -43.18)["available"] is False
+def without(*models, **kw):
+    return sea(**kw, **{f"wave_height_{m}": [None] * 3 for m in models})
 
 
-def test_great_lakes_are_not_the_sea():
-    assert parse_marine(sea(lat=41.9, lon=-87.6), 41.88, -87.63)["available"] is False  # Chicago
-    assert parse_marine(sea(lat=40.6, lon=-74.0), 40.71, -74.01)["available"] is True   # Nova York
+def test_inland_cities_seen_only_by_coarse_grids_have_no_sea():
+    # Petrópolis (serra): só o DWD; Joinville e Linhares: NOAA e DWD, sem nenhum dos que respeitam a costa
+    assert parse_marine(without("ecmwf_wam", "meteofrance_wave", "ncep_gfswave025", lat=-22.5, lon=-43.2), -22.5, -43.18)["available"] is False
+    assert parse_marine(without("ecmwf_wam", "meteofrance_wave", lat=-26.3, lon=-48.8), -26.3, -48.85)["available"] is False
+    # São Luís: dois institutos, um deles o ECMWF
+    assert parse_marine(without("meteofrance_wave", "ncep_gfswave025", lat=-2.5, lon=-44.3), -2.53, -44.3)["available"] is True
+
+
+def test_rivers_and_lakes_are_not_the_sea():
+    def at(lat, lon):
+        return parse_marine(sea(lat=lat, lon=lon), lat, lon)["available"]
+    for name, lat, lon in [("Chicago", 41.88, -87.63), ("Porto Alegre", -30.03, -51.23), ("Pelotas", -31.77, -52.34),
+                           ("Belém", -1.46, -48.5), ("Macapá", 0.04, -51.07), ("Buenos Aires", -34.61, -58.44)]:
+        assert at(lat, lon) is False, name
+    for name, lat, lon in [("Rio Grande", -32.03, -52.1), ("Tramandaí", -29.99, -50.13), ("Santos", -23.96, -46.33),
+                           ("Montevidéu", -34.9, -56.16), ("Nova York", 40.71, -74.01)]:
+        assert at(lat, lon) is True, name
 
 
 def test_land_mask_model_is_dropped():
