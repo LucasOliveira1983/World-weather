@@ -1,5 +1,13 @@
 # Estado do projeto
 
+## 29/12/2026 — Placar dos institutos e boas-vindas
+
+- Lucas: "não precisamos ser um Climatempo, podemos ser melhores". A peça central do topo agora é o placar (`apps/web/app/Scoreboard.tsx`): veredito do dia ("Amanhã: 33°, sol e sem chuva"), linha de concordância ("6 de 9 institutos preveem entre 32° e 34°…"), botões Hoje/Amanhã/Qui/Sex e um cartão por instituto com bandeira e país (EUA, Europa, Alemanha, França, Japão, Canadá, Reino Unido, Brasil), número e seta em quem destoa. Fecha com a promessa: "Um site comum mostraria só um destes números…".
+- Bandeiras: 8 SVGs do pacote flag-icons (MIT) copiados para `public/flags` (licença junto).
+- Faixa de boas-vindas só na primeira visita (`ww-welcome` no aparelho), com "Como funciona" que abre a seção do fim da página (`#como`).
+- Próximos dias: a tabela por instituto saiu; tocar num dia leva ao placar daquele dia. O resumo do INMET aparece no placar.
+- A frase do topo não repete mais o "Amanhã: …" (o placar diz).
+
 ## 29/12/2026 — Fim dos pontinhos
 
 - Lucas não gostou dos pontinhos de concordância ("muito esquisito"). Ao abrir um dia agora aparecem uma frase ("A maioria prevê de 32° a 34°. Mais calor: ECCC (35°)…") e uma tabela curta por instituto (cor do gráfico, máxima, mínima, chuva), com seta ↑/↓ em quem destoa. No mar, a altura por instituto virou etiquetas simples. Não voltar a usar gráfico de pontos para o público geral.

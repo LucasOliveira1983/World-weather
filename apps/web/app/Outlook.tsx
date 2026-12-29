@@ -2,18 +2,15 @@
 
 // A previsão para quem não quer ler gráfico: frase, períodos do dia, dias com barra de mínima e máxima,
 // pontinhos de concordância entre institutos, avisos (geada, neve, mar) e o cartão do mar.
-import { useState } from "react";
-import { ArrowDown, ArrowUp, ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
-import type { Compare, Inmet } from "@/lib/api";
+import { ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Users, Waves } from "lucide-react";
 import type { Day } from "@/lib/consensus";
 import { dayLabel, num, weekday } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import {
-  compass, daySky, frostRisk, perModelDay, rainWord, seaState, snowRisk,
-  type Level, type ModelDay, type Period, type SeaDay, type SeaNow,
+  compass, daySky, frostRisk, rainWord, seaState, snowRisk,
+  type Level, type Period, type SeaDay, type SeaNow,
 } from "@/lib/outlook";
 import WxIcon from "./WxIcon";
-import { colorOf } from "@/lib/models";
 
 /** Cor da barra pela máxima: do frio (azul) ao muito quente (laranja escuro). */
 const tempColor = (t: number) => (t >= 32 ? "#e2673a" : t >= 27 ? "#f0a23b" : t >= 20 ? "#f2c14e" : t >= 12 ? "#6cc4b0" : t >= 3 ? "#5b9bd5" : "#8fb8e8");
@@ -109,81 +106,29 @@ export function cluster(items: Dot[], tol: number) {
     above: s.filter((d) => d.v - med > tol), below: s.filter((d) => med - d.v > tol) };
 }
 
-function DayModels({ t, lang, models }: { t: Dict; lang: Lang; models: (ModelDay & { color: string })[] }) {
-  if (!models.length) return null;
-  const r = (v: number) => Math.round(v);
-  const mm = (v: number) => num(v, lang, v < 10 && v % 1 ? 1 : 0);
-  const c = cluster(models.flatMap((m) => (m.tmax == null ? [] : [{ label: m.label, v: m.tmax }])), 1.5);
-  const hot = new Set(c.above.map((d) => d.label)), cold = new Set(c.below.map((d) => d.label));
-  const names = (ds: Dot[]) => ds.map((d) => `${d.label} (${r(d.v)}°)`).join(", ");
-  const wet = models.filter((m) => (m.rain ?? 0) >= 1).length;
-  return (
-    <div className="pb-5 pt-1">
-      <p className="max-w-2xl text-sm">
-        {t.s.dotsMostly(r(c.lo), r(c.hi))}
-        {c.above.length > 0 && <> {t.s.dotsHot(names(c.above))}</>}
-        {c.below.length > 0 && <> {t.s.dotsCold(names(c.below))}</>}
-        {" "}{t.s.dotsRainCount(wet, models.length)}
-      </p>
-      <table className="mt-3 w-full max-w-xl text-sm tabular-nums">
-        <caption className="sr-only">{t.s.eachTitle}</caption>
-        <thead>
-          <tr className="border-b border-line text-left text-xs text-muted">
-            <th scope="col" className="py-1.5 font-normal">{t.institute}</th>
-            <th scope="col" className="py-1.5 text-right font-normal">{t.max}</th>
-            <th scope="col" className="py-1.5 text-right font-normal">{t.min}</th>
-            <th scope="col" className="py-1.5 text-right font-normal">{t.rain}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {models.map((m) => {
-            const up = hot.has(m.label), down = cold.has(m.label), rain = m.rain ?? 0;
-            return (
-              <tr key={m.id}>
-                <th scope="row" className="py-1.5 text-left font-normal">
-                  <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: m.color }} aria-hidden="true" />{m.label}
-                </th>
-                <td className={`py-1.5 text-right font-semibold ${up ? "text-[color:var(--ww-low)]" : down ? "text-frost" : ""}`}>
-                  {/* seta além da cor: quem não distingue cores também vê quem destoa */}
-                  {up && <ArrowUp size={13} aria-label={t.s.hotter} className="mr-0.5 inline align-[-2px]" />}
-                  {down && <ArrowDown size={13} aria-label={t.s.cooler} className="mr-0.5 inline align-[-2px]" />}
-                  {m.tmax != null ? `${r(m.tmax)}°` : "–"}
-                </td>
-                <td className="py-1.5 text-right text-muted">{m.tmin != null ? `${r(m.tmin)}°` : "–"}</td>
-                <td className={`py-1.5 text-right ${rain >= 1 ? "font-semibold text-rain" : "text-muted"}`}>{rain >= 1 ? `${mm(rain)} mm` : "–"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /* ---------- Próximos dias ---------- */
 
-export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, header }: {
-  t: Dict; lang: Lang; days: Day[]; view: Compare; enabled: (id: string) => boolean; inmet: Inmet | null; groupsOn: number; header: React.ReactNode;
+export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick }: {
+  t: Dict; lang: Lang; days: Day[]; groupsOn: number; header: React.ReactNode; selected: string | null; onPick: (date: string) => void;
 }) {
-  const [open, setOpen] = useState<string | null>(days[1]?.date ?? null);
   const temps = days.flatMap((d) => [d.tmin?.value, d.tmax?.value]).filter((x): x is number => x != null);
   const lo = Math.floor(Math.min(...temps)) - 1, hi = Math.ceil(Math.max(...temps)) + 1;
-  const byDate = new Map(inmet?.days.map((d) => [d.date, d]) ?? []);
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5" aria-labelledby="days">
       {header}
       <ol className="mt-3 max-w-4xl divide-y divide-line border-y border-line">
         {days.map((d, i) => {
-          const rw = rainWord(d.rain), sky = daySky(d), isOpen = open === d.date, snowy = sky === "snow";
+          const rw = rainWord(d.rain), sky = daySky(d), on = selected === d.date, snowy = sky === "snow";
           const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
-          const tmin = d.tmin?.value, tmax = d.tmax?.value, inm = byDate.get(d.date);
-          const models = isOpen ? perModelDay(view, d.date, enabled).map((m) => ({ ...m, color: colorOf(m.id) })) : [];
+          const tmin = d.tmin?.value, tmax = d.tmax?.value;
+          const name = i === 0 ? t.today : weekday(d.date, lang);
           return (
             <li key={d.date}>
-              <button onClick={() => setOpen(isOpen ? null : d.date)} aria-expanded={isOpen}
-                className="grid min-h-14 w-full grid-cols-[minmax(84px,120px)_28px_30px_minmax(0,1fr)_34px_18px] items-center gap-x-2.5 py-2.5 text-left hover:bg-surface-2/60 sm:grid-cols-[170px_30px_36px_minmax(0,1fr)_38px_20px] sm:gap-x-3">
+              {/* tocar num dia leva ao placar com aquele dia: o que cada instituto prevê fica num lugar só */}
+              <button onClick={() => onPick(d.date)} aria-current={on ? "true" : undefined} aria-label={`${name} ${dayLabel(d.date, lang).replace(/^\D+/, "")}: ${t.s.seeInstitutes}`}
+                className={`grid min-h-14 w-full grid-cols-[minmax(84px,120px)_28px_30px_minmax(0,1fr)_34px_18px] items-center gap-x-2.5 py-2.5 text-left sm:grid-cols-[170px_30px_36px_minmax(0,1fr)_38px_20px] sm:gap-x-3 ${on ? "bg-primary/10" : "hover:bg-surface-2/60"}`}>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold capitalize">{i === 0 ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span>
+                  <span className="block text-sm font-semibold capitalize">{name} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span>
                     {groupsOn > 1 && ag != null && ag < 50 && <span className="ml-1.5 rounded bg-warning-bg px-1 text-[11px] font-semibold normal-case text-warning">{t.s.uncertain}</span>}</span>
                   <span className={`flex items-center gap-1 truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
                 </span>
@@ -195,14 +140,8 @@ export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, hea
                   )}
                 </span>
                 <span className="font-display text-lg font-extrabold tabular-nums">{tmax != null ? `${Math.round(tmax)}°` : "–"}</span>
-                <ChevronDown size={18} aria-hidden="true" className={`text-primary transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} />
+                <Users size={17} aria-hidden="true" className={on ? "text-primary" : "text-muted"} />
               </button>
-              {isOpen && (
-                <div>
-                  <DayModels t={t} lang={lang} models={models} />
-                  {inm?.summary && <p className="-mt-2 pb-5 text-sm"><span className="font-semibold">{t.inmetName}:</span> {inm.summary}{inm.tmax != null && ` (${inm.tmax}°/${inm.tmin}°)`}</p>}
-                </div>
-              )}
             </li>
           );
         })}

@@ -16,6 +16,7 @@ import { cityForPlace, cityHref } from "@/lib/cities";
 import SiteFooter from "./SiteFooter";
 import WxIcon from "./WxIcon";
 import { Alerts, Confidence, DaysOutlook, Periods, SeaCard, alertsFor } from "./Outlook";
+import { Scoreboard, Welcome } from "./Scoreboard";
 import { confidence, headline, nextPeriods, seaOutlook } from "@/lib/outlook";
 
 // Cidade inicial enquanto o navegador não informa onde a pessoa está.
@@ -71,6 +72,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   const [geo, setGeo] = useState<"idle" | "locating" | "denied">("idle");
   const [sea, setSea] = useState<Marine | null>(null);
   const [showEach, setShowEach] = useState(false);
+  const [pickDay, setPickDay] = useState<string | null>(null); // dia do placar escolhido pela pessoa
   const fav = useFavorites();
   const { theme, toggle: toggleTheme } = useTheme();
   useEffect(() => {
@@ -124,6 +126,12 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
     inmetForecast(place.name, admin1).then((r) => live && setInmet(r.available ? r : null)).catch(() => {});
     return () => { live = false; };
   }, [place, t.myLocation]);
+
+  useEffect(() => setPickDay(null), [place]);
+  const goToDay = (date: string) => {
+    setPickDay(date);
+    requestAnimationFrame(() => document.getElementById("placar-dia")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  };
 
   // Mar: só aparece quando há mar perto (a API responde available=false no interior).
   useEffect(() => {
@@ -192,6 +200,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
 
       <section className="bg-hero pb-8 text-ink">
         <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-5">
+          <Welcome t={t} onHow={() => { const el = document.getElementById("como") as HTMLDetailsElement | null; if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth" }); } }} />
           {/* Lugar e agora */}
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
             <div className="min-w-0">
@@ -213,9 +222,10 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
           {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
             : !data ? <Skeleton t={t} />
             : modelsOn === 0 ? <p className="mt-6 max-w-2xl rounded-lg border border-dashed border-line-strong p-4 text-sm text-muted">{inmetOn ? t.inmetOnly : t.s.noModels}</p>
-            : <Now t={t} lang={lang} data={data} temps={temps} periods={periods} line={headline(days, periods, lang)} level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn}
+            : <Now t={t} lang={lang} data={data} temps={temps} periods={periods} line={headline(days, periods, lang, false)} level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn}
                 onOpenChart={() => { setShowEach(true); requestAnimationFrame(() => document.getElementById("grafico")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }} />}
           {data && <Alerts t={t} items={alertsFor(t, lang, days, seaOut.days)} />}
+          {data && view && modelsOn > 0 && days.length > 1 && <Scoreboard t={t} lang={lang} view={view} days={days} enabled={enabled} inmet={inmetOn ? inmet : null} selected={pickDay} onPick={setPickDay} />}
           {data && modelsOn > 0 && <Periods t={t} lang={lang} periods={periods} />}
 
           {/* Gráfico sempre à vista, mas calmo: uma linha e a faixa. As 8 linhas só quando a pessoa pede. */}
@@ -257,7 +267,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
       </section>
 
       {data && view && modelsOn > 0 && days.length > 0 && (
-        <DaysOutlook t={t} lang={lang} days={days} view={view} enabled={enabled} inmet={inmetOn ? inmet : null} groupsOn={groupsOn}
+        <DaysOutlook t={t} lang={lang} days={days} groupsOn={groupsOn} selected={pickDay} onPick={goToDay}
           header={(
             <div className="flex max-w-4xl flex-wrap items-end justify-between gap-3">
               <h2 id="days" className="flex items-center gap-2 font-display text-2xl font-extrabold"><CalendarDays size={24} aria-hidden="true" className="text-muted" />{t.daysTitle}</h2>
@@ -287,7 +297,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
               <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
             </More>
           )}
-          <More title={t.howTitle} Icon={Info}>
+          <More id="como" title={t.howTitle} Icon={Info}>
             <dl className="mt-2 grid gap-4 md:grid-cols-2">
               {t.how.map(([q, a]) => <div key={q}><dt className="font-semibold">{q}</dt><dd className="mt-1 text-sm text-muted">{a}</dd></div>)}
             </dl>
@@ -301,9 +311,9 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   );
 }
 
-function More({ title, Icon, children }: { title: string; Icon: typeof Info; children: React.ReactNode }) {
+function More({ id, title, Icon, children }: { id?: string; title: string; Icon: typeof Info; children: React.ReactNode }) {
   return (
-    <details className="group py-4">
+    <details id={id} className="group scroll-mt-4 py-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold marker:hidden">
         <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" />
         <Icon size={18} aria-hidden="true" className="shrink-0 text-muted" />{title}

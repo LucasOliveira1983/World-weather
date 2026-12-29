@@ -134,7 +134,7 @@ export const SKY_WORD = {
   en: { clear: "sunny", partly: "sun and clouds", cloudy: "cloudy", showers: "chance of showers", rain: "rain", snow: "snow" },
 };
 
-export function headline(days: Day[], periods: Period[], lang: Lang): string {
+export function headline(days: Day[], periods: Period[], lang: Lang, tomorrow = true): string {
   const n = (x: number | undefined) => (x == null ? "–" : Math.round(x));
   const parts: string[] = [];
   const d0 = days[0], d1 = days[1];
@@ -146,7 +146,7 @@ export function headline(days: Day[], periods: Period[], lang: Lang): string {
   else if (wet) parts.push(lang === "pt" ? `Chuva provável ${when(wet)}.` : `Rain likely ${when(wet)}.`);
   else if (maybe) parts.push(lang === "pt" ? `Pode chover um pouco ${when(maybe)}.` : `A little rain is possible ${when(maybe)}.`);
   else if (periods.length) parts.push(lang === "pt" ? "Sem chuva nas próximas horas." : "No rain in the next few hours.");
-  if (d1?.tmax && d1.tmin) {
+  if (tomorrow && d1?.tmax && d1.tmin) {  // sem repetir o que o placar já diz
     const s = SKY_WORD[lang][daySky(d1)];
     parts.push(lang === "pt" ? `Amanhã: ${s}, de ${n(d1.tmin.value)}° a ${n(d1.tmax.value)}°.` : `Tomorrow: ${s}, ${n(d1.tmin.value)}° to ${n(d1.tmax.value)}°.`);
   }
