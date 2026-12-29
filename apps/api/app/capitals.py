@@ -27,6 +27,7 @@ class Capital:
     avoid: tuple[str, ...] = ()
     q: str | None = None
     search_pt: bool = False  # transmissões tituladas em português (Brasil, Portugal, África lusófona)
+    strict: bool = False     # busca tomada por noticiário: só aceita título com "câmera/webcam/cam/24h"
     names: tuple[str, ...] = field(init=False)
 
     def __post_init__(self):
@@ -70,7 +71,7 @@ CAPITALS: tuple[Capital, ...] = (
        "port washington", "fort washington", "washington, pa", "washington pa", "seattle", "spokane", "tacoma"),
       q='"Washington DC"'),
     C("ottawa", "Ottawa", "Ottawa", "CA", 45.411, -75.698, "americas", (), ("kansas", "illinois")),
-    C("havana", "Havana", "Havana", "CU", 23.133, -82.383, "americas", ("La Habana", "Habana"), ("little havana", "miami", "florida", "tel aviv", "baltics")),
+    C("havana", "Havana", "Havana", "CU", 23.133, -82.383, "americas", ("La Habana", "Habana"), ("little havana", "miami", "florida", "tel aviv", "baltics"), strict=True),
     C("panama-city", "Cidade do Panamá", "Panama City", "PA", 8.994, -79.519, "americas", ("Ciudad de Panamá", "Ciudad de Panama"),
       ("beach", "florida", "fl ", ", fl", "pcb")),
     # Europa

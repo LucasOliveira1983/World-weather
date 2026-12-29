@@ -71,7 +71,7 @@ from app.store import Store  # noqa: E402
 
 def _cap(i):
     tg = yt.Target.for_capital(BY_ID[i])
-    return lambda title: yt.keep(title, "", tg.names, tg.avoid)
+    return lambda title: yt.keep(title, "", tg.names, tg.avoid, BY_ID[i].strict)
 
 
 def test_capitals_accept_their_names_in_any_language_and_drop_namesakes():
@@ -188,7 +188,11 @@ def test_real_capital_titles_from_29_12():
         "vienna": "CITY VOYAGE ☕ Paris, New York, London, Vienna & Kyoto | Relaxing Café Jazz",
         "havana": "Live Cams & Alerts 24/7 | Cuba, Middle East, Poland, Russia & the Baltics, Tel Aviv, Havana",
         "athens": "WATCH LIVE: Flightradar24 graphic shows airspace over Athens airport",
+        "caracas": "LIVE: 'No One Here Surrenders…', President Rallies Thousands Outside US Embassy In Caracas",
     }
+    havana = _cap("havana")
+    assert not havana("LIVE: Havana tonight")              # sem "câmera/webcam" no título, fica de fora
+    assert havana("Havana Live Cam - Malecón")
     for cid, title in out.items():
         assert not _cap(cid)(title), (cid, title)
     ok = {

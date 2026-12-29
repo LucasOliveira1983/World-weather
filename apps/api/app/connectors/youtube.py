@@ -82,7 +82,8 @@ NOT_CAM = re.compile(
     r"\bowls?\b|storch|stork|aquarium|aqu[aá]rio|\bzoo\b|[aá]llatkert|panda|wildlife|feeder|\bcats?\b|kitten|puppy|"
     r"departures|arrivals|flight info|flight tracker|ads-b|\bradar\b|walking|\bwalk\b|caminhada|caminando|explor(es|ing)|"
     r"travel stream|\bvlog|driving|dirigindo|bike ride|\bpov\b|cab ?view|webcams? tour|cams? tour|around the world|"
-    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|\balerts?\b|middle east|flightradar|\bgraphic\b|watch live:|"
+    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|\balerts?\b|middle east|flightradar|\bgraphic\b|watch live:|\bpresident|\bpresidente\b|embassy|embajada|embaixada|"
+    r"\brall(y|ies)\b|surrender|summit|cumbre|speech|discurso|press conference|coletiva|live updates|correspondent|\bminist|"
     # "Programa - 28/12/2026": episódio de programa, não câmera (24/7 tem uma barra só e passa)
     r"\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 
@@ -108,8 +109,12 @@ def _names(names: str | list[str] | tuple[str, ...]) -> list[str]:
     return [names] if isinstance(names, str) else list(names)
 
 
-def keep(title: str, description: str, names: str | list[str] | tuple[str, ...], avoid: tuple[str, ...] = ()) -> bool:
-    """A transmissão parece uma câmera desta cidade? `names`: as grafias aceitas no título."""
+def keep(title: str, description: str, names: str | list[str] | tuple[str, ...], avoid: tuple[str, ...] = (),
+         strict: bool = False) -> bool:
+    """A transmissão parece uma câmera desta cidade? `names`: as grafias aceitas no título.
+
+    `strict`: exige "câmera/webcam/cam/24h" no próprio título (cidades em que a busca vem tomada por noticiário).
+    """
     t = fold(title)
     hits = [fold(n) for n in _names(names) if re.search(rf"(^|[^a-z0-9]){re.escape(fold(n))}($|[^a-z0-9])", t)]
     if not hits:
@@ -123,7 +128,15 @@ def keep(title: str, description: str, names: str | list[str] | tuple[str, ...],
         m = re.search(rf"\bem\s+(.+?)\s*[-–—|,]\s*{re.escape(h)}", t)
         if m and not any(x in m.group(1) for x in hits):
             return False
+    if strict:
+        return bool(STRONG.search(title))
     return bool(CAM.search(title) or CAM.search(description or ""))
+
+
+def _strict(names) -> bool:
+    """Capitais marcadas como `strict` (ver capitals.py), reconhecidas pelas grafias."""
+    first = _names(names)[0] if names else ""
+    return any(c.strict and first in c.names for c in CAPITALS)
 
 
 def _title(it: dict, info: dict) -> tuple[str, str]:
@@ -140,7 +153,7 @@ def candidates(search: dict, videos: dict, names, avoid: tuple[str, ...] = ()) -
     for it in search.get("items", []):
         vid = (it.get("id") or {}).get("videoId")
         title, desc = _title(it, info)
-        if vid and keep(title, desc, names, avoid):
+        if vid and keep(title, desc, names, avoid, _strict(names)):
             out.append(vid)
     return out
 
@@ -159,7 +172,7 @@ def parse(search: dict, videos: dict, names, avoid: tuple[str, ...] = (), limit:
         if vs.get("liveBroadcastContent") != "live" or st.get("embeddable") is False or st.get("privacyStatus") not in (None, "public"):
             continue
         title, desc = _title(it, info)
-        if not keep(title, desc, names, avoid):
+        if not keep(title, desc, names, avoid, _strict(names)):
             continue
         th = (vs.get("thumbnails") or sn.get("thumbnails") or {})
         thumb = (th.get("medium") or th.get("high") or th.get("default") or {}).get("url")
@@ -424,5 +437,5 @@ def _debug(s: dict, tg: Target) -> dict:
         title, desc = _title(it, info)
         v = info.get(vid) or {}
         rows.append({"title": title[:90], "live": (v.get("snippet") or {}).get("liveBroadcastContent"),
-                     "kept": keep(title, desc, tg.names, tg.avoid)})
+                     "kept": keep(title, desc, tg.names, tg.avoid, _strict(tg.names))})
     return {"q": s.get("q"), "age_h": round((time.time() - s.get("searched_at", 0)) / 3600, 1), "results": rows}
