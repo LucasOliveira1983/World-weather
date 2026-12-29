@@ -226,8 +226,27 @@ def test_results_saved_before_signatures_are_reused_unless_the_region_changed():
 def test_provider_errors_never_carry_the_key(monkeypatch):
     monkeypatch.setattr(yt, "store", Store(None))
     monkeypatch.setattr(yt.settings, "youtube_api_key", "SEGREDO123")
+    monkeypatch.setattr(yt, "_cool_until", 0.0)
     def quota(request):  # noqa: E306
         return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
     api = yt.YouTubeLive(httpx.AsyncClient(transport=httpx.MockTransport(quota)))
     r = asyncio.run(api.capitals(debug=True))
-    assert r["diag"]["errors"] and all("SEGREDO" not in e and "quotaExceeded" in e for e in r["diag"]["errors"])
+    errs = r["diag"]["errors"]
+    assert errs and "quotaExceeded" in errs[0] and all("SEGREDO" not in e for e in errs)
+
+
+def test_refusal_pauses_calls_instead_of_hammering(monkeypatch):
+    monkeypatch.setattr(yt, "store", Store(None))
+    monkeypatch.setattr(yt.settings, "youtube_api_key", "x")
+    monkeypatch.setattr(yt, "_cool_until", 0.0)
+    calls = []
+    def limited(request):  # noqa: E306
+        calls.append(1)
+        return httpx.Response(429, json={"error": {"errors": [{"reason": "rateLimitExceeded"}]}})
+    api = yt.YouTubeLive(httpx.AsyncClient(transport=httpx.MockTransport(limited)))
+    asyncio.run(api.capitals())
+    first = len(calls)
+    assert first <= yt.PARALLEL                    # parou logo depois das primeiras recusas
+    asyncio.run(api.capitals())
+    assert len(calls) == first                     # em pausa: nenhuma chamada nova
+    monkeypatch.setattr(yt, "_cool_until", 0.0)

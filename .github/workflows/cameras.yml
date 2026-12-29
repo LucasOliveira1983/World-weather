@@ -1,0 +1,26 @@
+# Mantém a galeria "Ao vivo nas capitais" em dia sem depender de visitas:
+# de hora em hora chama a API, que confere se as câmeras guardadas continuam ao vivo (1 unidade da cota
+# do YouTube para até 50 vídeos) e busca as capitais que faltam ou cuja busca venceu.
+# Não precisa de segredo: só chama o endereço público da API.
+name: Câmeras
+on:
+  schedule:
+    - cron: "27 * * * *"
+  workflow_dispatch:
+
+jobs:
+  capitais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API: ${{ vars.WW_API_URL || 'https://world-weather-api.vercel.app' }}
+    steps:
+      - name: Conferir e completar as capitais
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            out=$(curl -sf --max-time 60 "$API/v1/livecams/capitals?debug=1" || echo '{}')
+            echo "$out" | python3 -c "import sys,json; d=json.load(sys.stdin); c=d.get('capitals',[]); print('ao vivo:', sum(1 for x in c if x.get('cam')), '| pendentes:', d.get('pending'), '|', d.get('diag'))"
+            pend=$(echo "$out" | python3 -c "import sys,json; d=json.load(sys.stdin); print(0 if d.get('budget_exhausted') or (d.get('diag') or {}).get('errors') else d.get('pending') or 0)")
+            [ "$pend" = "0" ] && break
+            sleep 5
+          done

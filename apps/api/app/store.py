@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any
 
 from .settings import settings
@@ -100,8 +100,12 @@ class Store:
         for k, v in items.items():
             self._mem[k] = (exp, json.loads(json.dumps(v)))
 
-    def spend(self, source: str, n: int, budget: int) -> int:
-        """Conta chamadas do dia (UTC) e recusa além do orçamento. Devolve o total usado."""
+    def spend(self, source: str, n: int, budget: int, day: date | None = None) -> int:
+        """Conta chamadas do dia e recusa além do orçamento. Devolve o total usado.
+
+        `day`: o dia do provedor (a cota do YouTube vira à meia-noite do Pacífico); sem ele, o dia UTC.
+        """
+        day = day or datetime.now(timezone.utc).date()
         from .cache import BudgetExceeded
 
         db = self._conn()
@@ -110,13 +114,13 @@ class Store:
             try:
                 with db:
                     used = db.execute(
-                        "insert into provider_budget(source, day, used) values (%s, current_date, %s) "
+                        "insert into provider_budget(source, day, used) values (%s, %s, %s) "
                         "on conflict (source, day) do update set used = provider_budget.used + excluded.used returning used",
-                        (source, n)).fetchone()[0]
+                        (source, day, n)).fetchone()[0]
             except Exception as e:
                 self._fail(e)
         if used is None:
-            key = f"{source}:{date.today().isoformat()}"
+            key = f"{source}:{day.isoformat()}"
             used = self._count[key] = self._count.get(key, 0) + n
         if used > budget:
             raise BudgetExceeded(f"orçamento diário de {source} esgotado ({budget})")

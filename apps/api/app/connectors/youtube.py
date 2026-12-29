@@ -23,6 +23,8 @@ import asyncio
 import re
 import time
 import unicodedata
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -35,10 +37,18 @@ SEARCHES_PER_DAY = 90      # 90 × 100 unidades = 9.000, abaixo das 10.000 diár
 CHECKS_PER_DAY = 600       # conferências (1 unidade cada, até 50 vídeos por vez)
 FOUND_TTL = 7 * 86400      # há câmera no ar: a busca vale 7 dias
 LOST_TTL = 3 * 3600        # havia câmera e caiu: busca de novo depois de 3 h
-EMPTY_TTL = 86400          # nunca houve câmera: busca de novo depois de 24 h
+EMPTY_TTL = 86400          # nunca houve câmera: busca de novo depois de 24 h (capitais: 48 h)
 CHECK_EVERY = 3600         # confere de hora em hora se a câmera continua ao vivo
 KEEP_FOR = 8 * 86400       # quanto tempo o resultado fica guardado
 NEW_SEARCHES_PER_CALL = 10 # na galeria das capitais, buscas novas por visita (o resto vem nas próximas)
+PARALLEL = 3               # buscas ao mesmo tempo (o YouTube recusa rajadas com 429)
+COOLDOWN = 600             # depois de uma recusa por cota/limite, 10 min sem chamar o YouTube
+REFUSED = ("quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded")
+
+
+def _youtube_day() -> date:
+    """A cota do YouTube vira à meia-noite do horário do Pacífico (5h em Brasília)."""
+    return datetime.now(ZoneInfo("America/Los_Angeles")).date()
 
 
 def fold(s: str) -> str:
@@ -201,14 +211,25 @@ class ProviderError(RuntimeError):
     """Erro do YouTube sem a URL da chamada (ela contém a chave)."""
 
 
+_cool_until = 0.0
+
+
 def _check(r: httpx.Response) -> dict:
+    global _cool_until
     if r.status_code >= 400:
         try:
             reason = (r.json().get("error", {}).get("errors") or [{}])[0].get("reason", "")
         except Exception:
             reason = ""
+        if r.status_code == 429 or reason in REFUSED:
+            _cool_until = time.time() + COOLDOWN
         raise ProviderError(f"youtube {r.status_code} {reason}".strip())
     return r.json()
+
+
+def _not_cooling() -> None:
+    if time.time() < _cool_until:
+        raise ProviderError("youtube pausado (cota ou limite; tenta de novo em alguns minutos)")
 
 
 class Target:
@@ -256,7 +277,7 @@ class Target:
 
 
 
-def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None = None) -> bool:
+def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None = None, empty_ttl: int = EMPTY_TTL) -> bool:
     if not state:
         return True
     if sig:
@@ -272,7 +293,7 @@ def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None 
         return age > FOUND_TTL
     if candidates(state["search"], state["videos"], names, avoid):
         return age > LOST_TTL
-    return age > EMPTY_TTL
+    return age > empty_ttl
 
 
 class YouTubeLive:
@@ -288,14 +309,16 @@ class YouTubeLive:
     async def _videos(self, ids: list[str]) -> dict:
         items = []
         for i in range(0, len(ids), 50):
-            await asyncio.to_thread(store.spend, "youtube-check", 1, CHECKS_PER_DAY)
+            _not_cooling()
+            await asyncio.to_thread(store.spend, "youtube-check", 1, CHECKS_PER_DAY, _youtube_day())
             r = await self.client.get(f"{settings.youtube_url}/videos", params={
                 "part": "snippet,status,liveStreamingDetails", "id": ",".join(ids[i:i + 50]), "key": settings.youtube_api_key})
             items += _check(r).get("items", [])
         return _slim_videos({"items": items})
 
     async def _search(self, target: Target) -> dict:
-        await asyncio.to_thread(store.spend, self.name, 1, SEARCHES_PER_DAY)
+        _not_cooling()
+        await asyncio.to_thread(store.spend, self.name, 1, SEARCHES_PER_DAY, _youtube_day())
         r = await self.client.get(f"{settings.youtube_url}/search", params={**target.params(), "key": settings.youtube_api_key})
         search = _slim_search(_check(r))
         ids = [it["id"]["videoId"] for it in search["items"]]
@@ -331,12 +354,16 @@ class YouTubeLive:
             info["budget"] = True
         except (httpx.HTTPError, ProviderError) as e:
             info["errors"].append(str(e) if isinstance(e, ProviderError) else type(e).__name__)
-        need = [k for k, tg in targets.items() if _needs_search(states.get(k), tg.names, tg.avoid, now, tg.signature())]
+        need = [k for k, tg in targets.items()
+                if _needs_search(states.get(k), tg.names, tg.avoid, now, tg.signature(), EMPTY_TTL * (2 if tg.capital else 1))]
         todo, info["pending"] = need[:max_new], max(0, len(need) - max_new)
+
+        gate = asyncio.Semaphore(PARALLEL)
 
         async def one(k: str):
             try:
-                states[k] = await self._search(targets[k])
+                async with gate:
+                    states[k] = await self._search(targets[k])
                 changed.add(k)
                 info["searched"] += 1
             except BudgetExceeded:
