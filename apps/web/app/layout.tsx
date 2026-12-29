@@ -42,20 +42,20 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1c2c" },
-  ],
+  // Cor da barra do navegador no tema claro, que é o padrão; quem escolhe o escuro tem a cor trocada em useTheme.
+  themeColor: "#ffffff",
 };
 
-// Aplica o tema antes da primeira pintura: escolha salva, senão a do sistema.
-const themeScript = `(function(){try{var t=localStorage.getItem("ww-theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="light"}})()`;
+// Roda antes da primeira pintura, para nada piscar nem pular:
+// - tema: o site é claro para todo mundo, mesmo com o aparelho no modo escuro; o escuro é só para quem tocou na lua;
+// - boas-vindas já fechadas somem; quem tem locais salvos já encontra o espaço da barra deles.
+const firstPaint = `(function(){var d=document.documentElement.dataset;d.theme="light";try{var g=function(k){return localStorage.getItem(k)};if(g("ww-theme")==="dark")d.theme="dark";if(g("ww-welcome")==="1")d.welcome="off";if((g("ww-favs")||"[]").length>2)d.favs="on"}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: firstPaint }} />
       </head>
       <body className="bg-bg font-sans text-ink">
         {children}

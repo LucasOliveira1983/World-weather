@@ -80,7 +80,7 @@ def main() -> None:
             continue
         country = COUNTRY[cap.cc]
         slug = slugify(cap.pt) if slugify(cap.pt) == slugify(country) else f"{slugify(cap.pt)}-{slugify(country)}"
-        out.append({"slug": slug, "name": cap.pt, "uf": None, "admin1": None, "country": country, "cc": cap.cc,
+        out.append({"slug": slug, "name": cap.pt, **({"name_en": cap.en} if cap.en != cap.pt else {}), "uf": None, "admin1": None, "country": country, "cc": cap.cc,
                     "lat": cap.lat, "lon": cap.lon, "tz": None, "capital": True, "region": cap.region, "capital_id": cap.id})
     slugs = [o["slug"] for o in out]
     assert len(slugs) == len(set(slugs)), "slug repetido"

@@ -1,9 +1,12 @@
-"""Conector do mar (Open-Meteo Marine): ondas de vários institutos e temperatura da água.
+"""Conector do mar (Open-Meteo Marine): ondas de vários institutos.
 
 Mesmas regras da previsão do tempo: grátis só para uso não comercial e com crédito às fontes.
 O serviço procura sozinho a célula de mar mais próxima; no interior todos os modelos vêm vazios
 e a resposta diz que não há mar perto. A precisão junto à costa é limitada (grade de 8 a 25 km):
 serve para saber se o mar estará calmo ou agitado, não para navegação.
+
+Sem temperatura da água: só há um modelo com esse dado, sem ninguém para comparar, e junto à costa ele
+erra muito (em 29/12/2026 dizia 31 °C em Santos quando outras fontes diziam perto de 26 °C).
 """
 from __future__ import annotations
 
@@ -24,8 +27,10 @@ WAVE_MODELS: dict[str, tuple[str, str, str]] = {
     "dwd_gwam": ("DWD", "GWAM", "dwd"),
 }
 FIELDS = {"wave": "wave_height", "period": "wave_period", "dir": "wave_direction", "swell": "swell_wave_height"}
-BEST = "marine_best_match"  # só para a temperatura da água, que os modelos de onda não trazem
 MAX_KM = 40  # célula de mar mais longe que isso: a cidade não é do litoral
+# Um modelo sozinho não basta: a grade larga de um deles "vê" mar em cidade de serra (Petrópolis, Blumenau, Porto Alegre).
+MIN_INSTITUTES = 2
+GREAT_LAKES = (41.0, 49.1, -92.3, -76.0)  # têm ondas nos modelos, mas não são mar (Chicago, Toronto)
 
 
 def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -51,9 +56,10 @@ def parse_marine(payload: dict, lat: float, lon: float) -> dict:
         models.append({"id": mid, "institute": inst, "name": name, "group": group, "values": vals})
     sea_lat, sea_lon = payload.get("latitude"), payload.get("longitude")
     dist = km(lat, lon, sea_lat, sea_lon) if sea_lat is not None and sea_lon is not None else None
-    if not models or (dist is not None and dist > MAX_KM):
+    s, n, w, e = GREAT_LAKES
+    lake = s <= lat <= n and w <= lon <= e
+    if len(models) < MIN_INSTITUTES or lake or (dist is not None and dist > MAX_KM):
         return {"available": False, "reason": "sem mar perto deste lugar"}
-    sst = h.get(f"sea_surface_temperature_{BEST}") or []
     return {
         "available": True,
         "location": {"lat": sea_lat, "lon": sea_lon, "distance_km": round(dist, 1) if dist is not None else None,
@@ -62,7 +68,6 @@ def parse_marine(payload: dict, lat: float, lon: float) -> dict:
         "times": times,
         "now_index": now_index(times, payload.get("timezone", "GMT")),
         "models": models,
-        "sst": sst if any(v is not None for v in sst) else None,
         "attribution": ["Ondas: ECMWF, Météo-France, NOAA e DWD via Open-Meteo.com (CC BY 4.0)"],
         "note": "Grade de 8 a 25 km: indica o estado do mar, não serve para navegação.",
     }
@@ -84,8 +89,8 @@ class Marine:
         params = {
             "latitude": rlat, "longitude": rlon, "timezone": "auto", "forecast_days": days,
             "temporal_resolution": "hourly_3",
-            "hourly": ",".join([*FIELDS.values(), "sea_surface_temperature"]),
-            "models": ",".join(["best_match", *WAVE_MODELS]),
+            "hourly": ",".join(FIELDS.values()),
+            "models": ",".join(WAVE_MODELS),
         }
         if settings.open_meteo_api_key:
             params["apikey"] = settings.open_meteo_api_key

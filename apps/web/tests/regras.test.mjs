@@ -1,0 +1,55 @@
+// Regras que a tela promete ao público: palavra, ícone e frase dizem a mesma coisa; hoje só conta o que falta do dia;
+// o "Agora" acompanha o sol; números e datas certos nos dois idiomas. Rodar com: npm test
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import ts from "typescript";
+
+// Compila só os arquivos de lib/ usados aqui (sem dependência nova).
+const lib = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "lib"), out = mkdtempSync(path.join(tmpdir(), "ww-"));
+for (const f of ["outlook", "consensus", "format", "i18n", "api"]) {
+  const js = ts.transpileModule(readFileSync(path.join(lib, `${f}.ts`), "utf8"), { compilerOptions: { module: "ESNext", target: "ES2022" } }).outputText;
+  writeFileSync(path.join(out, `${f}.mjs`), js.replace(/from "\.\/(\w+)"/g, 'from "./$1.mjs"'));
+}
+const load = (f) => import(pathToFileURL(path.join(out, `${f}.mjs`)).href);
+const [o, f, c] = await Promise.all([load("outlook"), load("format"), load("consensus")]);
+
+test("o ícone de Agora acompanha o sol do lugar", () => {
+  const at = (lat, lon, iso) => o.isNight(lat, lon, new Date(iso));
+  assert.equal(at(-23.96, -46.33, "2026-12-29T21:30Z"), false); // Santos, 18h30: ainda há sol
+  assert.equal(at(-23.96, -46.33, "2026-12-29T22:20Z"), true);  // 19h20: noite
+  assert.equal(at(59.33, 18.07, "2026-12-29T14:30Z"), true);    // Estocolmo, 15h30 em dezembro
+  assert.equal(at(59.33, 18.07, "2026-06-21T19:30Z"), false);   // e 21h30 em junho
+});
+
+test("palavra e ícone de chuva usam o mesmo limite", () => {
+  const rain = (k) => c.consolidate([..."abcdefg"].map((g, i) => ({ group: g, v: i < k ? 2 : 0 })), "consensus", "rain", 1);
+  for (const [k, word, sky] of [[1, "none", "partly"], [2, "maybe", "showers"], [3, "maybe", "showers"], [4, "likely", "rain"], [7, "likely", "rain"]]) {
+    assert.equal(o.rainWord(rain(k)), word, `${k} de 7`);
+    assert.equal(o.skyOf({ rain: rain(k) }), sky, `${k} de 7`);
+  }
+});
+
+test("à noite, a linha de hoje não promete a chuva da manhã", () => {
+  const times = ["29", "30"].flatMap((d) => Array.from({ length: 8 }, (_, i) => `2026-12-${d}T${String(i * 3).padStart(2, "0")}:00`));
+  const models = [..."abcde"].map((g) => ({ id: g, group: g, institute: g, name: g, kind: "nwp",
+    values: { temp: times.map(() => 25), rain: times.map((_, i) => (i === 2 ? 6 : 0)), wind: times.map(() => 5), cloud: times.map(() => 10), snow: times.map(() => 0) } }));
+  const data = { times, now_index: 7, step_hours: 3, models, location: {} }, on = () => true;
+  const days = c.dailySummary(times, models, "consensus", on), rest = o.withRestOfToday(days, data, "consensus", on);
+  assert.equal(o.rainWord(days[0].rain), "likely");
+  assert.equal(o.rainWord(rest[0].rain), "none");
+  assert.equal(rest[0].tmax.value, days[0].tmax.value);
+  assert.match(o.headline(rest, o.nextPeriods(data, "consensus", on), "pt", false), /Sem chuva nas próximas horas/);
+});
+
+test("números e datas nos dois idiomas", () => {
+  assert.equal(f.deg(-3.2, "pt"), "−3°");
+  assert.equal(f.deg(-0.3, "pt"), "0°");
+  assert.equal(f.dayShort("2026-12-31", "pt"), "Qui 31");
+  assert.equal(f.dayShort("2026-12-31", "en"), "Thu 31");
+  assert.equal(f.weekdayLong("2026-12-31", "pt"), "quinta");
+  assert.equal(f.countryName("GB", "pt"), "Reino Unido");
+});

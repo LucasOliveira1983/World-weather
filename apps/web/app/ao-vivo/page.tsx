@@ -10,13 +10,16 @@
  * - capitais sem transmissão não somem em silêncio: ficam listadas, com link para a previsão.
  */
 import { CloudSun, Globe, Play, Video } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Header from "../Header";
 import SiteFooter from "../SiteFooter";
 import { Player, useTheme, type PlayerItem } from "../Extras";
-import { capitalsLive, type CapitalLive, type CapitalsLive, type Place } from "@/lib/api";
-import { dict, type Dict, type Lang } from "@/lib/i18n";
+import { capitalsLive, type CapitalLive, type CapitalsLive } from "@/lib/api";
+import { dict, type Dict } from "@/lib/i18n";
 import { CITIES, cityHref } from "@/lib/cities";
+import { countryName } from "@/lib/format";
+import { useLang } from "@/lib/useLang";
+import { openPlace } from "@/lib/openPlace";
 
 const REGIONS = ["americas", "europe", "asia", "africa_me"] as const;
 type Region = (typeof REGIONS)[number];
@@ -30,18 +33,13 @@ function forecastHref(c: CapitalLive, name: string, country: string) {
 }
 
 export default function LivePage() {
-  const [lang, setLang] = useState<Lang>("pt");
+  const [lang, changeLang] = useLang();
   const t = dict[lang];
   const { theme, toggle: toggleTheme } = useTheme();
   const [data, setData] = useState<CapitalsLive | null>(null);
   const [failed, setFailed] = useState(false);
   const [region, setRegion] = useState<Region | "all">("all");
   const [open, setOpen] = useState<PlayerItem | null>(null);
-
-  useEffect(() => {
-    try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
-  }, []);
-  function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
 
   // Capitais ainda não buscadas chegam aos poucos: pede de novo enquanto houver pendentes.
   useEffect(() => {
@@ -55,11 +53,8 @@ export default function LivePage() {
     return () => { on = false; };
   }, []);
 
-  const countries = useMemo(() => {
-    try { return new Intl.DisplayNames([lang === "pt" ? "pt-BR" : "en"], { type: "region" }); } catch { return null; }
-  }, [lang]);
   const nameOf = (c: CapitalLive) => (lang === "pt" ? c.name_pt : c.name_en);
-  const countryOf = (c: CapitalLive) => countries?.of(c.country_code) ?? c.country_code;
+  const countryOf = (c: CapitalLive) => countryName(c.country_code, lang);
   const collator = useMemo(() => new Intl.Collator(lang === "pt" ? "pt-BR" : "en"), [lang]);
 
   const caps = data?.available ? data.capitals : [];
@@ -74,19 +69,11 @@ export default function LivePage() {
   const loading = !data && !failed;
   const shown = region === "all" ? REGIONS : [region];
 
-  const pickFromSearch = useCallback((p: Place) => {
-    const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: p.kind ?? "city" });
-    const sub = p.sub ?? [p.admin1, p.country].filter(Boolean).join(", ");
-    if (sub) q.set("sub", sub);
-    if (p.country_code) q.set("cc", p.country_code);
-    window.location.href = `/?${q}`;
-  }, []);
-
   return (
     <div className="min-h-dvh">
-      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="live" />
-      <main className="mx-auto max-w-[1240px] border-t border-line px-4 pb-16 sm:px-5">
-        <h1 className="flex items-center gap-2.5 pt-6 font-display text-3xl font-extrabold tracking-tight"><Video size={30} aria-hidden="true" className="text-live" />{t.capsTitle}</h1>
+      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={openPlace} active="live" divider />
+      <main id="conteudo" tabIndex={-1} className={`mx-auto max-w-[1240px] px-4 pb-16 outline-none sm:px-5 ${loading ? "min-h-dvh" : ""}`}>
+        <h1 className="flex items-start gap-2.5 pt-6 font-display text-3xl font-extrabold leading-tight tracking-tight"><Video size={30} aria-hidden="true" className="mt-1 shrink-0 text-live-ink" />{t.capsTitle}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">{t.capsHelp}</p>
 
         {/* Filtro por região: botões de alternância, com quantas estão ao vivo em cada uma */}
@@ -95,10 +82,11 @@ export default function LivePage() {
             const n = r === "all" ? liveN(caps) : liveN(byRegion.get(r) ?? []);
             const on = region === r;
             return (
-              <button key={r} aria-pressed={on} onClick={() => setRegion(r)}
+              <button key={r} type="button" aria-pressed={on} onClick={() => setRegion(r)}
                 className={`min-h-11 rounded-full border px-4 text-sm ${on ? "border-primary bg-primary font-semibold text-on-primary" : "border-line-strong bg-surface text-ink hover:bg-surface-2"}`}>
                 {r === "all" && <Globe size={16} aria-hidden="true" className="-ml-1 mr-1.5 inline align-[-3px]" />}{r === "all" ? t.capsAll : t.capsRegions[r]}
-                {data?.available && <span className={`ml-1.5 tabular-nums ${on ? "" : "text-muted"}`}>{n}</span>}
+                {/* o lugar do número já existe enquanto ele não chega: os botões não mudam de tamanho */}
+                <span className={`ml-1.5 inline-block min-w-[2ch] text-left tabular-nums ${on ? "" : "text-muted"}`}>{data?.available ? n : ""}</span>
               </button>
             );
           })}
@@ -111,8 +99,7 @@ export default function LivePage() {
             : t.capsCount(liveN(caps), caps.length)}
         </p>
 
-
-        {loading && <Skeleton n={8} />}
+        {loading && <Skeleton n={12} />}
 
         {data?.available && shown.map((r) => {
           const list = byRegion.get(r) ?? [];
@@ -122,9 +109,9 @@ export default function LivePage() {
           const later = paused ? list.filter((c) => c.pending) : [], none = list.filter((c) => !c.cam && !c.pending);
           return (
             <section key={r} aria-labelledby={`r-${r}`} className="mt-8">
-              <h2 id={`r-${r}`} className="font-display text-xl font-extrabold">{t.capsRegions[r]}</h2>
+              <h2 id={`r-${r}`} className="font-display text-xl font-extrabold leading-tight sm:text-2xl">{t.capsRegions[r]}</h2>
               {(live.length > 0 || wait.length > 0) && (
-                <ul className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                <ul className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                   {live.map((c) => <Card key={c.id} t={t} c={c} name={nameOf(c)} country={countryOf(c)} onOpen={setOpen} />)}
                   {wait.map((c) => <li key={c.id} aria-hidden="true"><div className="aspect-video animate-pulse rounded-xl bg-surface-2" /><div className="mt-2 h-4 w-2/3 animate-pulse rounded bg-surface-2" /></li>)}
                 </ul>
@@ -147,7 +134,7 @@ function Card({ t, c, name, country, onOpen }: { t: Dict; c: CapitalLive; name: 
   const cam = c.cam!;
   return (
     <li className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-      <button className="group relative block w-full text-left" aria-label={t.capsWatch(name)}
+      <button type="button" className="group relative block w-full text-left" aria-label={t.capsWatch(name)}
         onClick={() => onOpen({ title: `${name} — ${cam.title}`, src: cam.embed, page: cam.url, pageLabel: t.liveOpen, credit: t.liveCredit })}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cam.thumbnail ? <img src={cam.thumbnail} alt="" loading="lazy" className="aspect-video w-full bg-surface-2 object-cover transition group-hover:opacity-90" />
@@ -161,8 +148,8 @@ function Card({ t, c, name, country, onOpen }: { t: Dict; c: CapitalLive; name: 
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <p className="font-semibold leading-tight">{name}<span className="block text-sm font-normal text-muted sm:inline"><span className="hidden sm:inline"> · </span>{country}</span></p>
         <p className="mt-1 hidden text-xs text-muted sm:line-clamp-1" title={cam.title}>{cam.title}</p>
-        <a href={forecastHref(c, name, country)} className="mt-auto inline-flex min-h-10 items-center gap-1.5 pt-2 text-sm font-medium text-primary underline underline-offset-4">
-          <CloudSun size={16} aria-hidden="true" />{t.capsForecast}
+        <a href={forecastHref(c, name, country)} className="mt-auto inline-flex min-h-11 items-center gap-1.5 self-start pt-1 text-sm font-medium text-primary underline underline-offset-4 hover:no-underline">
+          <CloudSun size={16} aria-hidden="true" />{t.capsForecast}<span className="sr-only">: {name}</span>
         </a>
       </div>
     </li>
@@ -178,7 +165,7 @@ function Others({ t, title, help, list, nameOf, countryOf }: {
       <p className="mt-1 text-muted">{help}</p>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
         {list.map((c) => (
-          <a key={c.id} href={forecastHref(c, nameOf(c), countryOf(c))} className="inline-flex min-h-8 items-center text-primary underline underline-offset-4">
+          <a key={c.id} href={forecastHref(c, nameOf(c), countryOf(c))} className="inline-flex min-h-10 items-center text-primary underline underline-offset-4 hover:no-underline sm:min-h-8">
             {nameOf(c)}
           </a>
         ))}
@@ -189,7 +176,7 @@ function Others({ t, title, help, list, nameOf, countryOf }: {
 
 function Skeleton({ n }: { n: number }) {
   return (
-    <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-hidden="true">
+    <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => <div key={i} className="aspect-video animate-pulse rounded-xl bg-surface-2" />)}
     </div>
   );

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tema escuro controlado por data-theme no <html> (escolha do usuário, ou do sistema na primeira visita). */
+/* Claro é o padrão. O escuro é controlado por data-theme no <html>, só quando a pessoa escolhe (botão da lua). */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* ============================================================
@@ -23,8 +23,9 @@
   --ww-line-strong: #8396a8;
   --ww-ink: #0b1b2a;
   --ww-muted: #52667a;
-  --ww-primary: #0f73d0;
-  --ww-primary-hover: #0b5daa;
+  /* Um tom abaixo do azul da marca: texto e links passam de 4,5:1 em todos os fundos claros, inclusive nos azulados */
+  --ww-primary: #0b66bb;
+  --ww-primary-hover: #094f92;
   --ww-on-primary: #ffffff;
 
   /* Sinais */
@@ -38,7 +39,8 @@
   --ww-warning-solid: #f5a524;
   --ww-now: #a35800;
   --ww-star: #965800;
-  --ww-live: #c8102e;
+  --ww-live: #c8102e;       /* fundo do selo AO VIVO */
+  --ww-live-ink: #c8102e;   /* ícone de ao vivo sobre o fundo da página */
 
   /* Gráfico */
   --ww-sun: #f0a31a;
@@ -79,6 +81,7 @@
   --ww-warning-solid: #f5a524;
   --ww-now: #f5a524;
   --ww-star: #f5b94a;
+  --ww-live-ink: #ff6b7d;
 
   --ww-sun: #f5b942;
   --ww-moon: #c9d6e3;
@@ -116,6 +119,7 @@
   --color-warning-solid: var(--ww-warning-solid);
   --color-star: var(--ww-star);
   --color-live: var(--ww-live);
+  --color-live-ink: var(--ww-live-ink);
   --color-rain: var(--ww-rain);
   --color-frost: var(--ww-frost);
 
@@ -128,6 +132,15 @@
 html { background: var(--ww-bg); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--ww-primary); outline-offset: 2px; }
+/* Mãozinha em tudo o que se clica */
+button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }
+/* Quem pediu menos movimento no aparelho não vê nada piscando */
+@media (prefers-reduced-motion: reduce) { .animate-pulse { animation: none; } }
+
+/* Marcados no <html> antes da primeira pintura (layout.tsx), para a página não pular depois:
+   quem já fechou as boas-vindas não as vê; quem tem locais salvos já encontra o espaço da barra. */
+[data-welcome="off"] .welcome { display: none; }
+[data-favs="on"] .fav-slot { height: 59px; border-top: 1px solid var(--ww-line); }
 
 /* Logo em tamanho pequeno: sombra leve para o círculo branco do centro se destacar */
 .logo-lift { filter: drop-shadow(0 1px 1.5px rgba(11, 27, 42, 0.28)); }

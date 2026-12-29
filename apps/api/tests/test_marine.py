@@ -10,7 +10,7 @@ TIMES = ["2026-12-29T00:00", "2026-12-29T03:00", "2026-12-29T06:00"]
 
 
 def sea(lat=-24.0, lon=-46.25, **over):
-    h = {"time": TIMES, "sea_surface_temperature_marine_best_match": [26.1, 26.0, 25.9]}
+    h = {"time": TIMES}
     for m, w in {"ecmwf_wam": 0.2, "meteofrance_wave": 1.3, "ncep_gfswave025": 0.9, "dwd_gwam": 0.6}.items():
         h[f"wave_height_{m}"] = [w, w + 0.1, w]
         h[f"wave_period_{m}"] = [5, 5, 6]
@@ -20,11 +20,22 @@ def sea(lat=-24.0, lon=-46.25, **over):
     return {"latitude": lat, "longitude": lon, "timezone": "America/Sao_Paulo", "hourly": h}
 
 
-def test_coastal_city_gets_four_institutes_and_water_temperature():
+def test_coastal_city_gets_four_institutes():
     r = parse_marine(sea(), -23.96, -46.33)
     assert r["available"] and r["step_hours"] == 3
     assert [m["institute"] for m in r["models"]] == ["ECMWF", "Météo-France", "NOAA", "DWD"]
-    assert r["sst"][0] == 26.1 and r["location"]["distance_km"] < 15
+    assert r["location"]["distance_km"] < 15
+
+
+def test_one_institute_alone_is_not_enough():
+    # Petrópolis (serra): só a grade larga do DWD alcança o mar; não é cidade de litoral
+    only_dwd = sea(lat=-22.5, lon=-43.2, **{f"wave_height_{m}": [None] * 3 for m in ["ecmwf_wam", "meteofrance_wave", "ncep_gfswave025"]})
+    assert parse_marine(only_dwd, -22.5, -43.18)["available"] is False
+
+
+def test_great_lakes_are_not_the_sea():
+    assert parse_marine(sea(lat=41.9, lon=-87.6), 41.88, -87.63)["available"] is False  # Chicago
+    assert parse_marine(sea(lat=40.6, lon=-74.0), 40.71, -74.01)["available"] is True   # Nova York
 
 
 def test_land_mask_model_is_dropped():

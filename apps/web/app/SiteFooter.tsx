@@ -5,6 +5,7 @@ import type { Lang } from "@/lib/i18n";
 
 const TEXT = {
   pt: {
+    home: "WORLD WEATHER, página inicial",
     tagline: "O mundo inteiro. Todas as previsões. Uma única plataforma.",
     pitch: "Comparamos a previsão de 8 institutos de meteorologia para mostrar o que é provável e o quanto eles concordam.",
     explore: "Explorar", forecast: "Previsão", map: "Mapa", live: "Ao vivo", byCity: "Previsão por cidade",
@@ -17,6 +18,7 @@ const TEXT = {
     alerts: "INMET", civil: "e da Defesa Civil.",
   },
   en: {
+    home: "WORLD WEATHER, home page",
     tagline: "The whole world. Every forecast. One platform.",
     pitch: "We compare forecasts from 8 weather institutes to show what is likely and how much they agree.",
     explore: "Explore", forecast: "Forecast", map: "Map", live: "Live", byCity: "Forecast by city",
@@ -37,7 +39,7 @@ const POPULAR = [
   ["Porto Alegre", "porto-alegre-rs"], ["Recife", "recife-pe"], ["Santos", "santos-sp"], ["Lisboa", "lisboa-portugal"],
 ] as const;
 
-const link = "inline-flex min-h-8 items-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline";
+const link = "inline-flex min-h-10 items-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline md:min-h-8";
 
 export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: React.ReactNode }) {
   const t = TEXT[lang];
@@ -46,7 +48,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
     <footer className="mt-10 border-t border-line bg-surface">
       <div className="mx-auto grid max-w-[1240px] gap-8 px-4 py-10 sm:px-5 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.2fr_1.4fr]">
         <div>
-          <a href="/" className="inline-flex items-center gap-3" aria-label="WORLD WEATHER — início">
+          <a href="/" className="inline-flex items-center gap-3" aria-label={t.home}>
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2" aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.svg" alt="" width={32} height={32} className="logo-lift h-8 w-8" />
@@ -59,7 +61,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
 
         <nav aria-label={t.explore}>
           <h2 className="text-sm font-semibold">{t.explore}</h2>
-          <ul className="mt-2">
+          <ul className="mt-1">
             <li><a href="/" className={`${link} gap-2`}><CloudSun size={16} aria-hidden="true" />{t.forecast}</a></li>
             <li><a href="/mapa" className={`${link} gap-2`}><MapIcon size={16} aria-hidden="true" />{t.map}</a></li>
             <li><a href="/ao-vivo" className={`${link} gap-2`}><Video size={16} aria-hidden="true" />{t.live}</a></li>
@@ -69,7 +71,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
 
         <nav aria-label={t.popular}>
           <h2 className="text-sm font-semibold">{t.popular}</h2>
-          <ul className="mt-2 grid grid-cols-2 gap-x-4">
+          <ul className="mt-1 grid grid-cols-2 gap-x-4">
             {POPULAR.map(([name, slug]) => (
               <li key={slug}><a href={`/previsao/${slug}`} className={link}>{name}</a></li>
             ))}
@@ -90,7 +92,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
           <p className="font-medium text-ink">{t.rights(year)}</p>
           <p className="max-w-2xl md:text-right">
             {t.disclaimer}{" "}
-            <a href="https://portal.inmet.gov.br" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">{t.alerts}<ExternalLink size={12} aria-hidden="true" className="ml-0.5 inline align-[-1px]" /></a>{" "}
+            <a href="https://portal.inmet.gov.br" target="_blank" rel="noopener noreferrer" className="inline-block py-1 underline underline-offset-4 hover:text-ink">{t.alerts}<ExternalLink size={12} aria-hidden="true" className="ml-0.5 inline align-[-1px]" /></a>{" "}
             {t.civil}
           </p>
         </div>

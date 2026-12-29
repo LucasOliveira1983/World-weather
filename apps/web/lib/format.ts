@@ -8,16 +8,41 @@ const loc = (lang: Lang) => (lang === "pt" ? "pt-BR" : "en-US");
 export const weekday = (local: string, lang: Lang) =>
   asDate(local).toLocaleDateString(loc(lang), { weekday: "short", timeZone: "UTC" }).replace(".", "");
 
-export const dayLabel = (local: string, lang: Lang) =>
-  asDate(local).toLocaleDateString(loc(lang), { weekday: "short", day: "numeric", timeZone: "UTC" }).replace(".", "");
+/** O dia por extenso, para dentro de frases: "quinta", "Thursday". */
+export const weekdayLong = (local: string, lang: Lang) =>
+  asDate(local).toLocaleDateString(loc(lang), { weekday: "long", timeZone: "UTC" }).replace("-feira", "");
+
+/** Só o dia do mês: "31". */
+export const dayNum = (local: string) => asDate(local).getUTCDate();
+
+/** "Qui 31" / "Thu 31": o dia como aparece nos botões e no gráfico. */
+export const dayShort = (local: string, lang: Lang) => {
+  const w = weekday(local, lang);
+  return `${w[0].toUpperCase()}${w.slice(1)} ${dayNum(local)}`;
+};
+
+const regions = new Map<Lang, Intl.DisplayNames | null>();
+/** Nome do país no idioma do site, a partir da sigla ("BR" → "Brasil"). */
+export function countryName(cc: string | null | undefined, lang: Lang): string {
+  if (!cc) return "";
+  if (!regions.has(lang)) { try { regions.set(lang, new Intl.DisplayNames([loc(lang)], { type: "region" })); } catch { regions.set(lang, null); } }
+  try { return regions.get(lang)?.of(cc.toUpperCase()) ?? cc; } catch { return cc; }
+}
 
 export const hour = (local: string, lang: Lang) =>
   lang === "pt" ? `${asDate(local).getUTCHours()}h` : asDate(local).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "UTC" });
 
-export const axisLabel = (local: string, lang: Lang) => `${dayLabel(local, lang)} · ${hour(local, lang)}`;
+export const axisLabel = (local: string, lang: Lang) => `${dayShort(local, lang)} · ${hour(local, lang)}`;
 
-export const num = (v: number | null | undefined, lang: Lang, digits = 0) =>
-  v == null ? "–" : v.toLocaleString(loc(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Número no formato do idioma, com o sinal de menos de verdade ("−3") e sem "-0". */
+export const num = (v: number | null | undefined, lang: Lang, digits = 0) => {
+  if (v == null) return "–";
+  const s = v.toLocaleString(loc(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return /^-[0.,]+$/.test(s) ? s.slice(1) : s.replace("-", "−");
+};
+
+/** Temperatura arredondada: "33°", "−1°". */
+export const deg = (v: number | null | undefined, lang: Lang) => (v == null ? "–" : `${num(v, lang)}°`);
 
 /** "há 3 h", "há 25 min", "há 2 dias" */
 export function ago(iso: string, lang: Lang, nowMs = Date.now()) {
@@ -27,7 +52,3 @@ export function ago(iso: string, lang: Lang, nowMs = Date.now()) {
   if (m < 48 * 60) return rtf.format(-Math.round(m / 60), "hour");
   return rtf.format(-Math.round(m / 1440), "day");
 }
-
-/** Palavras no lugar de números soltos: o que significa 73/100? */
-export const agreementWord = (a: number, lang: Lang) =>
-  a >= 75 ? (lang === "pt" ? "alta" : "high") : a >= 50 ? (lang === "pt" ? "média" : "medium") : (lang === "pt" ? "baixa" : "low");

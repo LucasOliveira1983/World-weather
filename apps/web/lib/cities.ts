@@ -2,9 +2,11 @@
 // A lista vem de apps/api/scripts/build_city_pages.py (cidades do mapa no Brasil + capitais do mundo).
 import data from "./cities.json";
 import type { Place } from "./api";
+import { countryName } from "./format";
+import type { Lang } from "./i18n";
 
 export interface City {
-  slug: string; name: string; uf: string | null; admin1: string | null; country: string; cc: string;
+  slug: string; name: string; name_en?: string; uf: string | null; admin1: string | null; country: string; cc: string;
   lat: number; lon: number; tz: string | null; capital: boolean; region: string; capital_id?: string;
 }
 
@@ -18,8 +20,11 @@ export const REGION_LABEL: Record<string, string> = {
 export const citySlug = (slug: string) => BY_SLUG.get(slug);
 export const cityHref = (c: City) => `/previsao/${c.slug}`;
 
-/** "Santos (SP)" ou "Londres (Reino Unido)". */
-export const cityLabel = (c: City) => `${c.name} (${c.uf ?? c.country})`;
+/** Nome no idioma do site: "Londres" ou "London" (só as capitais do mundo mudam). */
+export const cityName = (c: City, lang: Lang) => (lang === "en" ? c.name_en ?? c.name : c.name);
+
+/** "Santos (SP)", "Londres (Reino Unido)" ou "London (United Kingdom)". */
+export const cityLabel = (c: City, lang: Lang = "pt") => `${cityName(c, lang)} (${c.uf ?? (lang === "pt" ? c.country : countryName(c.cc, lang))})`;
 
 export function placeOf(c: City): Place {
   return {

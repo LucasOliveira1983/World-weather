@@ -66,6 +66,8 @@ def _airports() -> list[dict]:
     out = []
     for r in raw["rows"]:
         a = dict(zip(keys, r))
+        if a["icao"] == "XXXX":  # "aeroporto do Papai Noel no Polo Norte": brincadeira que está na base pública
+            continue
         a["_k"] = fold(f"{a['name']} {a['city'] or ''}")
         out.append(a)
     return out

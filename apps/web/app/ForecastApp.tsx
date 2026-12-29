@@ -1,28 +1,37 @@
 "use client";
 
-import { CalendarDays, ChartLine, Check, ChevronRight, Layers, CircleHelp, Info, Link2, MapPin, Plane, Table } from "lucide-react";
+import { CalendarDays, ChartLine, Check, ChevronRight, CircleHelp, Info, Link2, MapPin, Plane, Table } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Chart from "./Chart";
 import Header from "./Header";
 import { subtitle } from "./Search";
-import { FavBar, FavButton, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
+import { FavBar, FavButton, InstallCard, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
 import { compare, inmetForecast, latestObs, marine, type Compare, type Inmet, type LatestObs, type Marine, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type DailyExtra, type Day } from "@/lib/consensus";
-import { ago, num } from "@/lib/format";
+import { ago, deg, num } from "@/lib/format";
+import { goTo } from "@/lib/goTo";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
 import { askPosition, placeFromCoords } from "@/lib/geo";
-import { cityForPlace, cityHref } from "@/lib/cities";
+import { cityForPlace, cityHref, cityName, placeOf, type City } from "@/lib/cities";
+import type { CityForecast } from "@/lib/serverForecast";
+import { storedLang, useLang } from "@/lib/useLang";
+import CitySummary from "./previsao/CitySummary";
 import SiteFooter from "./SiteFooter";
 import WxIcon from "./WxIcon";
+import { SectionTitle, Seg } from "./ui";
 import { Alerts, Confidence, DaysOutlook, Periods, SeaCard, alertsFor } from "./Outlook";
 import { Scoreboard, Welcome } from "./Scoreboard";
-import { confidence, headline, nextPeriods, seaOutlook } from "@/lib/outlook";
+import { confidence, headline, isNight, nextPeriods, nowSky, seaOutlook, withRestOfToday, type Sky } from "@/lib/outlook";
+
+// O gráfico chega depois do texto: a previsão aparece antes, e o lugar dele já fica guardado.
+const Chart = dynamic(() => import("./Chart"), { ssr: false, loading: () => <div className="h-[240px] sm:h-[300px]" aria-hidden="true" /> });
 
 // Cidade inicial enquanto o navegador não informa onde a pessoa está.
 const BRASILIA: Place = { name: "Brasília", lat: -15.79, lon: -47.88, country_code: "BR", kind: "city", admin1: "Distrito Federal", country: "Brasil" };
 const VARS: Variable[] = ["temp", "rain", "wind"];
 const MODES: Mode[] = ["consensus", "median", "mean", "weighted"];
+const VIEWS = ["combined", "each"] as const;
 const RANGES = ["5", "10", "15"] as const;
 type Range = (typeof RANGES)[number];
 
@@ -50,13 +59,14 @@ const INMET_COLOR = "#7c8a1e";
 
 /**
  * A previsão comparada de um lugar. Na página inicial abre no lugar do link, na cidade de quem acessa
- * ou em Brasília; nas páginas de cidade (/previsao/<cidade>) abre direto nela (`initialPlace`) e mostra,
- * antes do rodapé, o resumo escrito que vem pronto do servidor (`below`).
+ * ou em Brasília; nas páginas de cidade (/previsao/<cidade>) abre direto nela (`city`) e mostra, antes do
+ * rodapé, o resumo escrito. O resumo sai pronto do servidor (`summary`, para o Google) e troca para os
+ * números ao vivo assim que chegam: a página nunca mostra dois valores para o mesmo dia.
  */
-export default function ForecastApp({ initialPlace, below }: { initialPlace?: Place; below?: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>("pt");
+export default function ForecastApp({ city, summary }: { city?: City; summary?: CityForecast | null }) {
+  const [lang, changeLang] = useLang();
   const t = dict[lang];
-  const [place, setPlace] = useState<Place>(initialPlace ?? BRASILIA);
+  const [place, setPlace] = useState<Place>(() => (city ? placeOf(city) : BRASILIA));
   const [copied, setCopied] = useState(false);
   const [obs, setObs] = useState<LatestObs | null>(null);
   const [mode, setMode] = useState<Mode>("consensus");
@@ -64,7 +74,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   const [range, setRange] = useState<Range>("5");
   const [data, setData] = useState<Compare | null>(null);
   const [inmet, setInmet] = useState<Inmet | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(false);
@@ -84,13 +94,11 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   // Abre no lugar do link, se houver; senão em Brasília e já pede a localização.
   // Se a pessoa permitir, troca para a cidade dela (coordenada arredondada a ~1 km).
   useEffect(() => {
-    let en = false;
     try {
-      en = localStorage.getItem("ww-lang") === "en"; if (en) setLang("en");
       const r = localStorage.getItem("ww-range"); if (r === "10" || r === "15") setRange(r);
       const off = JSON.parse(localStorage.getItem("ww-off") ?? "[]"); if (Array.isArray(off)) setHidden(new Set(off));
     } catch {}
-    if (initialPlace) return; // página de cidade: o lugar já vem definido
+    if (city) return; // página de cidade: o lugar já vem definido
     const fromUrl = placeFromUrl();
     if (fromUrl) { setPlace(fromUrl); return; }
     let live = true;
@@ -98,7 +106,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
     askPosition().then(async (r) => {
       if (!live) return;
       if (r === "denied" || r === "failed") { setGeo(r === "denied" ? "denied" : "idle"); return; }
-      const p = await placeFromCoords(r.lat, r.lon, dict[en ? "en" : "pt"], en ? "en" : "pt", 2);
+      const l = storedLang(), p = await placeFromCoords(r.lat, r.lon, dict[l], l, 2);
       if (!live) return;
       setGeo("idle");
       setPlace((cur) => (cur === BRASILIA ? p : cur)); // não passa por cima de uma busca feita enquanto isso
@@ -106,13 +114,12 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { document.documentElement.lang = lang === "pt" ? "pt-BR" : "en"; }, [lang]);
 
   // A previsão é pedida uma vez por lugar; trocar o modo recalcula na tela, sem esperar a rede.
   useEffect(() => {
     let live = true;
-    setErr(null); setData(null);
-    compare(place, "consensus").then((d) => live && setData(d)).catch((e) => live && setErr(String(e.message ?? e)));
+    setFailed(false); setData(null);
+    compare(place, "consensus").then((d) => live && setData(d)).catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [place, attempt]);
 
@@ -128,10 +135,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   }, [place, t.myLocation]);
 
   useEffect(() => setPickDay(null), [place]);
-  const goToDay = (date: string) => {
-    setPickDay(date);
-    requestAnimationFrame(() => document.getElementById("placar-dia")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-  };
+  const goToDay = (date: string) => { setPickDay(date); goTo("placar-dia"); };
 
   // Mar: só aparece quando há mar perto (a API responde available=false no interior).
   useEffect(() => {
@@ -170,14 +174,17 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   const extra = useMemo<DailyExtra[]>(() => (inmet && inmetOn ? [{ group: INMET_ID, days: Object.fromEntries(inmet.days.map((d) => [d.date, { tmax: d.tmax, tmin: d.tmin }])) }] : []), [inmet, inmetOn]);
   const cons = useMemo(() => (view ? seriesFor(view.models, variable, mode, enabled, n) : []), [view, variable, mode, enabled, n]);
   const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, data.times.length) : []), [data, mode, enabled]);
-  const days = useMemo(() => (view ? dailySummary(view.times, view.models, mode, enabled, extra) : []), [view, mode, enabled, extra]);
+  // Todos os dias (15) numa conta só: a lista mostra os que a pessoa pediu e o resumo da cidade, os 7 primeiros.
+  const allDays = useMemo(() => (data ? withRestOfToday(dailySummary(data.times, data.models, mode, enabled, extra), data, mode, enabled) : []), [data, mode, enabled, extra]);
+  const days = useMemo(() => allDays.slice(0, Number(range)), [allDays, range]);
+  const nowHour = Number(data?.times[data.now_index]?.slice(11, 13) ?? 0);
   const modelsOn = data?.models.filter((m) => enabled(m.id)).length ?? 0;
   const periods = useMemo(() => (data ? nextPeriods(data, mode, enabled) : []), [data, mode, enabled]);
   const seaOut = useMemo(() => (sea ? seaOutlook(sea) : { now: null, days: [] }), [sea]);
   const groupsOn = new Set(data?.models.filter((m) => enabled(m.id)).map((m) => m.group)).size + (inmetOn ? 1 : 0);
 
   function choose(p: Place) {
-    if (initialPlace) { // numa página de cidade, outro lugar é outra página
+    if (city) { // numa página de cidade, outro lugar é outra página
       const c = cityForPlace(p);
       window.location.href = c ? cityHref(c) : `/?${placeQuery(p)}`;
       return;
@@ -185,73 +192,77 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
     setPlace(p); setGeo("idle"); placeToUrl(p);
   }
   function changeRange(r: Range) { setRange(r); try { localStorage.setItem("ww-range", r); } catch {} }
-  function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
   async function share() {
-    if (!initialPlace) placeToUrl(place);
+    if (!city) placeToUrl(place);
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   }
+  const shown = city ? cityName(city, lang) : place.name; // "Londres" ou "London"
   const mapHref = `/mapa?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), z: "7", name: place.name, sub: subtitle(place, t) })}`;
 
   return (
-    <main className="overflow-x-clip">
+    <div className="overflow-x-clip">
       <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={choose} active="forecast" />
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
       {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
+      {/* esperando a previsão, o conteúdo ocupa a tela toda: o rodapé não aparece para depois fugir para baixo */}
+      <main id="conteudo" tabIndex={-1} className={`outline-none ${!data && !failed ? "min-h-dvh bg-hero" : ""}`}>
       <section className="bg-hero pb-8 text-ink">
         <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-5">
-          <Welcome t={t} onHow={() => { const el = document.getElementById("como") as HTMLDetailsElement | null; if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth" }); } }} />
-          {/* Lugar e agora */}
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <Welcome t={t} onHow={() => goTo("como")} />
+          {/* Lugar, agora e ações. No celular a temperatura vem antes das ações: primeiro a resposta. */}
+          <div className="grid gap-x-6 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
-              <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
-              <p className="mt-1 text-sm text-muted">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+              <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl"><span className="sr-only">{t.h1Prefix} </span>{shown}</h1>
+              <p className="mt-1 text-sm text-muted">{subtitle(place, t, lang) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
               {geo !== "idle" && place === BRASILIA && (
                 <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted">
-                  {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />}
+                  {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />}
                   {geo === "locating" ? t.autoLocating : t.autoDenied}
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 text-sm">
+            <div className="min-w-0 sm:col-span-2 sm:row-start-2">
+              {failed ? <ErrorBox t={t} onRetry={() => setAttempt((a) => a + 1)} />
+                : !data ? <NowSkeleton t={t} />
+                : modelsOn === 0 ? <div className="mt-5 max-w-2xl rounded-xl border border-dashed border-line-strong p-4 text-sm">
+                    <p className="text-muted">{inmetOn ? t.inmetOnly : t.s.noModels}</p>
+                    <button type="button" onClick={selectAll} className="mt-3 min-h-11 rounded-lg bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">{t.s.useAll}</button>
+                  </div>
+                : <Now t={t} lang={lang} data={data} temps={temps} sky={nowSky(data, mode, enabled)} night={isNight(place.lat, place.lon)} line={headline(days, periods, lang, false)}
+                    level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn} onOpenChart={() => { setShowEach(true); goTo("grafico"); }} />}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:col-start-2 sm:row-start-1 sm:mt-0 sm:self-start sm:pt-2">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
-              <button onClick={share} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? <><Check size={16} aria-hidden="true" className="text-success" />{t.copied}</> : <><Link2 size={16} aria-hidden="true" />{t.share}</>}</button>
-              <a href={mapHref} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line underline-offset-4 hover:text-ink"><MapPin size={16} aria-hidden="true" />{t.seeOnMap}</a>
+              <button type="button" onClick={share} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line-strong underline-offset-4 hover:text-ink">{copied ? <><Check size={16} aria-hidden="true" className="text-success" />{t.copied}</> : <><Link2 size={16} aria-hidden="true" />{t.share}</>}</button>
+              <a href={mapHref} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"><MapPin size={16} aria-hidden="true" />{t.seeOnMap}</a>
             </div>
           </div>
-          {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
-            : !data ? <Skeleton t={t} />
-            : modelsOn === 0 ? <p className="mt-6 max-w-2xl rounded-lg border border-dashed border-line-strong p-4 text-sm text-muted">{inmetOn ? t.inmetOnly : t.s.noModels}</p>
-            : <Now t={t} lang={lang} data={data} temps={temps} periods={periods} line={headline(days, periods, lang, false)} level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn}
-                onOpenChart={() => { setShowEach(true); requestAnimationFrame(() => document.getElementById("grafico")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }} />}
-          {data && <Alerts t={t} items={alertsFor(t, lang, days, seaOut.days)} />}
+          {!data && !failed && <BoardSkeleton />}
+          {data && <Alerts t={t} items={alertsFor(t, lang, days, seaOut.days, nowHour)} />}
           {data && view && modelsOn > 0 && days.length > 1 && <Scoreboard t={t} lang={lang} view={view} days={days} enabled={enabled} inmet={inmetOn ? inmet : null} selected={pickDay} onPick={setPickDay} />}
           {data && modelsOn > 0 && <Periods t={t} lang={lang} periods={periods} />}
 
           {/* Gráfico sempre à vista, mas calmo: uma linha e a faixa. As 8 linhas só quando a pessoa pede. */}
           {data && (
-            <div id="grafico" className="mt-8 scroll-mt-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="flex items-center gap-1.5 text-sm font-semibold"><ChartLine size={16} aria-hidden="true" className="text-muted" />{t.chartTitle[variable]}</h2>
-                <button onClick={() => setShowEach((v) => !v)} aria-pressed={showEach}
-                  className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium ${showEach ? "border-primary bg-primary text-on-primary" : "border-line-strong bg-surface text-ink hover:bg-surface-2"}`}>
-                  <Layers size={16} aria-hidden="true" />{showEach ? t.s.hideEach : t.s.showEach}
-                </button>
-              </div>
-              <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+            <section id="grafico" className="mt-8 scroll-mt-4" aria-labelledby="grafico-titulo">
+              <div data-focus><SectionTitle id="grafico-titulo" Icon={ChartLine}>{t.chartTitle[variable]}</SectionTitle></div>
+              {/* duas escolhas com a atual marcada: o que ver e como ver */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
-                {showEach && (
-                  <div className="text-xs text-muted">
-                    <label htmlFor="combine">{t.combineLabel}</label>
-                    <button onClick={() => setShowModeHelp((v) => !v)} aria-expanded={showModeHelp} aria-controls="mode-help"
-                      className="ml-2 underline underline-offset-2 hover:text-ink">{t.whatIsThis}</button>
-                    <select id="combine" value={mode} onChange={(e) => setMode(e.target.value as Mode)}
-                      className="mt-1 block h-10 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
-                      {MODES.map((m) => <option key={m} value={m}>{t[m]}</option>)}
-                    </select>
-                  </div>
-                )}
+                <Seg label={t.s.viewLabel} items={VIEWS} value={showEach ? "each" : "combined"} onChange={(v) => setShowEach(v === "each")} text={(v) => (v === "each" ? t.s.viewEach : t.s.viewCombined)} />
               </div>
+              {showEach && (
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <label htmlFor="combine" className="text-muted">{t.combineLabel}</label>
+                  <select id="combine" value={mode} onChange={(e) => setMode(e.target.value as Mode)}
+                    className="h-11 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
+                    {MODES.map((m) => <option key={m} value={m}>{t[m]}</option>)}
+                  </select>
+                  <button type="button" onClick={() => setShowModeHelp((v) => !v)} aria-expanded={showModeHelp} aria-controls="mode-help"
+                    className="min-h-11 text-muted underline underline-offset-4 hover:text-ink">{t.whatIsThis}</button>
+                </div>
+              )}
               {showEach && showModeHelp && <p id="mode-help" className="mt-2 max-w-2xl text-sm text-muted">{t.modeHelp[mode]}</p>}
               {showEach && <Institutes t={t} data={data} inmet={inmet} enabled={enabled} toggle={toggle} all={selectAll} none={selectNone} />}
               {view && modelsOn > 0 && <div className="mt-3"><Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} each={showEach} /></div>}
@@ -261,19 +272,19 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
                 </div>
               )}
               {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{showEach ? t.chartHelp : t.s.chartCalmHelp}</p>}
-            </div>
+            </section>
           )}
         </div>
       </section>
 
       {data && view && modelsOn > 0 && days.length > 0 && (
-        <DaysOutlook t={t} lang={lang} days={days} groupsOn={groupsOn} selected={pickDay} onPick={goToDay}
+        <DaysOutlook t={t} lang={lang} days={days} groupsOn={groupsOn} selected={pickDay} onPick={goToDay} nowHour={nowHour}
           header={(
-            <div className="flex max-w-4xl flex-wrap items-end justify-between gap-3">
-              <h2 id="days" className="flex items-center gap-2 font-display text-2xl font-extrabold"><CalendarDays size={24} aria-hidden="true" className="text-muted" />{t.daysTitle}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <SectionTitle id="days" Icon={CalendarDays}>{t.daysTitle}</SectionTitle>
               <label className="text-xs text-muted">{t.s.showDays}
-                <select value={range} onChange={(e) => changeRange(e.target.value as Range)}
-                  className="ml-2 h-10 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
+                <select value={range} aria-label={t.s.showDaysLabel} onChange={(e) => changeRange(e.target.value as Range)}
+                  className="ml-2 h-11 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
                   {RANGES.map((r) => <option key={r} value={r}>{t.rangeDays(Number(r))}</option>)}
                 </select>
               </label>
@@ -281,15 +292,17 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
           )} />
       )}
 
+      {data && <InstallCard t={t} />}
+
       <SeaCard t={t} lang={lang} now={seaOut.now} days={seaOut.days} />
 
-      {data && <WebcamSection t={t} lang={lang} place={place} />}
+      {data && <WebcamSection t={t} lang={lang} place={place} name={shown} />}
 
       {/* Para quem quer saber mais: recolhido */}
-      <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-5">
+      {(data || failed) && <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-5">
         <div className="divide-y divide-line border-y border-line">
           {data && (
-            <More title={t.whyTitle} Icon={CircleHelp}><WhyCompare t={t} lang={lang} data={data} place={place} /></More>
+            <More title={t.whyTitle} Icon={CircleHelp}><WhyCompare t={t} lang={lang} data={data} name={shown} /></More>
           )}
           {data && (
             <More title={t.detailsModels} Icon={Table}>
@@ -303,11 +316,12 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
             </dl>
           </More>
         </div>
-      </section>
+      </section>}
 
-      {below}
+      {city && <CitySummary city={city} lang={lang} live={allDays.length >= 7 && modelsOn > 0 ? { days: allDays.slice(0, 7), groups: groupsOn } : null} server={summary ?? null} />}
+      </main>
       <SiteFooter lang={lang} note={inmet ? (lang === "pt" ? "Previsão oficial desta cidade: INMET." : "Official forecast for this city: INMET.") : undefined} />
-    </main>
+    </div>
   );
 }
 
@@ -323,41 +337,27 @@ function More({ id, title, Icon, children }: { id?: string; title: string; Icon:
   );
 }
 
-function Seg<T extends string>({ label, items, value, onChange, text }: { label: string; items: T[]; value: T; onChange: (v: T) => void; text: (v: T) => string }) {
-  return (
-    <div className="min-w-0">
-      <p className="mb-1 text-xs text-muted">{label}</p>
-      <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={label}>
-        {items.map((i) => (
-          <button key={i} role="radio" aria-checked={value === i} onClick={() => onChange(i)}
-            className={`min-h-9 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-primary font-semibold text-on-primary" : "text-muted hover:text-ink"}`}>{text(i)}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Escolha de institutos: tocar liga/desliga; "Nenhum" e depois um = ver só aquele. */
 function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
   t: Dict; data: Compare; inmet: Inmet | null; enabled: (id: string) => boolean; toggle: (id: string) => void; all: () => void; none: () => void;
 }) {
   const items = [
-    ...data.models.map((m) => ({ id: m.id, label: m.institute, sub: m.name, color: colorOf(m.id), tag: m.kind === "ai" ? "IA" : null })),
+    ...data.models.map((m) => ({ id: m.id, label: m.institute, sub: m.name, color: colorOf(m.id), tag: m.kind === "ai" ? t.aiTag : null })),
     ...(inmet ? [{ id: INMET_ID, label: t.inmetName, sub: t.inmetModel, color: INMET_COLOR, tag: t.inmetTag }] : []),
   ];
   const on = items.filter((i) => enabled(i.id)).length;
   return (
-    <div className="mt-6" role="group" aria-labelledby="inst-label">
+    <div className="mt-3" role="group" aria-labelledby="inst-label">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <p id="inst-label" className="text-xs text-muted">{t.institutesLabel} <span className="tabular-nums">({on}/{items.length})</span></p>
-        <button onClick={all} disabled={on === items.length} className="min-h-9 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectAll}</button>
-        <button onClick={none} disabled={on === 0} className="min-h-9 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectNone}</button>
+        <button type="button" onClick={all} disabled={on === items.length} className="min-h-10 px-1 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectAll}</button>
+        <button type="button" onClick={none} disabled={on === 0} className="min-h-10 px-1 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectNone}</button>
       </div>
       <div className="mt-1 flex flex-wrap gap-2">
         {items.map((i) => {
           const sel = enabled(i.id);
           return (
-            <button key={i.id} role="checkbox" aria-checked={sel} onClick={() => toggle(i.id)} title={i.sub}
+            <button key={i.id} type="button" role="checkbox" aria-checked={sel} onClick={() => toggle(i.id)} title={i.sub}
               className={`flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm transition-colors ${sel ? "border-line-strong bg-surface text-ink" : "border-line text-muted hover:text-ink"}`}>
               <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: sel ? i.color : "transparent", boxShadow: `inset 0 0 0 2px ${i.color}` }} aria-hidden="true" />
               <span>{i.label}<span className="hidden text-muted sm:inline"> · {i.sub}</span></span>
@@ -370,19 +370,19 @@ function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
   );
 }
 
-function Now({ t, lang, data, temps, periods, line, level, obs, groupsOn, onOpenChart }: {
-  t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; periods: ReturnType<typeof nextPeriods>;
+function Now({ t, lang, data, temps, sky, night, line, level, obs, groupsOn, onOpenChart }: {
+  t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; sky: Sky | null; night: boolean;
   line: string; level: ReturnType<typeof confidence>; obs: LatestObs | null; groupsOn: number; onOpenChart: () => void;
 }) {
-  const now = temps[data.now_index], p = periods[0];
+  const now = temps[data.now_index], word = sky && (night ? t.s.skyNight : t.s.sky)[sky];
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3">
       <div className="flex items-center gap-3">
-        <p className="font-display text-7xl font-extrabold leading-none tabular-nums sm:text-8xl">{now ? `${Math.round(now.value)}°` : "–"}</p>
-        {p && <WxIcon sky={p.sky} night={p.night} size={64} label={(p.night ? t.s.skyNight : t.s.sky)[p.sky]} />}
+        <p className="font-display text-7xl font-extrabold leading-none tabular-nums sm:text-8xl">{deg(now?.value, lang)}</p>
+        {sky && <WxIcon sky={sky} night={night} size={64} />}
       </div>
       <div className="min-w-0 max-w-xl">
-        <p className="text-sm text-muted">{t.s.now}{p && <> · {(p.night ? t.s.skyNight : t.s.sky)[p.sky]}</>}</p>
+        <p className="text-sm text-muted">{t.s.now}{word && <> · {word}</>}</p>
         <p className="mt-1 text-lg leading-snug">{line}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <Confidence t={t} level={level} onOpen={onOpenChart} />
@@ -399,7 +399,7 @@ function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; 
   const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
   return (
     <p className="mt-1 text-muted" title={ob.raw}>
-      <Plane size={14} aria-hidden="true" className="mr-1 inline align-[-2px]" /><span className="text-ink">{t.observed}: <b>{Math.round(ob.temp_c!)}°</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
+      <Plane size={14} aria-hidden="true" className="mr-1 inline align-[-2px]" /><span className="text-ink">{t.observed}: <b>{deg(ob.temp_c, lang)}</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
       {diff != null && <> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</>}
     </p>
   );
@@ -409,10 +409,10 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
   const today = data.times[0]?.slice(0, 10);
   const idx = data.times.flatMap((x, i) => (x.startsWith(today) ? [i] : []));
   return (
-    <div className="mt-4 overflow-x-auto">
+    <div className="mt-4 overflow-x-auto" role="region" aria-label={t.detailsModels} tabIndex={0}>
       <table className="w-full min-w-[720px] text-sm">
         <thead className="text-left text-xs text-muted">
-          <tr><th className="p-2">{t.use}</th><th className="p-2">{t.institute}</th><th className="p-2">{t.model}</th><th className="p-2">{t.resolution}</th><th className="p-2">{t.horizon}</th><th className="p-2">{t.updated}</th><th className="p-2 text-right">{t.todayMax}</th></tr>
+          <tr><th scope="col" className="p-2">{t.use}</th><th scope="col" className="p-2">{t.institute}</th><th scope="col" className="p-2">{t.model}</th><th scope="col" className="p-2">{t.resolution}</th><th scope="col" className="p-2">{t.horizon}</th><th scope="col" className="p-2">{t.updated}</th><th scope="col" className="p-2 text-right">{t.todayMax}</th></tr>
         </thead>
         <tbody>
           {data.models.map((m) => {
@@ -423,10 +423,10 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
             const reach = last < 0 ? null : Math.floor(((last + 1) * data.step_hours) / 24);
             return (
               <tr key={m.id} className={`border-t border-line ${enabled(m.id) ? "" : "opacity-50"}`}>
-                <td className="p-2"><input type="checkbox" className="h-5 w-5 accent-primary" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></td>
+                <td className="p-0"><label className="grid h-11 w-11 cursor-pointer place-items-center"><input type="checkbox" className="h-6 w-6 cursor-pointer accent-primary" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></label></td>
                 <td className="p-2"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colorOf(m.id) }} />{m.institute}</td>
-                <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">IA</span>}</td>
-                <td className="p-2 text-muted">{m.resolution}</td>
+                <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">{t.aiTag}</span>}</td>
+                <td className="p-2 text-muted">{lang === "en" ? m.resolution.replace("EUA", "USA") : m.resolution}</td>
                 <td className="p-2 tabular-nums">{reach ? t.horizonDays(reach) : "–"}</td>
                 <td className="p-2">
                   {m.run_time ? ago(m.run_time, lang) : "–"}{" "}
@@ -447,21 +447,44 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
   );
 }
 
-function Skeleton({ t }: { t: Dict }) {
+// Enquanto a previsão chega: os blocos no lugar e no tamanho de verdade, para a página não pular.
+const Bone = ({ className }: { className: string }) => <div className={`animate-pulse rounded-lg bg-surface-2 ${className}`} />;
+
+function NowSkeleton({ t }: { t: Dict }) {
   return (
-    <div className="mt-5" aria-busy="true">
-      <p className="text-sm text-muted">{t.loading}</p>
-      <div className="mt-2 h-20 w-40 animate-pulse rounded-lg bg-surface-2" />
+    <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3" aria-busy="true">
+      <Bone className="h-[72px] w-[200px] sm:h-24 sm:w-[236px]" />
+      <div className="w-full max-w-xl sm:w-auto sm:flex-1">
+        <p role="status" className="text-sm text-muted">{t.loading}</p>
+        <Bone className="mt-2 h-6 w-full" />
+        <Bone className="mt-3 h-10 w-3/4" />
+      </div>
     </div>
   );
 }
 
-function ErrorBox({ t, err, onRetry }: { t: Dict; err: string; onRetry: () => void }) {
+function BoardSkeleton() {
   return (
-    <div role="alert" className="mt-6 rounded-lg bg-surface-2 p-4">
+    <div className="mt-6" aria-hidden="true">
+      <Bone className="h-8 w-72 max-w-full sm:h-9 sm:w-96" />
+      <Bone className="mt-2 h-5 w-80 max-w-full" />
+      <Bone className="mt-5 h-11 w-64" />
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(124px,1fr))]">
+        {Array.from({ length: 9 }, (_, i) => <Bone key={i} className="h-[54px] rounded-xl sm:h-[91px]" />)}
+      </div>
+      <div className="mt-24 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => <Bone key={i} className="h-[92px] rounded-xl" />)}
+      </div>
+    </div>
+  );
+}
+
+function ErrorBox({ t, onRetry }: { t: Dict; onRetry: () => void }) {
+  return (
+    <div role="alert" className="mt-5 max-w-2xl rounded-xl border border-line-strong bg-surface-2 p-4">
       <p className="font-semibold">{t.error}</p>
-      <p className="mt-1 text-sm text-muted">{err}</p>
-      <button onClick={onRetry} className="mt-3 min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.retry}</button>
+      <p className="mt-1 text-sm text-muted">{t.errorHelp}</p>
+      <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.retry}</button>
     </div>
   );
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ForecastApp from "../../ForecastApp";
-import CitySummary from "../CitySummary";
-import { cityHref, cityLabel, citySlug, placeOf } from "@/lib/cities";
+import { cityHref, cityLabel, citySlug } from "@/lib/cities";
 import { cityForecast } from "@/lib/serverForecast";
 
 // Cada página é montada na primeira visita e guardada por 6 h (o mesmo prazo de cityForecast).
@@ -17,11 +16,11 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city = citySlug((await params).slug);
-  if (!city) return {};
+  if (!city) return { title: "Página não encontrada", robots: { index: false } };
   const where = city.uf ? `${city.name}, ${city.uf}` : `${city.name}, ${city.country}`;
   const title = `Previsão do tempo em ${cityLabel(city)}`;
   const description = `Previsão do tempo para ${where}: temperatura, chuva e vento hora a hora e para os próximos 15 dias, ` +
-    `comparando 8 institutos de meteorologia (ECMWF, NOAA${city.cc === "BR" ? ", INMET" : ""} e outros). Grátis.`;
+    `comparando ${city.cc === "BR" ? "8 institutos de meteorologia (ECMWF, NOAA, INMET" : "7 institutos de meteorologia (ECMWF, NOAA, DWD"} e outros). Grátis.`;
   return {
     title, description,
     alternates: { canonical: cityHref(city) },
@@ -35,5 +34,5 @@ export default async function CityPage({ params }: Props) {
   const city = citySlug((await params).slug);
   if (!city) notFound();
   const forecast = await cityForecast(city.lat, city.lon);
-  return <ForecastApp initialPlace={placeOf(city)} below={<CitySummary city={city} forecast={forecast} />} />;
+  return <ForecastApp city={city} summary={forecast} />;
 }

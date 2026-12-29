@@ -62,6 +62,17 @@ def test_geocode_merges_airport_and_city():
 
 
 @respx.mock
+def test_big_city_comes_before_airport_code():
+    # "sant" é o código ICAO de Tucumán, mas quem digita está a caminho de "Santos"
+    respx.get(url__regex=r".*/v1/search.*").mock(return_value=httpx.Response(200, json={"results": [
+        {"name": "Santos", "latitude": -23.96, "longitude": -46.33, "country_code": "BR", "population": 418608}]}))
+    r = client.get("/v1/geocode", params={"q": "sant"}).json()
+    assert r[0]["name"] == "Santos" and any(x.get("icao") == "SANT" for x in r)
+    assert client.get("/v1/geocode", params={"q": "SANT"}).json()[0]["icao"] == "SANT"  # maiúsculas: é o código
+    assert not any(a["icao"] == "XXXX" for a in search_airports("santa"))
+
+
+@respx.mock
 def test_geocode_survives_geocoder_outage():
     respx.get(url__regex=r".*/v1/search.*").mock(return_value=httpx.Response(500))
     r = client.get("/v1/geocode", params={"q": "KJFK"})

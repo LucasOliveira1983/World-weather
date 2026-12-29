@@ -83,7 +83,11 @@ async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt
         cities = []  # geocodificador fora do ar: ainda devolvemos aeroportos
     exact = [a for a in airports if q.strip().upper() in (a["icao"], a["iata"])]
     rest = [a for a in airports if a not in exact]
-    return (exact + cities[:6] + rest)[:10]
+    # "sant" a caminho de "Santos" é também o código de um aeroporto argentino, e "rec", o do Recife: havendo cidade
+    # grande com esse começo, ela vem primeiro. Código só ganha digitado em maiúsculas ou sem cidade grande (GRU, KJFK).
+    big_city = any((c.get("population") or 0) >= 100_000 for c in cities[:3])
+    code_first = q.strip().isupper() or not big_city
+    return (exact + cities[:6] + rest if code_first else cities[:6] + exact + rest)[:10]
 
 
 @app.get("/v1/nearby")

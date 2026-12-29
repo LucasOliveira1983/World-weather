@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
+import type { SeriesOption } from "echarts";
+import { BarChart, LineChart } from "echarts/charts";
+import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
+import * as echarts from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
 import type { Compare, Consolidated, Variable } from "@/lib/api";
-import { axisLabel, num } from "@/lib/format";
+import { axisLabel, dayShort, num } from "@/lib/format";
 import type { Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
+
+// Só as peças usadas: a biblioteca inteira pesa mais que o resto do site somado.
+echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
 const UNIT: Record<Variable, string> = { temp: "°C", rain: "mm", wind: "km/h" };
 // Cores do gráfico vêm dos tokens do tema (globals.css), então claro e escuro ficam certos.
@@ -25,11 +32,13 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     if (!el.current) return;
     const chart = echarts.getInstanceByDom(el.current) ?? echarts.init(el.current);
     const isRain = variable === "rain";
+    const perDay = Math.round(24 / data.step_hours), nDays = data.times.length / perDay;
+    const every = Math.max(1, Math.ceil(nDays / Math.max(1, Math.floor((el.current.clientWidth - 54) / 52))));
     const c = { main: css("--ww-chart-main"), band: css("--ww-chart-band"), grid: css("--ww-chart-grid"), muted: css("--ww-muted"),
       line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now") };
     const on = each ? data.models.filter((m) => enabled(m.id)) : [];
     // Modelos como linhas finas (chuva em degraus), a combinação em destaque por cima.
-    const series: echarts.SeriesOption[] = on.map((m) => ({
+    const series: SeriesOption[] = on.map((m) => ({
       name: `${m.institute} ${m.name}`, type: "line", data: m.values[variable] ?? [], showSymbol: false,
       smooth: !isRain, step: isRain ? "middle" : undefined, lineStyle: { width: 1.3, color: colorOf(m.id), opacity: 0.85 },
       itemStyle: { color: colorOf(m.id) }, emphasis: { focus: "series" },
@@ -45,7 +54,7 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
       showSymbol: false, smooth: true, barWidth: "60%", z: 5,
       lineStyle: { width: 4, color: c.main }, itemStyle: { color: c.main, opacity: isRain ? 0.8 : 1 },
       markLine: { silent: true, symbol: "none", lineStyle: { color: c.now, type: "dashed", width: 1.5 },
-        label: { show: true, formatter: lang === "pt" ? "agora" : "now", color: c.now, position: "insideEndTop", fontFamily: "Roboto" }, data: [{ xAxis: nowIndex }] },
+        label: { show: true, formatter: lang === "pt" ? "agora" : "now", color: c.now, position: "end", rotate: 0, distance: 4, fontFamily: "Roboto", fontWeight: 500 }, data: [{ xAxis: nowIndex }] },
     });
     chart.setOption({
       animation: false,
@@ -68,12 +77,12 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
       },
       xAxis: {
         type: "category", data: data.times, boundaryGap: isRain,
-        axisLabel: { color: c.muted, fontFamily: "Roboto", interval: Math.round(24 / data.step_hours) * Math.max(1, Math.ceil((data.times.length * data.step_hours) / 24 / Math.max(1, Math.floor(el.current.clientWidth / 90)))) - 1, formatter: (v: string) => axisLabel(v, lang) },
+        // um rótulo por dia ("Qui 31"), na virada da meia-noite; em 15 dias no celular, um dia sim, outro não
+        axisLabel: { color: c.muted, fontFamily: "Roboto", interval: perDay * every - 1, formatter: (v: string) => dayShort(v, lang) },
         axisLine: { lineStyle: { color: c.line } }, axisTick: { show: false },
       },
-      yAxis: { type: "value", scale: variable === "temp", axisLabel: { color: c.muted, fontFamily: "Roboto", formatter: (v: number) => `${v}` },
+      yAxis: { type: "value", scale: variable === "temp", axisLabel: { color: c.muted, fontFamily: "Roboto", formatter: (v: number) => `${num(v, lang, Number.isInteger(v) ? 0 : 1)}${variable === "temp" ? "°" : ""}` },
         splitLine: { lineStyle: { color: c.grid } } },
-      dataZoom: [{ type: "inside" }],
       series,
     }, true);
     const ro = new ResizeObserver(() => chart.resize());

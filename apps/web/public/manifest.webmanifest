@@ -1,14 +1,14 @@
 {
   "name": "WORLD WEATHER — todas as previsões",
   "short_name": "World Weather",
-  "description": "Compare as previsões de 8 modelos de 7 institutos meteorológicos e veja quanto eles concordam.",
+  "description": "Compare a previsão do tempo de 8 institutos do mundo e veja quanto eles concordam.",
   "lang": "pt-BR",
   "start_url": "/?source=app",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#0f74d0",
+  "theme_color": "#ffffff",
   "categories": [
     "weather",
     "utilities"

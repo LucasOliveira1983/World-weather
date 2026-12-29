@@ -133,7 +133,7 @@ class OpenMeteo:
         res = [{
             "name": x["name"], "country_code": x.get("country_code"), "admin1": x.get("admin1"),
             "country": x.get("country"), "lat": x["latitude"], "lon": x["longitude"],
-            "timezone": x.get("timezone"),
+            "timezone": x.get("timezone"), "population": x.get("population"),
         } for x in r.json().get("results", [])]
         cache.set(key, res, settings.geocode_cache_seconds)
         return res

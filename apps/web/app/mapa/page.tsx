@@ -13,11 +13,24 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import Header from "../Header";
-import { cityForPlace, cityHref } from "@/lib/cities";
+import { cityForPlace, cityHref, cityName } from "@/lib/cities";
 import { useTheme } from "../Extras";
+import { Seg } from "../ui";
 import { nearby, worldMap, type MapPoint, type Place, type WorldMap } from "@/lib/api";
-import { agreementWord, num } from "@/lib/format";
+import { countryName, deg, num } from "@/lib/format";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
+import { storedLang, useLang } from "@/lib/useLang";
+
+/** Nome da cidade no idioma do site (as cidades vêm do banco em português). */
+const enName = new Map<number, string>();
+function nameIn(p: MapPoint, lang: Lang) {
+  if (lang === "pt") return p.name;
+  if (!enName.has(p.id)) {
+    const c = cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined });
+    enName.set(p.id, c ? cityName(c, "en") : p.name);
+  }
+  return enName.get(p.id)!;
+}
 
 type Metric = "now" | "max" | "rain";
 type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: number; name?: string; sub?: string; loading?: boolean };
@@ -85,7 +98,7 @@ function valueOf(p: MapPoint, m: Metric): number | null {
   if (m === "max") return p.tmax?.value ?? null;
   return p.rain?.prob ?? null;
 }
-const labelOf = (v: number, m: Metric) => (m === "rain" ? `${Math.round(v * 100)}%` : `${Math.round(v)}°`);
+const labelOf = (v: number, m: Metric) => (m === "rain" ? `${Math.round(v * 100)}%` : `${Math.round(v)}°`); // hífen comum: as letras do mapa podem não ter o sinal de menos
 
 function geojson(points: MapPoint[], m: Metric) {
   return {
@@ -100,7 +113,7 @@ function geojson(points: MapPoint[], m: Metric) {
 const colorExpr = (m: Metric) => ["interpolate", ["linear"], ["get", "v"], ...(m === "rain" ? RAIN_STOPS : TEMP_STOPS).flat()];
 
 export default function MapPage() {
-  const [lang, setLang] = useState<Lang>("pt");
+  const [lang, changeLang] = useLang();
   const t = dict[lang];
   const { theme, toggle: toggleTheme } = useTheme();
   const [data, setData] = useState<WorldMap | null>(null);
@@ -118,10 +131,8 @@ export default function MapPage() {
   const fromUrl = useRef(false);
 
   useEffect(() => {
-    try { if (localStorage.getItem("ww-lang") === "en") setLang("en"); } catch {}
     worldMap().then(setData).catch(() => setData({ points: [], runs: {}, reason: "erro" }));
   }, []);
-  function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
 
   // Camadas do mapa: pontos coloridos pelo valor, número por cima e anel no selecionado.
   const addLayers = useCallback(() => {
@@ -186,7 +197,7 @@ export default function MapPage() {
         const u = new URLSearchParams(window.location.search);
         const lat = Number(u.get("lat")), lon = Number(u.get("lon")), z = Number(u.get("z"));
         const has = u.get("lat") && Number.isFinite(lat) && Number.isFinite(lon);
-        const startLang: Lang = (() => { try { return localStorage.getItem("ww-lang") === "en" ? "en" : "pt"; } catch { return "pt"; } })();
+        const startLang = storedLang();
         const style = await loadStyle(document.documentElement.dataset.theme === "dark" ? "dark" : "light", startLang);
         styleKey.current = `${document.documentElement.dataset.theme}:${startLang}`;
         if (dead || !el.current) return;
@@ -259,8 +270,8 @@ export default function MapPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="map" />
-      <main className="relative flex min-h-0 flex-1 border-t border-line">
+      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="map" divider />
+      <main id="conteudo" tabIndex={-1} className="relative flex min-h-0 flex-1 outline-none">
         <h1 className="sr-only">{t.mapTitle}</h1>
         {/* Computador: painel lateral com controles, legenda e lista ou detalhes */}
         <aside className="hidden w-[360px] shrink-0 flex-col overflow-y-auto border-r border-line bg-hero p-4 lg:flex">
@@ -278,7 +289,7 @@ export default function MapPage() {
           {/* Celular e tablet: controles por cima do mapa, detalhes num painel que sobe de baixo */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-3 pr-16 lg:hidden">
             <div className="pointer-events-auto rounded-lg bg-hero/95 p-2 shadow-card"><Controls t={t} metric={metric} onMetric={setMetric} compact /></div>
-            <button onClick={() => { setSel(null); setShowList((v) => !v); }} aria-expanded={showList}
+            <button type="button" onClick={() => { setSel(null); setShowList((v) => !v); }} aria-expanded={showList}
               className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-hero/95 px-3 text-sm font-medium text-ink shadow-card">
               <List size={17} aria-hidden="true" />{t.mapList}
             </button>
@@ -288,13 +299,10 @@ export default function MapPage() {
           )}
           {(sel || showList || noData || failed) && (
             <section className="absolute inset-x-0 bottom-0 max-h-[60%] overflow-y-auto rounded-t-2xl border-t border-line bg-hero p-4 shadow-[0_-8px_24px_rgba(11,27,42,0.12)] lg:hidden"
-              aria-label={sel ? (sel.kind === "city" ? sel.p.name : t.mapPicked) : t.mapList}>
+              aria-label={sel ? (sel.kind === "city" ? nameIn(sel.p, lang) : t.mapPicked) : t.mapList}>
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
               {(noData || failed) && !sel && <Status t={t} data={data} failed={failed} />}
-              {sel ? panel : showList && <>
-                <button onClick={() => setShowList(false)} className="float-right flex min-h-10 items-center gap-1 px-2 text-sm text-muted underline underline-offset-4"><X size={16} aria-hidden="true" />{t.mapClose}</button>
-                {panel}
-              </>}
+              {sel ? panel : showList && <CityList t={t} lang={lang} points={inView} metric={metric} onPick={(p) => selectCity(p)} onClose={() => setShowList(false)} />}
             </section>
           )}
         </div>
@@ -303,19 +311,12 @@ export default function MapPage() {
   );
 }
 
+const METRICS = ["now", "max", "rain"] as const;
+const METRIC_ICON = { now: Thermometer, max: ThermometerSun, rain: CloudRain };
+
 function Controls({ t, metric, onMetric, compact }: { t: Dict; metric: Metric; onMetric: (m: Metric) => void; compact?: boolean }) {
-  const items: [Metric, string, typeof Thermometer][] = [["now", t.mapNow, Thermometer], ["max", t.mapMax, ThermometerSun], ["rain", t.mapRain, CloudRain]];
-  return (
-    <div>
-      {!compact && <p className="mb-1 text-xs text-muted">{t.mapShow}</p>}
-      <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={t.mapShow}>
-        {items.map(([k, label, Icon]) => (
-          <button key={k} role="radio" aria-checked={metric === k} onClick={() => onMetric(k)}
-            className={`flex min-h-10 items-center rounded-md text-sm ${compact ? "gap-1 px-2" : "gap-1.5 px-3"} ${metric === k ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}><Icon size={compact ? 15 : 16} aria-hidden="true" />{label}</button>
-        ))}
-      </div>
-    </div>
-  );
+  const label = { now: t.mapNow, max: t.mapMax, rain: t.mapRain };
+  return <Seg label={t.mapShow} items={METRICS} value={metric} onChange={onMetric} text={(m) => label[m]} icon={(m) => METRIC_ICON[m]} compact={compact} />;
 }
 
 function Legend({ t, metric, compact }: { t: Dict; metric: Metric; compact?: boolean }) {
@@ -339,19 +340,22 @@ function Status({ t, data, failed }: { t: Dict; data: WorldMap | null; failed: b
   return <p className="mt-3 text-xs text-muted">{data.points.length ? t.mapUpdated : t.mapNoData}</p>;
 }
 
-function CityList({ t, lang, points, metric, onPick }: { t: Dict; lang: Lang; points: MapPoint[]; metric: Metric; onPick: (p: MapPoint) => void }) {
+function CityList({ t, lang, points, metric, onPick, onClose }: { t: Dict; lang: Lang; points: MapPoint[]; metric: Metric; onPick: (p: MapPoint) => void; onClose?: () => void }) {
   return (
     <div>
-      <h2 className="text-sm font-semibold">{t.mapListTitle(points.length)}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">{t.mapListTitle(points.length)}</h2>
+        {onClose && <button type="button" onClick={onClose} className="-mr-2 flex min-h-11 items-center gap-1 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink"><X size={16} aria-hidden="true" />{t.mapClose}</button>}
+      </div>
       {points.length === 0 ? <p className="mt-2 text-sm text-muted">{t.mapListEmpty}</p> : (
         <ul className="mt-2 divide-y divide-line">
           {points.map((p) => {
             const v = valueOf(p, metric);
             return (
               <li key={p.id}>
-                <button onClick={() => onPick(p)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left text-sm hover:text-primary">
-                  <span className="min-w-0 truncate">{p.name}{p.country && <span className="text-muted"> · {p.country}</span>}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{v == null ? "–" : metric === "rain" ? `${num(v * 100, lang)}%` : `${num(v, lang)}°`}</span>
+                <button type="button" onClick={() => onPick(p)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left text-sm hover:text-primary">
+                  <span className="min-w-0 truncate">{nameIn(p, lang)}{p.country && <span className="text-muted"> · {countryName(p.country, lang)}</span>}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{v == null ? "–" : metric === "rain" ? `${num(v * 100, lang)}%` : deg(v, lang)}</span>
                 </button>
               </li>
             );
@@ -363,7 +367,7 @@ function CityList({ t, lang, points, metric, onPick }: { t: Dict; lang: Lang; po
 }
 
 function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onClose: () => void }) {
-  const close = <button onClick={onClose} className="min-h-10 shrink-0 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.mapBack}</button>;
+  const close = <button type="button" onClick={onClose} className="min-h-11 shrink-0 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.mapBack}</button>;
   if (sel.kind === "spot") {
     const name = sel.name ?? t.mapPicked;
     const q = new URLSearchParams({ lat: sel.lat.toFixed(4), lon: sel.lon.toFixed(4), name, kind: sel.name ? "city" : "coordinate" });
@@ -384,7 +388,7 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
   }
   const p = sel.p;
   const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: "city" });
-  if (p.country) q.set("sub", p.country);
+  if (p.country) { q.set("sub", countryName(p.country, lang)); q.set("cc", p.country); }
   const city = cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined }); // tem página própria?
   const ag = p.tmax?.agreement ?? p.now?.agreement;
   const ng = p.tmax?.n_groups ?? p.now?.n_groups ?? 0;
@@ -392,21 +396,19 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
     <div>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-display text-2xl font-extrabold leading-tight">{p.name}</h2>
-          {p.country && <p className="text-sm text-muted">{p.country}</p>}
+          <h2 className="font-display text-2xl font-extrabold leading-tight">{nameIn(p, lang)}</h2>
+          {p.country && <p className="text-sm text-muted">{countryName(p.country, lang)}</p>}
         </div>
         {close}
       </div>
       {p.now && <p className="mt-3 text-sm font-semibold text-muted">{t.nowTitle}</p>}
-      {p.now && <p className="font-display text-5xl font-extrabold leading-none">{Math.round(p.now.value)}°</p>}
+      {p.now && <p className="font-display text-5xl font-extrabold leading-none">{deg(p.now.value, lang)}</p>}
       <p className="mt-3 text-sm">
-        {p.tmax && <>{t.max} <b>{num(p.tmax.value, lang)}°</b></>}{p.tmin && <> · {t.min} <b>{num(p.tmin.value, lang)}°</b></>}
+        {p.tmax && <>{t.max} <b>{deg(p.tmax.value, lang)}</b></>}{p.tmin && <> · {t.min} <b>{deg(p.tmin.value, lang)}</b></>}
         {p.rain?.prob != null && <> · {num(p.rain.prob * 100, lang)}% {t.rainChance}</>}
       </p>
       {ag != null && (
-        <p className="mt-2 text-sm text-muted">
-          {ng < 3 ? t.fewModels : <>{t.agreement} {agreementWord(ag, lang)} ({ag}/100)</>}{ng > 0 && <> · {t.institutes(ng, 7)}</>}
-        </p>
+        <p className="mt-2 text-sm text-muted">{ng < 3 ? t.fewModels : t.s.conf[ag >= 75 ? "high" : ag >= 55 ? "mid" : "low"]}.</p>
       )}
       <a href={city ? cityHref(city) : `/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
     </div>

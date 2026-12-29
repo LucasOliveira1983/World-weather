@@ -2,6 +2,7 @@
 // Tudo sai dos mesmos números do gráfico, com regras fixas e explicáveis (sem IA, sem custo).
 import type { Compare, Consolidated, Marine, ModelSeries, Mode, Series } from "./api";
 import { consolidate, type Day } from "./consensus";
+import { num } from "./format";
 import type { Lang } from "./i18n";
 
 export type Sky = "clear" | "partly" | "cloudy" | "showers" | "rain" | "snow";
@@ -27,12 +28,18 @@ function per(on: ModelSeries[], idx: number[], v: Series, f: (xs: number[]) => n
 
 export interface Block { temp: Consolidated | null; rain: Consolidated | null; cloud: Consolidated | null; snow: Consolidated | null }
 
+/**
+ * Um limite só para ícone, palavra e frase, senão a frase diz "chuva provável" e o quadro diz "pode chover":
+ * 1 em cada 4 institutos já é "pode"; metade ou mais é "provável".
+ */
+const MAYBE = 0.25, LIKELY = 0.5;
+
 /** Céu de um período ou dia: neve e chuva mandam; sem elas, a nebulosidade. */
 export function skyOf(b: { rain?: Consolidated | null; cloud?: Consolidated | null; snow?: Consolidated | null }): Sky {
-  if ((b.snow?.rain_prob ?? 0) >= 0.5) return "snow";
+  if ((b.snow?.rain_prob ?? 0) >= LIKELY) return "snow";
   const p = b.rain?.rain_prob ?? 0;
-  if (p >= 0.5) return "rain";
-  if (p >= 0.25) return "showers";
+  if (p >= LIKELY) return "rain";
+  if (p >= MAYBE) return "showers";
   const c = b.cloud?.value;
   if (c == null) return "partly";
   return c < 30 ? "clear" : c < 70 ? "partly" : "cloudy";
@@ -65,11 +72,48 @@ export function nextPeriods(data: Compare, mode: Mode, enabled: (id: string) => 
   return out;
 }
 
+/** O céu de agora: só o horário atual, não o período inteiro ("Agora · Chuva" tem de ser agora mesmo). */
+export function nowSky(data: Compare, mode: Mode, enabled: (id: string) => boolean): Sky | null {
+  const on = data.models.filter((m) => enabled(m.id)), idx = [Math.min(data.now_index, data.times.length - 1)];
+  if (!on.length || idx[0] < 0) return null;
+  return skyOf({
+    rain: consolidate(per(on, idx, "rain", sum), mode, "rain", 0.2),
+    cloud: consolidate(per(on, idx, "cloud", avg), mode, "cloud"),
+    snow: consolidate(per(on, idx, "snow", sum), mode, "rain", 0.1),
+  });
+}
+
+/** Já é noite no lugar? Pela altura do sol, para o ícone de "Agora" bater com a janela de quem olha. */
+export function isNight(lat: number, lon: number, when = new Date()): boolean {
+  const rad = Math.PI / 180, d = when.getTime() / 86400000 - 10957.5; // dias desde 01/01/2000, 12h UTC
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const l = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, e = 23.439 * rad;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l));
+  const ha = (280.46061837 + 360.98564736629 * d + lon) * rad - ra;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) < -0.833 * rad;
+}
+
+/**
+ * Hoje, daqui para a frente: chuva, neve e nuvens só do que falta do dia. Sem isso, às 20h a linha de hoje
+ * dizia "pode chover" (a chuva da manhã) enquanto a frase dizia "sem chuva nas próximas horas".
+ * A máxima e a mínima continuam as do dia inteiro.
+ */
+export function withRestOfToday(days: Day[], data: Compare, mode: Mode, enabled: (id: string) => boolean): Day[] {
+  const on = data.models.filter((m) => enabled(m.id)), now = data.times[data.now_index];
+  if (!on.length || !now || days[0]?.date !== now.slice(0, 10)) return days;
+  const idx = data.times.flatMap((t, i) => (i >= data.now_index && t.startsWith(days[0].date) ? [i] : []));
+  return [{ ...days[0],
+    rain: consolidate(per(on, idx, "rain", sum), mode, "rain", 0.5),
+    cloud: consolidate(per(on, idx, "cloud", avg), mode, "cloud"),
+    snow: consolidate(per(on, idx, "snow", sum), mode, "rain", 0.5),
+  }, ...days.slice(1)];
+}
+
 export type RainWord = "none" | "maybe" | "likely" | "heavy";
 export function rainWord(r: Consolidated | null | undefined): RainWord {
   const p = r?.rain_prob ?? 0;
-  if (p >= 0.6) return (r?.value ?? 0) >= 20 ? "heavy" : "likely";
-  return p >= 0.25 ? "maybe" : "none";  // mesmo limiar do ícone (skyOf)
+  if (p >= LIKELY) return (r?.value ?? 0) >= 20 ? "heavy" : "likely";
+  return p >= MAYBE ? "maybe" : "none";
 }
 
 export type Frost = "weak" | "moderate" | "strong";
@@ -89,12 +133,12 @@ export function frostRisk(d: Day): Frost | null {
 
 export function snowRisk(d: Day): { level: "maybe" | "likely"; cm: number } | null {
   const p = d.snow?.rain_prob ?? 0;
-  if (p < 0.25) return null;
-  return { level: p >= 0.5 ? "likely" : "maybe", cm: d.snow?.value ?? 0 };
+  if (p < MAYBE) return null;
+  return { level: p >= LIKELY ? "likely" : "maybe", cm: d.snow?.value ?? 0 };
 }
 
 export function daySky(d: Day): Sky {
-  return skyOf({ rain: d.rain, cloud: d.cloud, snow: d.snow?.rain_prob != null && d.snow.rain_prob >= 0.5 ? d.snow : null });
+  return skyOf({ rain: d.rain, cloud: d.cloud, snow: d.snow });
 }
 
 /** Quanto os institutos concordam hoje e amanhã (temperatura e chuva). */
@@ -107,14 +151,14 @@ export function confidence(days: Day[], periods: Period[]): Level | null {
 }
 
 export interface ModelDay { id: string; label: string; tmax: number | null; tmin: number | null; rain: number | null }
-/** Máxima, mínima e chuva do dia em cada modelo ligado: os pontinhos de concordância. */
-export function perModelDay(data: Compare, date: string, enabled: (id: string) => boolean): ModelDay[] {
+/** Máxima, mínima e chuva do dia em cada modelo ligado: os números do placar. */
+export function perModelDay(data: Compare, date: string, enabled: (id: string) => boolean, lang: Lang): ModelDay[] {
   const idx = data.times.flatMap((t, i) => (t.startsWith(date) ? [i] : []));
   return data.models.filter((m) => enabled(m.id)).map((m) => {
     const t = idx.map((i) => m.values.temp?.[i]).filter((x): x is number => x != null);
     const r = idx.map((i) => m.values.rain?.[i]).filter((x): x is number => x != null);
     const ok = (xs: number[]) => xs.length >= idx.length * 0.75;
-    return { id: m.id, label: m.kind === "ai" ? `${m.institute} IA` : m.institute,
+    return { id: m.id, label: m.kind === "ai" ? `${m.institute} ${lang === "pt" ? "IA" : "AI"}` : m.institute,
       tmax: ok(t) ? Math.max(...t) : null, tmin: ok(t) ? Math.min(...t) : null, rain: ok(r) ? sum(r) : null };
   });
 }
@@ -133,14 +177,19 @@ export const SKY_WORD = {
   pt: { clear: "sol", partly: "sol entre nuvens", cloudy: "céu nublado", showers: "pode chover", rain: "chuva", snow: "neve" },
   en: { clear: "sunny", partly: "sun and clouds", cloudy: "cloudy", showers: "chance of showers", rain: "rain", snow: "snow" },
 };
+/** À noite não há sol: usado para o resto de hoje depois das 18h. */
+export const SKY_WORD_NIGHT = {
+  pt: { ...SKY_WORD.pt, clear: "céu limpo", partly: "algumas nuvens" },
+  en: { ...SKY_WORD.en, clear: "clear skies", partly: "some clouds" },
+};
 
 export function headline(days: Day[], periods: Period[], lang: Lang, tomorrow = true): string {
-  const n = (x: number | undefined) => (x == null ? "–" : Math.round(x));
+  const n = (x: number | undefined) => num(x, lang);
   const parts: string[] = [];
   const d0 = days[0], d1 = days[1];
   if (d0?.tmax) parts.push(lang === "pt" ? `${FEEL.pt(d0.tmax.value)}, máxima de ${n(d0.tmax.value)}°.` : `${FEEL.en(d0.tmax.value)}, high of ${n(d0.tmax.value)}°.`);
-  const wet = periods.find((p) => (p.rain?.rain_prob ?? 0) >= 0.5), maybe = periods.find((p) => (p.rain?.rain_prob ?? 0) >= 0.25);
-  const snowy = periods.find((p) => (p.snow?.rain_prob ?? 0) >= 0.5);
+  const wet = periods.find((p) => (p.rain?.rain_prob ?? 0) >= LIKELY), maybe = periods.find((p) => (p.rain?.rain_prob ?? 0) >= MAYBE);
+  const snowy = periods.find((p) => (p.snow?.rain_prob ?? 0) >= LIKELY);
   const when = (p: Period) => `${!p.today ? (lang === "pt" ? "amanhã " : "tomorrow ") : ""}${WHEN[lang][p.key]}`;
   if (snowy) parts.push(lang === "pt" ? `Neve provável ${when(snowy)}.` : `Snow likely ${when(snowy)}.`);
   else if (wet) parts.push(lang === "pt" ? `Chuva provável ${when(wet)}.` : `Rain likely ${when(wet)}.`);
@@ -169,7 +218,7 @@ const COMPASS = {
 };
 export const compass = (deg: number, lang: Lang) => COMPASS[lang][Math.round(deg / 45) % 8];
 
-export interface SeaNow { wave: Consolidated; period: number | null; dir: number | null; sst: number | null }
+export interface SeaNow { wave: Consolidated; period: number | null; dir: number | null }
 export interface SeaDay { date: string; wave: Consolidated; perModel: { label: string; v: number }[] }
 
 /** Agora e os próximos dias no mar: consenso entre institutos (um voto por grupo). */
@@ -180,10 +229,7 @@ export function seaOutlook(m: Marine): { now: SeaNow | null; days: SeaDay[] } {
   const w = consolidate(at(i0, "wave"), "consensus", "wave");
   const periods = at(i0, "period").map((x) => x.v).filter((x): x is number => x != null);
   const dirs = at(i0, "dir").map((x) => x.v).filter((x): x is number => x != null);
-  const today = times[i0].slice(0, 10);
-  const sstDay = (m.sst ?? []).filter((x, i): x is number => x != null && times[i].startsWith(today));
-  const sst = sstDay.length ? avg(sstDay) : null;
-  const now = w ? { wave: w, period: periods.length ? avg(periods) : null, dir: dirs.length ? circMean(dirs) : null, sst } : null;
+  const now = w ? { wave: w, period: periods.length ? avg(periods) : null, dir: dirs.length ? circMean(dirs) : null } : null;
   const dates = [...new Set(times.map((t) => t.slice(0, 10)))].filter((d) => d >= times[i0].slice(0, 10));
   const days: SeaDay[] = [];
   for (const date of dates) {

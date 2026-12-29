@@ -52,7 +52,7 @@ export interface MarineModel { id: string; institute: string; name: string; grou
   values: { wave: (number | null)[]; period: (number | null)[]; dir: (number | null)[]; swell: (number | null)[] } }
 export interface Marine {
   available: boolean; reason?: string; location?: { lat: number; lon: number; distance_km: number | null; timezone: string };
-  step_hours?: number; times?: string[]; now_index?: number; models?: MarineModel[]; sst?: (number | null)[] | null;
+  step_hours?: number; times?: string[]; now_index?: number; models?: MarineModel[];
   attribution?: string[]; note?: string;
 }
 export const marine = (lat: number, lon: number) => get<Marine>(`/v1/marine?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
