@@ -49,10 +49,10 @@ export default function Header({ t, lang, onLang, theme, onTheme, onPick, active
         </div>
       </div>
       <div className={divider ? "border-b border-line" : ""}>
-        <nav aria-label={t.navLabel} className="mx-auto mt-2 flex max-w-[1240px] gap-1 px-4 sm:px-5">
+        <nav aria-label={t.navLabel} className="mx-auto mt-2 flex max-w-[1240px] px-4 min-[360px]:gap-1 sm:px-5">
           {tabs.map((x) => (
             <a key={x.id} href={x.href} aria-current={active === x.id ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 text-sm font-medium ${active === x.id ? "border-primary text-ink" : "border-transparent text-muted hover:border-line-strong hover:text-ink"}`}>
+              className={`flex min-h-11 items-center gap-2 whitespace-nowrap border-b-[3px] px-2.5 text-sm font-medium min-[360px]:px-3 ${active === x.id ? "border-primary text-ink" : "border-transparent text-muted hover:border-line-strong hover:text-ink"}`}>
               <x.Icon size={18} aria-hidden="true" className={x.id === "live" ? "text-live-ink" : undefined} />{x.label}
             </a>
           ))}

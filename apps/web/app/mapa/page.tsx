@@ -295,7 +295,7 @@ export default function MapPage() {
             </button>
           </div>
           {!sel && !showList && (
-            <div className="pointer-events-none absolute bottom-8 left-3 w-56 rounded-lg bg-hero/95 p-2 shadow-card lg:hidden"><Legend t={t} metric={metric} compact /></div>
+            <div className="pointer-events-none absolute bottom-12 left-3 w-56 rounded-lg bg-hero/95 p-2 shadow-card lg:hidden"><Legend t={t} metric={metric} compact /></div>
           )}
           {(sel || showList || noData || failed) && (
             <section className="absolute inset-x-0 bottom-0 max-h-[60%] overflow-y-auto rounded-t-2xl border-t border-line bg-hero p-4 shadow-[0_-8px_24px_rgba(11,27,42,0.12)] lg:hidden"

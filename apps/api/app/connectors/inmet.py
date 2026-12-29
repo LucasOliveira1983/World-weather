@@ -62,7 +62,7 @@ class INMET:
     name = "inmet"
 
     def __init__(self, client: httpx.AsyncClient | None = None):
-        self.client = client or httpx.AsyncClient(timeout=10, headers={"User-Agent": "WorldWeather/1.0 (+world-weather-livid.vercel.app)"})
+        self.client = client or httpx.AsyncClient(timeout=10, headers={"User-Agent": "WorldWeather/1.0 (+https://www.worldweather.com.br)"})
 
     async def municipality(self, name: str, uf: str) -> dict | None:
         key = f"ibge:{uf}"

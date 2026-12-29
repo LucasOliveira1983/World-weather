@@ -29,9 +29,7 @@
   --ww-on-primary: #ffffff;
 
   /* Sinais */
-  --ww-good: #009e8e;
-  --ww-mid: #e0941a;
-  --ww-low: #d9443c;
+  --ww-hot: #d9443c;        /* placar: espera mais calor que a maioria (o par é --ww-frost) */
   --ww-success: #066359;
   --ww-success-bg: #e3f8f5;
   --ww-warning: #8a5300;
@@ -71,9 +69,7 @@
   --ww-primary-hover: #7dbff8;
   --ww-on-primary: #06182a;
 
-  --ww-good: #1fd6c2;
-  --ww-mid: #f5b142;
-  --ww-low: #f0716a;
+  --ww-hot: #f0716a;
   --ww-success: #5ee6d6;
   --ww-success-bg: rgba(0, 200, 179, 0.16);
   --ww-warning: #fbc96b;
@@ -122,6 +118,7 @@
   --color-live-ink: var(--ww-live-ink);
   --color-rain: var(--ww-rain);
   --color-frost: var(--ww-frost);
+  --color-hot: var(--ww-hot);
 
   /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. */
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;

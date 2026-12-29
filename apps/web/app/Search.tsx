@@ -96,7 +96,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
         value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         placeholder={t.search} aria-label={t.search} role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list" autoComplete="off" enterKeyHint="search"
         aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
-        className="h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface pl-10 pr-4 text-base text-ink placeholder:text-muted"
+        className="h-11 w-full min-w-0 text-ellipsis rounded-lg border border-line-strong bg-surface pl-10 pr-4 text-base text-ink placeholder:text-muted"
       />
       </div>
       <button type="button" onClick={locate} disabled={busy} title={t.myLocationLabel} aria-label={t.myLocationLabel}

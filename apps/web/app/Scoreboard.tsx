@@ -92,7 +92,7 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
         {items.map((it) => {
           const up = c.above.some((a) => a.label === it.label), down = c.below.some((b) => b.label === it.label);
           return (
-            <li key={it.label} className={`block rounded-xl border bg-surface px-3 py-2 min-[360px]:flex min-[360px]:items-center min-[360px]:justify-between min-[360px]:gap-2 sm:block sm:py-2.5 ${up ? "border-[color:var(--ww-low)]" : down ? "border-frost" : "border-line"}`}>
+            <li key={it.label} className={`block rounded-xl border bg-surface px-3 py-2 min-[360px]:flex min-[360px]:items-center min-[360px]:justify-between min-[360px]:gap-2 sm:block sm:py-2.5 ${up ? "border-hot" : down ? "border-frost" : "border-line"}`}>
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -101,7 +101,7 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
                 </p>
                 <p className="mt-0.5 text-sm font-semibold leading-tight sm:mt-1 sm:truncate">{it.label}</p>
               </div>
-              <p className={`shrink-0 font-display text-2xl font-extrabold tabular-nums ${up ? "text-[color:var(--ww-low)]" : down ? "text-frost" : ""}`}>
+              <p className={`shrink-0 font-display text-2xl font-extrabold tabular-nums ${up ? "text-hot" : down ? "text-frost" : ""}`}>
                 {deg(it.v, lang)}
                 {up && <ArrowUp size={16} role="img" aria-label={t.s.hotter} className="ml-1 inline align-[2px]" />}
                 {down && <ArrowDown size={16} role="img" aria-label={t.s.cooler} className="ml-1 inline align-[2px]" />}

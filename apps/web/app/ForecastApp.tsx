@@ -8,7 +8,7 @@ import { subtitle } from "./Search";
 import { FavBar, FavButton, InstallCard, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
 import { compare, inmetForecast, latestObs, marine, type Compare, type Inmet, type LatestObs, type Marine, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type DailyExtra, type Day } from "@/lib/consensus";
-import { ago, deg, num } from "@/lib/format";
+import { ago, dayShort, deg, num } from "@/lib/format";
 import { goTo } from "@/lib/goTo";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
@@ -227,6 +227,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
                 : !data ? <NowSkeleton t={t} />
                 : modelsOn === 0 ? <div className="mt-5 max-w-2xl rounded-xl border border-dashed border-line-strong p-4 text-sm">
                     <p className="text-muted">{inmetOn ? t.inmetOnly : t.s.noModels}</p>
+                    {inmetOn && <InmetDays t={t} lang={lang} days={inmet!.days} today={data.times[data.now_index]?.slice(0, 10)} />}
                     <button type="button" onClick={selectAll} className="mt-3 min-h-11 rounded-lg bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">{t.s.useAll}</button>
                   </div>
                 : <Now t={t} lang={lang} data={data} temps={temps} sky={nowSky(data, mode, enabled)} night={isNight(place.lat, place.lon)} line={headline(days, periods, lang, false)}
@@ -367,6 +368,21 @@ function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
         })}
       </div>
     </div>
+  );
+}
+
+/** Só o INMET ligado: os dias dele, com o texto oficial (sem isso, a pessoa escolhia o INMET e não via nada dele). */
+function InmetDays({ t, lang, days, today }: { t: Dict; lang: Lang; days: Inmet["days"]; today?: string }) {
+  return (
+    <ul className="mt-3 divide-y divide-line border-y border-line">
+      {days.filter((d) => d.tmax != null && (!today || d.date >= today)).map((d) => (
+        <li key={d.date} className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[4rem_6rem_minmax(0,1fr)]">
+          <span className="font-semibold">{d.date === today ? t.today : dayShort(d.date, lang)}</span>
+          <span className="tabular-nums"><span className="text-muted">{deg(d.tmin, lang)}</span> <span className="font-display text-lg font-extrabold">{deg(d.tmax, lang)}</span></span>
+          {d.summary && <span lang="pt-BR" className="col-start-2 text-muted sm:col-start-3">{d.summary}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
