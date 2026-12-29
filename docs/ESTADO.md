@@ -1,5 +1,9 @@
 # Estado do projeto
 
+## 29/12/2026 — Fim dos pontinhos
+
+- Lucas não gostou dos pontinhos de concordância ("muito esquisito"). Ao abrir um dia agora aparecem uma frase ("A maioria prevê de 32° a 34°. Mais calor: ECCC (35°)…") e uma tabela curta por instituto (cor do gráfico, máxima, mínima, chuva), com seta ↑/↓ em quem destoa. No mar, a altura por instituto virou etiquetas simples. Não voltar a usar gráfico de pontos para o público geral.
+
 ## 29/12/2026 — Gráfico à vista, mas calmo
 
 - O gráfico saiu do fim da página e fica logo depois de "Próximas horas" (`#grafico`). Abre calmo: só a previsão combinada e a faixa da maioria (`Chart` com `each=false`; a faixa aparece em texto no toque). O botão "Ver cada instituto" mostra as linhas de todos, a escolha dos institutos e o modo de combinar.

@@ -3,16 +3,17 @@
 // A previsão para quem não quer ler gráfico: frase, períodos do dia, dias com barra de mínima e máxima,
 // pontinhos de concordância entre institutos, avisos (geada, neve, mar) e o cartão do mar.
 import { useState } from "react";
-import { ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
 import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
 import { dayLabel, num, weekday } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import {
   compass, daySky, frostRisk, perModelDay, rainWord, seaState, snowRisk,
-  type Level, type Period, type SeaDay, type SeaNow,
+  type Level, type ModelDay, type Period, type SeaDay, type SeaNow,
 } from "@/lib/outlook";
 import WxIcon from "./WxIcon";
+import { colorOf } from "@/lib/models";
 
 /** Cor da barra pela máxima: do frio (azul) ao muito quente (laranja escuro). */
 const tempColor = (t: number) => (t >= 32 ? "#e2673a" : t >= 27 ? "#f0a23b" : t >= 20 ? "#f2c14e" : t >= 12 ? "#6cc4b0" : t >= 3 ? "#5b9bd5" : "#8fb8e8");
@@ -96,7 +97,7 @@ export function Alerts({ t, items }: { t: Dict; items: AlertItem[] }) {
   );
 }
 
-/* ---------- Pontinhos: cada ponto é a previsão de um instituto ---------- */
+/* ---------- O que cada instituto prevê: uma frase e uma tabela curta (nada para decifrar) ---------- */
 
 type Dot = { label: string; v: number };
 
@@ -108,67 +109,53 @@ export function cluster(items: Dot[], tol: number) {
     above: s.filter((d) => d.v - med > tol), below: s.filter((d) => med - d.v > tol) };
 }
 
-function DotStrip({ items, tol, fmt, minSpan, wet }: { items: Dot[]; tol: number; fmt: (v: number) => string; minSpan: number; wet?: (v: number) => boolean }) {
-  if (!items.length) return null;
-  const W = 320, P = 14;
-  let lo = Math.min(...items.map((d) => d.v)), hi = Math.max(...items.map((d) => d.v));
-  if (hi - lo < minSpan) { const c = (hi + lo) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; }
-  if (wet) { lo = 0; hi = Math.max(hi, minSpan); }
-  const x = (v: number) => P + ((v - lo) / (hi - lo || 1)) * (W - 2 * P);
-  const c = cluster(items, tol);
-  const rows: number[][] = [];
-  const placed = [...items].sort((a, b) => a.v - b.v).map((d) => {
-    const cx = x(d.v);
-    let r = rows.findIndex((row) => row.every((px) => Math.abs(px - cx) >= 12));
-    if (r < 0) { rows.push([]); r = rows.length - 1; }
-    rows[r].push(cx);
-    return { ...d, cx, r };
-  });
-  const H = 16 + rows.length * 13 + 16, base = 8 + rows.length * 13;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full max-w-md" role="img" aria-label={items.map((d) => `${d.label}: ${fmt(d.v)}`).join("; ")}>
-      {!wet && <rect x={x(c.lo) - 8} y={2} width={Math.max(16, x(c.hi) - x(c.lo) + 16)} height={base + 2} rx={7} fill="var(--ww-good)" opacity={0.14} />}
-      <line x1={P} x2={W - P} y1={base + 5} y2={base + 5} stroke="var(--ww-line-strong)" strokeWidth={1} />
-      {placed.map((d) => {
-        const color = wet ? (wet(d.v) ? "var(--ww-rain)" : "var(--ww-cloud-2)")
-          : c.above.some((a) => a.label === d.label) ? "var(--ww-low)" : c.below.some((b) => b.label === d.label) ? "var(--ww-frost)" : "var(--ww-primary)";
-        return <circle key={d.label} cx={d.cx} cy={base - d.r * 13} r={5.5} fill={color}><title>{`${d.label}: ${fmt(d.v)}`}</title></circle>;
-      })}
-      <text x={P} y={H - 2} fontSize={11} fill="var(--ww-muted)">{fmt(lo)}</text>
-      <text x={W - P} y={H - 2} fontSize={11} fill="var(--ww-muted)" textAnchor="end">{fmt(hi)}</text>
-    </svg>
-  );
-}
-
-function TempDots({ t, lang, items, title }: { t: Dict; lang: Lang; items: Dot[]; title: string }) {
-  if (!items.length) return null;
-  const c = cluster(items, 1.5), r = (v: number) => Math.round(v);
+function DayModels({ t, lang, models }: { t: Dict; lang: Lang; models: (ModelDay & { color: string })[] }) {
+  if (!models.length) return null;
+  const r = (v: number) => Math.round(v);
+  const mm = (v: number) => num(v, lang, v < 10 && v % 1 ? 1 : 0);
+  const c = cluster(models.flatMap((m) => (m.tmax == null ? [] : [{ label: m.label, v: m.tmax }])), 1.5);
+  const hot = new Set(c.above.map((d) => d.label)), cold = new Set(c.below.map((d) => d.label));
   const names = (ds: Dot[]) => ds.map((d) => `${d.label} (${r(d.v)}°)`).join(", ");
+  const wet = models.filter((m) => (m.rain ?? 0) >= 1).length;
   return (
-    <div>
-      <p className="text-xs font-semibold text-muted">{title}</p>
-      <DotStrip items={items} tol={1.5} minSpan={6} fmt={(v) => `${r(v)}°`} />
-      <p className="text-sm text-muted">
+    <div className="pb-5 pt-1">
+      <p className="max-w-2xl text-sm">
         {t.s.dotsMostly(r(c.lo), r(c.hi))}
         {c.above.length > 0 && <> {t.s.dotsHot(names(c.above))}</>}
         {c.below.length > 0 && <> {t.s.dotsCold(names(c.below))}</>}
+        {" "}{t.s.dotsRainCount(wet, models.length)}
       </p>
-    </div>
-  );
-}
-
-function RainDots({ t, lang, items }: { t: Dict; lang: Lang; items: Dot[] }) {
-  if (!items.length) return null;
-  const wet = items.filter((d) => d.v >= 1);
-  const f = (v: number) => num(v, lang, v < 10 && v % 1 ? 1 : 0);
-  return (
-    <div>
-      <p className="text-xs font-semibold text-muted">{t.s.dotsRain}</p>
-      {wet.length > 0 && <DotStrip items={items} tol={999} minSpan={5} fmt={(v) => `${f(v)} mm`} wet={(v) => v >= 1} />}
-      <p className="text-sm text-muted">
-        {t.s.dotsRainCount(wet.length, items.length)}
-        {wet.length > 1 && <> {t.s.dotsRainRange(f(Math.min(...wet.map((d) => d.v))), f(Math.max(...wet.map((d) => d.v))))}</>}
-      </p>
+      <table className="mt-3 w-full max-w-xl text-sm tabular-nums">
+        <caption className="sr-only">{t.s.eachTitle}</caption>
+        <thead>
+          <tr className="border-b border-line text-left text-xs text-muted">
+            <th scope="col" className="py-1.5 font-normal">{t.institute}</th>
+            <th scope="col" className="py-1.5 text-right font-normal">{t.max}</th>
+            <th scope="col" className="py-1.5 text-right font-normal">{t.min}</th>
+            <th scope="col" className="py-1.5 text-right font-normal">{t.rain}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {models.map((m) => {
+            const up = hot.has(m.label), down = cold.has(m.label), rain = m.rain ?? 0;
+            return (
+              <tr key={m.id}>
+                <th scope="row" className="py-1.5 text-left font-normal">
+                  <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: m.color }} aria-hidden="true" />{m.label}
+                </th>
+                <td className={`py-1.5 text-right font-semibold ${up ? "text-[color:var(--ww-low)]" : down ? "text-frost" : ""}`}>
+                  {/* seta além da cor: quem não distingue cores também vê quem destoa */}
+                  {up && <ArrowUp size={13} aria-label={t.s.hotter} className="mr-0.5 inline align-[-2px]" />}
+                  {down && <ArrowDown size={13} aria-label={t.s.cooler} className="mr-0.5 inline align-[-2px]" />}
+                  {m.tmax != null ? `${r(m.tmax)}°` : "–"}
+                </td>
+                <td className="py-1.5 text-right text-muted">{m.tmin != null ? `${r(m.tmin)}°` : "–"}</td>
+                <td className={`py-1.5 text-right ${rain >= 1 ? "font-semibold text-rain" : "text-muted"}`}>{rain >= 1 ? `${mm(rain)} mm` : "–"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -190,7 +177,7 @@ export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, hea
           const rw = rainWord(d.rain), sky = daySky(d), isOpen = open === d.date, snowy = sky === "snow";
           const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
           const tmin = d.tmin?.value, tmax = d.tmax?.value, inm = byDate.get(d.date);
-          const models = isOpen ? perModelDay(view, d.date, enabled) : [];
+          const models = isOpen ? perModelDay(view, d.date, enabled).map((m) => ({ ...m, color: colorOf(m.id) })) : [];
           return (
             <li key={d.date}>
               <button onClick={() => setOpen(isOpen ? null : d.date)} aria-expanded={isOpen}
@@ -211,10 +198,9 @@ export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, hea
                 <ChevronDown size={18} aria-hidden="true" className={`text-primary transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} />
               </button>
               {isOpen && (
-                <div className="grid gap-5 pb-5 pt-1 sm:grid-cols-2">
-                  <TempDots t={t} lang={lang} title={t.s.dotsMax} items={models.flatMap((m) => (m.tmax == null ? [] : [{ label: m.label, v: m.tmax }]))} />
-                  <RainDots t={t} lang={lang} items={models.flatMap((m) => (m.rain == null ? [] : [{ label: m.label, v: m.rain }]))} />
-                  {inm?.summary && <p className="text-sm sm:col-span-2"><span className="font-semibold">{t.inmetName}:</span> {inm.summary}{inm.tmax != null && ` (${inm.tmax}°/${inm.tmin}°)`}</p>}
+                <div>
+                  <DayModels t={t} lang={lang} models={models} />
+                  {inm?.summary && <p className="-mt-2 pb-5 text-sm"><span className="font-semibold">{t.inmetName}:</span> {inm.summary}{inm.tmax != null && ` (${inm.tmax}°/${inm.tmin}°)`}</p>}
                 </div>
               )}
             </li>
@@ -255,7 +241,9 @@ export function SeaCard({ t, lang, now, days }: { t: Dict; lang: Lang; now: SeaN
       {today && today.perModel.length > 1 && (
         <div className="mt-4">
           <p className="text-xs font-semibold text-muted">{t.s.seaDots}</p>
-          <DotStrip items={today.perModel} tol={0.4} minSpan={1} fmt={(v) => `${num(v, lang, 1)} m`} />
+          <ul className="mt-2 flex flex-wrap gap-2 text-sm tabular-nums">
+            {today.perModel.map((p) => <li key={p.label} className="rounded-lg border border-line px-2.5 py-1">{p.label} <b>{num(p.v, lang, 1)} m</b></li>)}
+          </ul>
         </div>
       )}
       <p className="mt-3 text-xs text-muted">{t.s.seaNote} {t.s.seaSource}</p>
