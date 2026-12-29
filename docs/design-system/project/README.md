@@ -7,13 +7,13 @@ O WORLD WEATHER compara lado a lado as previsões de vários institutos de meteo
 ## Princípios
 
 1. **O placar dos institutos é a nossa assinatura.** Nenhum site de previsão comum mostra o número de cada instituto, com a bandeira do país, e diz se eles concordam. Ele fica no topo, logo depois do "agora". O que não for o placar (horas, gráfico, dias, mar) vem depois.
-0. **Mostrar a divergência, não escondê-la.** O diferencial do produto é ver vários institutos ao mesmo tempo. A previsão combinada aparece em destaque, mas os modelos ficam sempre visíveis atrás dela, com a faixa de incerteza.
-2. **Linguagem de quem não é meteorologista.** "Previsão combinada", não "ensemble". "Concordância média", não "σ = 2,1". Todo termo técnico tem uma explicação a um toque de distância.
-3. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul é sempre ação. Âmbar é sempre tempo ("agora") ou atenção. Turquesa da marca nunca é texto.
-4. **Todo estado é desenhado.** Carregando (esqueleto), erro (com "Tentar de novo"), sem dados, sem internet, modelo atrasado, câmera indisponível.
-5. **Feito para o polegar.** Nenhum controle tem menos de 44px de altura (`tap-min`). Funciona de 375px a 1240px sem rolagem lateral.
-6. **Não me faça pensar (Steve Krug).** A resposta vem antes do gráfico: frase-resumo, períodos do dia e dias com barra de mínima e máxima. Palavras desnecessárias saem; cada tela diz onde a pessoa está (aba marcada, trilha "Início › Previsão por cidade"); o que é clicável parece clicável (seta em cada dia, botão com ícone); convenções de sempre (lupa na busca, alfinete para lugar, estrela para favorito).
-7. **Sinais claros e retorno imediato (Don Norman).** Cada controle mostra o que faz (ícone + texto, nunca ícone sozinho), responde na hora ("✓ Link copiado", seta que gira ao abrir) e mapeia o mundo real (a seta das ondas aponta para onde elas vão; a barra do dia vai do frio ao quente). O detalhe fica a um toque, recolhido ("Comparar os institutos em detalhe").
+2. **Mostrar a divergência, não escondê-la.** O diferencial do produto é ver vários institutos ao mesmo tempo. A previsão combinada aparece em destaque, mas os modelos ficam sempre visíveis atrás dela, com a faixa de incerteza.
+3. **Linguagem de quem não é meteorologista.** "Previsão combinada", não "ensemble". "Concordância média", não "σ = 2,1". Todo termo técnico tem uma explicação a um toque de distância.
+4. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul é sempre ação. Âmbar é sempre tempo ("agora") ou atenção. Turquesa da marca nunca é texto.
+5. **Todo estado é desenhado.** Carregando (esqueleto), erro (com "Tentar de novo"), sem dados, sem internet, modelo atrasado, câmera indisponível.
+6. **Feito para o polegar.** Nenhum controle tem menos de 44px de altura (`tap-min`). Funciona de 375px a 1240px sem rolagem lateral.
+7. **Não me faça pensar (Steve Krug).** A resposta vem antes do gráfico: frase-resumo, períodos do dia e dias com barra de mínima e máxima. Palavras desnecessárias saem; cada tela diz onde a pessoa está (aba marcada, trilha "Início › Previsão por cidade"); o que é clicável parece clicável (seta em cada dia, botão com ícone); convenções de sempre (lupa na busca, alfinete para lugar, estrela para favorito).
+8. **Sinais claros e retorno imediato (Don Norman).** Cada controle mostra o que faz (ícone + texto, nunca ícone sozinho), responde na hora ("✓ Link copiado", seta que gira ao abrir) e mapeia o mundo real (a seta das ondas aponta para onde elas vão; a barra do dia vai do frio ao quente). O detalhe fica a um toque, recolhido ("Comparar os institutos em detalhe").
 
 ## Logo
 
