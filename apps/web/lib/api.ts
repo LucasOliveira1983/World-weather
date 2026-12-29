@@ -73,3 +73,8 @@ export interface LiveCam { id: string; title: string; channel: string | null; th
 export interface LiveCams { available: boolean; reason?: string; cams: LiveCam[]; attribution: string; note: string }
 export const livecams = (city: string, country: string | undefined, lang: string) =>
   get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}`);
+
+export interface InmetDay { date: string; tmax: number | null; tmin: number | null; summary: string | null; periods: { period: string; summary: string | null }[] | null; humidity: (number | null)[]; wind: string | null }
+export interface Inmet { available: boolean; reason?: string; code?: string; municipality?: string; uf?: string; days: InmetDay[]; attribution: string }
+export const inmetForecast = (name: string, admin1: string | undefined, country = "BR") =>
+  get<Inmet>(`/v1/inmet?name=${encodeURIComponent(name)}${admin1 ? `&admin1=${encodeURIComponent(admin1)}` : ""}&country=${country}`);

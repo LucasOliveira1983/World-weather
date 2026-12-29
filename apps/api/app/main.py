@@ -24,6 +24,7 @@ from .cache import BudgetExceeded, cache
 from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
 from .connectors.windy import map_url
 from .connectors.youtube import YouTubeLive
+from .connectors.inmet import INMET
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
@@ -37,6 +38,7 @@ nws = NWSAlerts()
 awc = AviationWeather()
 windy = WindyWebcams()
 youtube = YouTubeLive()
+inmet = INMET()
 
 KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure"}
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
@@ -147,6 +149,22 @@ async def webcams(
     except Exception:
         return {**base, "available": False, "reason": "provider_error", "webcams": []}
     return {**base, "available": True, "webcams": cams}
+
+
+@app.get("/v1/inmet")
+async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1: str | None = Query(None, max_length=60),
+                         country: str | None = Query(None, max_length=2)):
+    """Previsão oficial do INMET para um município brasileiro (5 dias: máx., mín., resumo em português)."""
+    base = {"source": "INMET", "attribution": "Previsão: Instituto Nacional de Meteorologia (INMET)"}
+    if country and country.upper() != "BR":
+        return {**base, "available": False, "reason": "fora_do_brasil", "days": []}
+    try:
+        res = await inmet.forecast(name, admin1)
+    except Exception:
+        return {**base, "available": False, "reason": "provider_error", "days": []}
+    if not res or not res["days"]:
+        return {**base, "available": False, "reason": "municipio_nao_encontrado", "days": []}
+    return {**base, "available": True, **res}
 
 
 @app.get("/v1/livecams")

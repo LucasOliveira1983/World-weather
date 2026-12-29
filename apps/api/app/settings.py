@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     windy_url: str = "https://api.windy.com/webcams/api/v3/webcams"
     windy_api_key: str | None = None  # plano gratuito em api.windy.com
     youtube_url: str = "https://www.googleapis.com/youtube/v3"
+    inmet_url: str = "https://apiprevmet3.inmet.gov.br"
+    ibge_url: str = "https://servicodados.ibge.gov.br/api/v1/localidades"
     youtube_api_key: str | None = None  # YouTube Data API v3 (Google Cloud), cota gratuita de 10.000 unidades/dia
     awc_url: str = "https://aviationweather.gov"
     nws_user_agent: str = "WORLD WEATHER (contato@exemplo.org)"

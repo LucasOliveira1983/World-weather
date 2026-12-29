@@ -5,8 +5,8 @@ import Chart from "./Chart";
 import Header from "./Header";
 import { subtitle } from "./Search";
 import { FavBar, FavButton, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
-import { compare, latestObs, type Compare, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
-import { dailySummary, seriesFor, type Day } from "@/lib/consensus";
+import { compare, inmetForecast, latestObs, type Compare, type Inmet, type LatestObs, type Mode, type Place, type Variable } from "@/lib/api";
+import { dailySummary, seriesFor, type DailyExtra, type Day } from "@/lib/consensus";
 import { agreementWord, ago, dayLabel, hour, num, weekday } from "@/lib/format";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
@@ -33,6 +33,9 @@ function placeToUrl(p: Place) {
   window.history.replaceState(null, "", `?${u}`);
 }
 
+const INMET_ID = "inmet";
+const INMET_COLOR = "#7c8a1e";
+
 export default function Home() {
   const [lang, setLang] = useState<Lang>("pt");
   const t = dict[lang];
@@ -43,10 +46,12 @@ export default function Home() {
   const [variable, setVariable] = useState<Variable>("temp");
   const [range, setRange] = useState<Range>("5");
   const [data, setData] = useState<Compare | null>(null);
+  const [inmet, setInmet] = useState<Inmet | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [showModeHelp, setShowModeHelp] = useState(false);
   const [geo, setGeo] = useState<"idle" | "locating" | "denied">("idle");
   const fav = useFavorites();
   const { theme, toggle: toggleTheme } = useTheme();
@@ -63,6 +68,7 @@ export default function Home() {
     try {
       en = localStorage.getItem("ww-lang") === "en"; if (en) setLang("en");
       const r = localStorage.getItem("ww-range"); if (r === "10" || r === "15") setRange(r);
+      const off = JSON.parse(localStorage.getItem("ww-off") ?? "[]"); if (Array.isArray(off)) setHidden(new Set(off));
     } catch {}
     const fromUrl = placeFromUrl();
     if (fromUrl) { setPlace(fromUrl); return; }
@@ -88,6 +94,17 @@ export default function Home() {
     return () => { live = false; };
   }, [place, attempt]);
 
+  // INMET: previsão oficial, só para municípios do Brasil.
+  useEffect(() => {
+    let live = true;
+    setInmet(null);
+    const br = place.country_code === "BR" || /\bBrasil\b|\bBrazil\b/.test(place.sub ?? "") || place === BRASILIA;
+    if (!br || place.kind === "coordinate" || place.kind === "airport" || place.name === t.myLocation) return;
+    const admin1 = place.admin1 ?? place.sub?.split(/[,·]/)[0]?.trim();
+    inmetForecast(place.name, admin1).then((r) => live && setInmet(r.available ? r : null)).catch(() => {});
+    return () => { live = false; };
+  }, [place, t.myLocation]);
+
   const elev = data?.location.elevation;
   useEffect(() => {
     let live = true;
@@ -97,15 +114,15 @@ export default function Home() {
     return () => { live = false; };
   }, [place, elev]);
 
+  // Seleção livre: quais e quantos institutos quiser (inclusive nenhum). Fica salva no aparelho.
   const enabled = useCallback((id: string) => !hidden.has(id), [hidden]);
-  const toggle = (id: string) => setHidden((h) => {
-    const n = new Set(h);
-    if (n.has(id)) n.delete(id);
-    else if (data && data.models.length - n.size > 1) n.add(id); // nunca esconder o último modelo
-    return n;
-  });
+  const saveHidden = (h: Set<string>) => { setHidden(h); try { localStorage.setItem("ww-off", JSON.stringify([...h])); } catch {} };
+  const allIds = useMemo(() => [...(data?.models.map((m) => m.id) ?? []), ...(inmet ? [INMET_ID] : [])], [data, inmet]);
+  const toggle = (id: string) => { const n = new Set(hidden); if (n.has(id)) n.delete(id); else n.add(id); saveHidden(n); };
+  const selectAll = () => saveHidden(new Set());
+  const selectNone = () => saveHidden(new Set(allIds));
 
-  // Período escolhido: o gráfico e os cartões usam só os primeiros N dias (a API já trouxe 15).
+  // Período escolhido: o gráfico e os dias usam só os primeiros N dias (a API já trouxe 15).
   const view = useMemo<Compare | null>(() => {
     if (!data) return null;
     const k = Math.min(data.times.length, (Number(range) * 24) / data.step_hours);
@@ -113,18 +130,22 @@ export default function Home() {
       ...m, values: Object.fromEntries(Object.entries(m.values).map(([v, a]) => [v, a?.slice(0, k)])) as typeof m.values })) };
   }, [data, range]);
   const n = view?.times.length ?? 0;
+  const inmetOn = !!inmet && enabled(INMET_ID);
+  const extra = useMemo<DailyExtra[]>(() => (inmet && inmetOn ? [{ group: INMET_ID, days: Object.fromEntries(inmet.days.map((d) => [d.date, { tmax: d.tmax, tmin: d.tmin }])) }] : []), [inmet, inmetOn]);
   const cons = useMemo(() => (view ? seriesFor(view.models, variable, mode, enabled, n) : []), [view, variable, mode, enabled, n]);
   const temps = useMemo(() => (data ? seriesFor(data.models, "temp", mode, enabled, data.times.length) : []), [data, mode, enabled]);
-  const days = useMemo(() => (view ? dailySummary(view.times, view.models, mode, enabled) : []), [view, mode, enabled]);
-  const groupsOn = useMemo(() => new Set(data?.models.filter((m) => enabled(m.id)).map((m) => m.group)).size, [data, enabled]);
+  const days = useMemo(() => (view ? dailySummary(view.times, view.models, mode, enabled, extra) : []), [view, mode, enabled, extra]);
+  const modelsOn = data?.models.filter((m) => enabled(m.id)).length ?? 0;
+  const groupsOn = new Set(data?.models.filter((m) => enabled(m.id)).map((m) => m.group)).size + (inmetOn ? 1 : 0);
 
-  function choose(p: Place) { setPlace(p); setHidden(new Set()); setGeo("idle"); placeToUrl(p); }
+  function choose(p: Place) { setPlace(p); setGeo("idle"); placeToUrl(p); }
   function changeRange(r: Range) { setRange(r); try { localStorage.setItem("ww-range", r); } catch {} }
   function changeLang(l: Lang) { setLang(l); try { localStorage.setItem("ww-lang", l); } catch {} }
   async function share() {
     placeToUrl(place);
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   }
+  const mapHref = `/mapa?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), z: "7", name: place.name, sub: subtitle(place, t) })}`;
 
   return (
     <main className="overflow-x-clip">
@@ -132,83 +153,112 @@ export default function Home() {
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
       {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
-      <section className="border-b border-line bg-hero pb-10 text-ink">
-        <div className="mx-auto grid max-w-[1240px] gap-8 px-4 sm:px-5 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className="min-w-0">
-            <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
-            <p className="mt-1 text-sm text-muted">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
-            {geo !== "idle" && place === BRASILIA && (
-              <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted">
-                {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />}
-                {geo === "locating" ? t.autoLocating : t.autoDenied}
-              </p>
-            )}
-            {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
-              : !data ? <Skeleton t={t} />
-              : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} />}
-            <div className="mt-2 flex flex-wrap items-center gap-4">
+      <section className="bg-hero pb-8 text-ink">
+        <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-5">
+          {/* Lugar e agora */}
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{place.name}</h1>
+              <p className="mt-1 text-sm text-muted">{subtitle(place, t) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+              {geo !== "idle" && place === BRASILIA && (
+                <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted">
+                  {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />}
+                  {geo === "locating" ? t.autoLocating : t.autoDenied}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 text-sm">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
-              <button onClick={share} className="mt-3 min-h-10 text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
-              <a href={`/mapa?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), z: "7", name: place.name, sub: subtitle(place, t) })}`} className="mt-3 flex min-h-10 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
+              <button onClick={share} className="min-h-11 text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
+              <a href={mapHref} className="flex min-h-11 items-center text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
             </div>
           </div>
+          {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
+            : !data ? <Skeleton t={t} />
+            : <Now t={t} lang={lang} data={data} temps={temps} day={days[0]} obs={obs} groupsOn={groupsOn} />}
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
-              <Seg label={t.modeLabel} items={MODES} value={mode} onChange={setMode} text={(m) => t[m]} />
-              <Seg label={t.rangeLabel} items={[...RANGES]} value={range} onChange={changeRange} text={(r) => t.rangeDays(Number(r))} />
+          {/* Controles: um principal, dois menus compactos */}
+          <div className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-3">
+            <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
+            <label className="text-xs text-muted">{t.rangeLabel}
+              <select value={range} onChange={(e) => changeRange(e.target.value as Range)}
+                className="mt-1 block h-10 rounded-lg border border-line-strong bg-surface pl-3 text-sm text-ink">
+                {RANGES.map((r) => <option key={r} value={r}>{t.rangeDays(Number(r))}</option>)}
+              </select>
+            </label>
+            <div className="text-xs text-muted">
+              <label htmlFor="combine">{t.combineLabel}</label>
+              <button onClick={() => setShowModeHelp((v) => !v)} aria-expanded={showModeHelp} aria-controls="mode-help"
+                className="ml-2 underline underline-offset-2 hover:text-ink">{t.whatIsThis}</button>
+              <select id="combine" value={mode} onChange={(e) => setMode(e.target.value as Mode)}
+                className="mt-1 block h-10 rounded-lg border border-line-strong bg-surface pl-3 text-sm text-ink">
+                {MODES.map((m) => <option key={m} value={m}>{t[m]}</option>)}
+              </select>
             </div>
-            <p className="mt-2 min-h-10 text-sm text-muted" aria-live="polite">{t.modeHelp[mode]}</p>
-            <h2 className="mt-3 text-sm font-semibold">{t.chartTitle[variable]}</h2>
-            {view && <Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
-            {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-surface-2 sm:h-[380px]" />}
-            {view && <Legend t={t} data={view} enabled={enabled} toggle={toggle} reset={() => setHidden(new Set())} />}
-            <p className="mt-3 text-xs text-muted">{t.chartHelp}</p>
           </div>
+          {showModeHelp && <p id="mode-help" className="mt-2 max-w-2xl text-sm text-muted">{t.modeHelp[mode]}</p>}
+
+          {/* Institutos: escolha livre */}
+          {data && <Institutes t={t} data={data} inmet={inmet} enabled={enabled} toggle={toggle} all={selectAll} none={selectNone} />}
+
+          {/* Gráfico */}
+          <h2 className="mt-6 text-sm font-semibold">{t.chartTitle[variable]}</h2>
+          {view && modelsOn > 0 && <Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
+          {view && modelsOn === 0 && (
+            <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
+              {inmetOn ? t.inmetOnly : t.pickOne}
+            </div>
+          )}
+          {!data && !err && <div className="mt-2 h-[320px] animate-pulse rounded-lg bg-surface-2 sm:h-[380px]" />}
+          {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{t.chartHelp}</p>}
         </div>
       </section>
 
-      {data && <WhyCompare t={t} lang={lang} data={data} place={place} />}
-
       {data && (
-        <>
-          <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
-            <h2 className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
-            <p className="mt-1 text-sm text-muted">{t.daysHelp}{range !== "5" && <> {t.rangeHelp}</>}</p>
-            <ol className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {days.map((d, i) => <DayCard key={d.date} t={t} lang={lang} d={d} first={i === 0} groupsOn={groupsOn} />)}
-            </ol>
-          </section>
-
-          <WebcamSection t={t} lang={lang} place={place} />
-
-          <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5">
-            <h2 className="font-display text-2xl font-extrabold">{t.tableTitle}</h2>
-            <p className="mt-1 text-sm text-muted">{t.tableHelp}</p>
-            <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
-          </section>
-        </>
+        <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5" aria-labelledby="days">
+          <h2 id="days" className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.daysHelp}{range !== "5" && <> {t.rangeHelp}</>}</p>
+          <DaysList t={t} lang={lang} days={days} inmet={inmetOn ? inmet : null} groupsOn={groupsOn} />
+        </section>
       )}
 
+      {data && <WebcamSection t={t} lang={lang} place={place} />}
+
+      {/* Para quem quer saber mais: recolhido */}
       <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-5">
-        <h2 className="font-display text-2xl font-extrabold">{t.howTitle}</h2>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {t.how.map(([q, a]) => (
-            <details key={q} className="group rounded-lg border border-line bg-surface p-4">
-              <summary className="cursor-pointer list-none font-semibold marker:hidden">
-                <span className="mr-2 inline-block transition-transform group-open:rotate-90" aria-hidden="true">›</span>{q}
-              </summary>
-              <p className="mt-2 text-sm text-muted">{a}</p>
-            </details>
-          ))}
+        <div className="divide-y divide-line border-y border-line">
+          {data && (
+            <More title={t.whyTitle}><WhyCompare t={t} lang={lang} data={data} place={place} /></More>
+          )}
+          {data && (
+            <More title={t.detailsModels}>
+              <p className="mt-2 text-sm text-muted">{t.tableHelp}</p>
+              <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
+            </More>
+          )}
+          <More title={t.howTitle}>
+            <dl className="mt-2 grid gap-4 md:grid-cols-2">
+              {t.how.map(([q, a]) => <div key={q}><dt className="font-semibold">{q}</dt><dd className="mt-1 text-sm text-muted">{a}</dd></div>)}
+            </dl>
+          </More>
         </div>
       </section>
 
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-muted sm:px-5">{t.sources}</p>
+        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-muted sm:px-5">{t.sources}{inmet && " · previsão oficial: INMET"}</p>
       </footer>
     </main>
+  );
+}
+
+function More({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group py-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold marker:hidden">
+        <span className="inline-block w-3 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">›</span>{title}
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -219,38 +269,75 @@ function Seg<T extends string>({ label, items, value, onChange, text }: { label:
       <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={label}>
         {items.map((i) => (
           <button key={i} role="radio" aria-checked={value === i} onClick={() => onChange(i)}
-            className={`min-h-10 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}>{text(i)}</button>
+            className={`min-h-9 rounded-md px-3 text-sm transition-colors ${value === i ? "bg-primary font-semibold text-on-primary" : "text-muted hover:text-ink"}`}>{text(i)}</button>
         ))}
       </div>
     </div>
   );
 }
 
-function Now({ t, lang, data, temps, day, obs }: { t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; day?: Day; obs: LatestObs | null }) {
+/** Escolha de institutos: tocar liga/desliga; "Nenhum" e depois um = ver só aquele. */
+function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
+  t: Dict; data: Compare; inmet: Inmet | null; enabled: (id: string) => boolean; toggle: (id: string) => void; all: () => void; none: () => void;
+}) {
+  const items = [
+    ...data.models.map((m) => ({ id: m.id, label: m.institute, sub: m.name, color: colorOf(m.id), tag: m.kind === "ai" ? "IA" : null })),
+    ...(inmet ? [{ id: INMET_ID, label: t.inmetName, sub: t.inmetModel, color: INMET_COLOR, tag: t.inmetTag }] : []),
+  ];
+  const on = items.filter((i) => enabled(i.id)).length;
+  return (
+    <div className="mt-6" role="group" aria-labelledby="inst-label">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <p id="inst-label" className="text-xs text-muted">{t.institutesLabel} <span className="tabular-nums">({on}/{items.length})</span></p>
+        <button onClick={all} disabled={on === items.length} className="min-h-9 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectAll}</button>
+        <button onClick={none} disabled={on === 0} className="min-h-9 text-xs text-primary underline underline-offset-4 disabled:text-muted disabled:no-underline">{t.selectNone}</button>
+      </div>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {items.map((i) => {
+          const sel = enabled(i.id);
+          return (
+            <button key={i.id} role="checkbox" aria-checked={sel} onClick={() => toggle(i.id)} title={i.sub}
+              className={`flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm transition-colors ${sel ? "border-line-strong bg-surface text-ink" : "border-line text-muted hover:text-ink"}`}>
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: sel ? i.color : "transparent", boxShadow: `inset 0 0 0 2px ${i.color}` }} aria-hidden="true" />
+              <span>{i.label}<span className="hidden text-muted sm:inline"> · {i.sub}</span></span>
+              {i.tag && <span className="rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">{i.tag}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Now({ t, lang, data, temps, day, obs, groupsOn }: { t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; day?: Day; obs: LatestObs | null; groupsOn: number }) {
   const i = data.now_index, now = temps[i];
   const from = data.times[i], to = data.times[i + 1];
   const next = temps.slice(i, i + Math.round(48 / data.step_hours)).filter(Boolean);
   const ag = next.length ? Math.round(next.reduce((s, c) => s + c!.agreement, 0) / next.length) : null;
   return (
-    <div className="mt-6">
-      <p className="text-sm font-semibold text-muted">{t.nowTitle} · {t.between} {hour(from, lang)}{to ? ` ${t.to} ${hour(to, lang)}` : ""}</p>
-      <p className="font-display text-8xl font-extrabold leading-none">{now ? `${Math.round(now.value)}°` : "–"}</p>
-      {day && (
-        <p className="mt-3 text-base">
-          {t.max} <b>{num(day.tmax?.value, lang)}°</b> · {t.min} <b>{num(day.tmin?.value, lang)}°</b>
-          {day.rain && <> · {num((day.rain.rain_prob ?? 0) * 100, lang)}% {t.rainChance}</>}
-        </p>
-      )}
-      {obs?.observation?.temp_c != null && obs.station && <ObsLine t={t} lang={lang} o={obs} forecast={now?.value} />}
-      {ag != null && now && (
-        <div className="mt-4 rounded-lg bg-surface-2 p-3">
-          <div className="flex items-baseline justify-between text-sm"><span>{t.agreement}</span><b>{ag}/100 · {agreementWord(ag, lang)}</b></div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ag} aria-label={t.agreement}>
-            <div className="h-full rounded-full" style={{ width: `${ag}%`, background: ag >= 75 ? "var(--ww-good)" : ag >= 50 ? "var(--ww-mid)" : "var(--ww-low)" }} />
-          </div>
-          <p className="mt-2 text-xs text-muted">{t.agreeSentence(agreementWord(ag, lang), now.n_models, now.n_groups)}</p>
-        </div>
-      )}
+    <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
+      <div>
+        <p className="text-sm text-muted">{t.nowTitle} · {t.between} {hour(from, lang)}{to ? ` ${t.to} ${hour(to, lang)}` : ""}</p>
+        <p className="font-display text-7xl font-extrabold leading-none sm:text-8xl">{now ? `${Math.round(now.value)}°` : "–"}</p>
+      </div>
+      <div className="min-w-0 pb-1 text-sm">
+        {day && (day.tmax || day.tmin) && (
+          <p className="text-base">
+            {t.max} <b>{num(day.tmax?.value, lang)}°</b> · {t.min} <b>{num(day.tmin?.value, lang)}°</b>
+            {day.rain && <> · {num((day.rain.rain_prob ?? 0) * 100, lang)}% {t.rainChance}</>}
+          </p>
+        )}
+        {now && groupsOn > 1 && ag != null && (
+          <p className="mt-1 flex items-center gap-2 text-muted">
+            <span className="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-line" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ag} aria-label={t.agreement}>
+              <span className="block h-full rounded-full" style={{ width: `${ag}%`, background: ag >= 75 ? "var(--ww-good)" : ag >= 50 ? "var(--ww-mid)" : "var(--ww-low)" }} />
+            </span>
+            {t.agreeLine(agreementWord(ag, lang), now.n_groups)} ({ag}/100)
+          </p>
+        )}
+        {now && groupsOn === 1 && <p className="mt-1 text-muted">{t.oneInstitute}</p>}
+        {obs?.observation?.temp_c != null && obs.station && <ObsLine t={t} lang={lang} o={obs} forecast={now?.value} />}
+      </div>
     </div>
   );
 }
@@ -259,45 +346,39 @@ function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; 
   const ob = o.observation!, st = o.station!;
   const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
   return (
-    <p className="mt-3 rounded-lg border border-line px-3 py-2 text-sm" title={ob.raw}>
-      <b>{t.observed}: {Math.round(ob.temp_c!)}°</b> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
-      {diff != null && <span className="text-muted"> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</span>}
+    <p className="mt-1 text-muted" title={ob.raw}>
+      <span className="text-ink">{t.observed}: <b>{Math.round(ob.temp_c!)}°</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
+      {diff != null && <> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</>}
     </p>
   );
 }
 
-function Legend({ t, data, enabled, toggle, reset }: { t: Dict; data: Compare; enabled: (id: string) => boolean; toggle: (id: string) => void; reset: () => void }) {
-  const anyHidden = data.models.some((m) => !enabled(m.id));
+/** Próximos dias em linhas leves; o resumo do INMET entra em texto quando escolhido. */
+function DaysList({ t, lang, days, inmet, groupsOn }: { t: Dict; lang: Lang; days: Day[]; inmet: Inmet | null; groupsOn: number }) {
+  const byDate = new Map(inmet?.days.map((d) => [d.date, d]) ?? []);
   return (
-    <div className="mt-3" role="group" aria-label={t.legendLabel}>
-      <div className="flex flex-wrap gap-2">
-        {data.models.map((m) => (
-          <button key={m.id} aria-pressed={enabled(m.id)} onClick={() => toggle(m.id)}
-            className={`flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs transition ${enabled(m.id) ? "border-line-strong text-ink" : "border-dashed border-line-strong text-muted opacity-60"}`}>
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: enabled(m.id) ? colorOf(m.id) : "transparent", border: `2px solid ${colorOf(m.id)}` }} />
-            {m.institute} · {m.name}
-          </button>
-        ))}
-        {anyHidden && <button onClick={reset} className="min-h-9 px-2 text-xs text-muted underline underline-offset-4 hover:text-ink">{t.allModels}</button>}
-      </div>
-    </div>
-  );
-}
-
-function DayCard({ t, lang, d, first, groupsOn }: { t: Dict; lang: Lang; d: Day; first: boolean; groupsOn: number }) {
-  const p = d.rain?.rain_prob ?? 0;
-  const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
-  const ng = d.tmax?.n_groups ?? 0, few = ng > 0 && ng < 3; // com 1–2 institutos, "concordância" não diz nada
-  return (
-    <li className={`rounded-xl border p-4 ${first ? "border-primary bg-surface shadow-card" : "border-line-strong"}`}>
-      <p className="text-sm font-semibold capitalize">{first ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
-      <p className="mt-2 font-display text-3xl font-extrabold">{num(d.tmax?.value, lang)}° <span className="text-lg font-semibold text-muted">{num(d.tmin?.value, lang)}°</span></p>
-      <p className="mt-2 text-sm">{t.rain}: {num(p * 100, lang)}% · {num(d.rain?.value, lang, 1)} mm</p>
-      <p className="text-sm text-muted">{t.windMax} {num(d.wind?.value, lang)} km/h</p>
-      {few ? <p className="mt-2 text-xs font-semibold text-warning">{t.fewModels}</p>
-        : ag != null && <p className="mt-2 text-xs text-muted">{t.agreement} {agreementWord(ag, lang)}</p>}
-      {ng > 0 && ng < groupsOn && <p className="text-xs text-muted">{t.institutes(ng, groupsOn)}</p>}
-    </li>
+    <ol className="mt-4 divide-y divide-line border-y border-line">
+      {days.map((d, i) => {
+        const p = d.rain?.rain_prob;
+        const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
+        const ng = d.tmax?.n_groups ?? 0, few = ng > 0 && ng < 3;
+        const inm = byDate.get(d.date);
+        return (
+          <li key={d.date} className="grid grid-cols-[minmax(76px,auto)_1fr_auto] items-baseline gap-x-4 gap-y-1 py-3 sm:grid-cols-[110px_120px_150px_1fr]">
+            <p className="text-sm font-semibold capitalize">{i === 0 ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></p>
+            <p className="font-display text-xl font-extrabold tabular-nums">{num(d.tmax?.value, lang)}° <span className="text-base font-semibold text-muted">{num(d.tmin?.value, lang)}°</span></p>
+            <p className="text-right text-sm tabular-nums sm:text-left">{p != null ? <>{t.rain} {num(p * 100, lang)}%<span className="hidden text-muted sm:inline"> · {num(d.rain?.value, lang, 1)} mm</span></> : <span className="text-muted">–</span>}</p>
+            <p className="col-span-3 text-xs text-muted sm:col-span-1 sm:text-sm">
+              {inm?.summary && <span className="text-ink">{t.inmetName}: {inm.summary}{inm.tmax != null && ` (${inm.tmax}°/${inm.tmin}°)`}</span>}
+              {inm?.summary && " · "}
+              {few ? <span className="font-semibold text-warning">{t.fewModels}</span>
+                : ag != null && groupsOn > 1 && <>{t.agreement} {agreementWord(ag, lang)}</>}
+              {ng > 0 && ng < groupsOn && <> · {t.institutes(ng, groupsOn)}</>}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -345,10 +426,9 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
 
 function Skeleton({ t }: { t: Dict }) {
   return (
-    <div className="mt-6" aria-busy="true">
+    <div className="mt-5" aria-busy="true">
       <p className="text-sm text-muted">{t.loading}</p>
-      <div className="mt-2 h-24 w-40 animate-pulse rounded-lg bg-surface-2" />
-      <div className="mt-4 h-20 animate-pulse rounded-lg bg-surface-2" />
+      <div className="mt-2 h-20 w-40 animate-pulse rounded-lg bg-surface-2" />
     </div>
   );
 }

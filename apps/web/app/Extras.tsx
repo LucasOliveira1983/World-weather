@@ -9,39 +9,26 @@ const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 const WINDY_ADD = "https://webcams-admin.windy.com";
 
 /* ---------- Por que comparar institutos? ---------- */
+/** "Por que comparar?": explicação curta com o exemplo de hoje. Fica recolhida no fim da página. */
 export function WhyCompare({ t, lang, data, place }: { t: Dict; lang: Lang; data: Compare; place: Place }) {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => { try { setHidden(localStorage.getItem("ww-why-hidden") === "1"); } catch {} }, []);
   // Exemplo concreto com os números de hoje: o argumento mais claro é a própria divergência.
   const today = data.times[0]?.slice(0, 10);
   const idx = data.times.flatMap((x, i) => (x.startsWith(today) ? [i] : []));
   const highs = data.models.map((m) => ({ m, v: Math.max(...idx.map((i) => m.values.temp?.[i]).filter((v): v is number => v != null)) }))
     .filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
   const hot = highs[0], cold = highs.at(-1);
-  if (hidden) return null;
   return (
-    <section className="border-b border-line bg-surface-2" aria-labelledby="why">
-      <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 id="why" className="font-display text-2xl font-extrabold">{t.whyTitle}</h2>
-          <button onClick={() => { setHidden(true); try { localStorage.setItem("ww-why-hidden", "1"); } catch {} }}
-            className="min-h-10 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.whyHide}</button>
-        </div>
-        <p className="mt-2 max-w-3xl text-base">{t.whyLead}</p>
-        <ol className="mt-5 grid gap-3 md:grid-cols-3">
-          {t.whySteps.map(([h, p]) => (
-            <li key={h} className="rounded-xl border border-line bg-surface p-4 shadow-card">
-              <p className="font-semibold">{h}</p><p className="mt-1 text-sm text-muted">{p}</p>
-            </li>
-          ))}
-        </ol>
-        {hot && cold && hot.v - cold.v >= 1 && (
-          <p className="mt-4 rounded-xl bg-primary px-4 py-3 text-sm text-on-primary">
-            {t.whyExample(place.name, `${hot.m.institute} (${hot.m.name})`, `${num(hot.v, lang)}°`, `${cold.m.institute} (${cold.m.name})`, `${num(cold.v, lang)}°`)}
-          </p>
-        )}
-      </div>
-    </section>
+    <div className="mt-3 max-w-3xl text-sm">
+      <p className="text-base">{t.whyLead}</p>
+      {hot && cold && hot.v - cold.v >= 1 && (
+        <p className="mt-3 border-l-[3px] border-primary pl-3">
+          {t.whyExample(place.name, `${hot.m.institute} (${hot.m.name})`, `${num(hot.v, lang)}°`, `${cold.m.institute} (${cold.m.name})`, `${num(cold.v, lang)}°`)}
+        </p>
+      )}
+      <ol className="mt-4 space-y-3">
+        {t.whySteps.map(([h, p]) => <li key={h}><b>{h}</b> <span className="text-muted">{p}</span></li>)}
+      </ol>
+    </div>
   );
 }
 

@@ -36,7 +36,18 @@ NOT_CAM = re.compile(
     r"loteria|leil[aã]o|venda|promo|"
     # vistos em 28/12: programas esportivos, relógios "horário de Brasília", jogos, transmissões pessoais (IRL)
     r"\?|\bespn\b|bate-?bola|gabigol|mercado da bola|contrata|refor[cç]o|uber|\birl\b|festival|roleplay|\brp\b|\bgta\b|"
-    r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual|milagre|b[eê]n[cç][aã]o", re.I)
+    r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual|milagre|b[eê]n[cç][aã]o|pastor|\bpr\.|padre|bispo|ap[oó]stolo|"
+    # "Fulano está ao vivo!" é o título automático de transmissões pessoais, não de câmeras
+    r"est[aá] ao vivo", re.I)
+
+# Para escolher a melhor câmera da cidade: pistas fortes de câmera e de paisagem.
+STRONG = re.compile(r"c[aâ]mera|webcam|\bcam\b|live ?cam|24 ?h|24 horas", re.I)
+SCENE = re.compile(r"praia|orla|porto|beach|avenida|centro|skyline|vista|copacabana|baía|baia|lagoa|ponte|aeroporto|mar\b", re.I)
+
+
+def score(c: dict) -> tuple:
+    t = c["title"]
+    return (2 * bool(STRONG.search(t)) + bool(SCENE.search(t)), min(c.get("viewers") or 0, 200))
 
 # Nomes que contêm o da cidade mas falam de outra coisa (Santos Dumont é aeroporto do Rio).
 FALSE_FRIENDS = {"santos": ("santos dumont", "todos os santos"), "vitoria": ("vitoria da conquista",),
@@ -85,7 +96,9 @@ def parse(search: dict, videos: dict, city: str) -> list[dict]:
             "embed": f"https://www.youtube-nocookie.com/embed/{vid}?autoplay=1&mute=1&rel=0&modestbranding=1",
             "kind": "live",
         })
-    return out[:8]
+    # Uma câmera por cidade (a que mais parece câmera; empate: mais gente assistindo)
+    out.sort(key=score, reverse=True)
+    return out[:1]
 
 
 class YouTubeLive:
@@ -99,7 +112,7 @@ class YouTubeLive:
         return bool(settings.youtube_api_key)
 
     async def live_cams(self, city: str, country: str | None = None, lang: str = "pt") -> list[dict]:
-        key = f"yt:{fold(city)}:{country or ''}"
+        key = f"yt1:{fold(city)}:{country or ''}"
         hit = cache.get(key)
         if hit is not None:
             return hit
@@ -120,5 +133,5 @@ class YouTubeLive:
             r.raise_for_status()
             videos = r.json()
         cams = parse(search, videos, city)
-        cache.set(key, cams, 6 * 3600)
+        cache.set(key, cams, 6 * 3600)  # 1 por cidade
         return cams

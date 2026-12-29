@@ -56,6 +56,11 @@ SOURCES = {
         "commercial": "plano profissional",
         "attribution": "Webcams provided by windy.com (link obrigatório)",
     },
+    "inmet": {
+        "license": "Dado público do governo federal (INMET); previsão por município via apiprevmet3, sem chave",
+        "commercial": "permitido com citação da fonte",
+        "attribution": "Previsão: Instituto Nacional de Meteorologia (INMET)",
+    },
     "youtube": {
         "license": "Termos da API do YouTube; player oficial incorporado (youtube-nocookie.com); dados da API em cache por no máximo 6 h",
         "commercial": "permitido conforme os termos da API do YouTube",

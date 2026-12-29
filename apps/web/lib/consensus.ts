@@ -32,7 +32,10 @@ export function consolidate(values: { group: string; v: number | null }[], mode:
 export interface Day { date: string; tmax: Consolidated | null; tmin: Consolidated | null; rain: Consolidated | null; wind: Consolidated | null }
 
 /** Agrega cada modelo por dia local e só então consolida (não é média das médias). */
-export function dailySummary(times: string[], models: ModelSeries[], mode: Mode, enabled: (id: string) => boolean): Day[] {
+// extra: fontes que só publicam máxima e mínima do dia (INMET), por data ISO.
+export type DailyExtra = { group: string; days: Record<string, { tmax: number | null; tmin: number | null }> };
+
+export function dailySummary(times: string[], models: ModelSeries[], mode: Mode, enabled: (id: string) => boolean, extra: DailyExtra[] = []): Day[] {
   const days = [...new Set(times.map((t) => t.slice(0, 10)))];
   const out: Day[] = [];
   for (const d of days) {
@@ -42,10 +45,11 @@ export function dailySummary(times: string[], models: ModelSeries[], mode: Mode,
       const xs = idx.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
       return { group: m.group, v: xs.length >= idx.length * 0.75 ? f(xs) : null };
     });
+    const ex = (k: "tmax" | "tmin") => extra.map((e) => ({ group: e.group, v: e.days[d]?.[k] ?? null }));
     out.push({
       date: d,
-      tmax: consolidate(per("temp", (xs) => Math.max(...xs)), mode, "temp"),
-      tmin: consolidate(per("temp", (xs) => Math.min(...xs)), mode, "temp"),
+      tmax: consolidate([...per("temp", (xs) => Math.max(...xs)), ...ex("tmax")], mode, "temp"),
+      tmin: consolidate([...per("temp", (xs) => Math.min(...xs)), ...ex("tmin")], mode, "temp"),
       rain: consolidate(per("rain", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 1),
       wind: consolidate(per("wind", (xs) => Math.max(...xs)), mode, "wind"),
     });

@@ -7,7 +7,7 @@ export async function placeFromCoords(lat: number, lon: number, t: Dict, lang: L
   const la = +lat.toFixed(digits), lo = +lon.toFixed(digits);
   try {
     const { city: c, airport: a } = await nearby(la, lo, lang);
-    if (c) return { name: c.name, lat: la, lon: lo, kind: "gps", country_code: c.country_code,
+    if (c) return { name: c.name, lat: la, lon: lo, kind: "gps", country_code: c.country_code, admin1: c.admin1 ?? undefined,
       sub: [c.admin1, c.country ?? c.country_code].filter(Boolean).join(", ") + ` · ${t.yourLocation}` };
     if (a) return { name: t.myLocation, lat: la, lon: lo, kind: "gps", sub: `${t.near} ${a.city || a.name} (${a.iata ?? a.icao})` };
   } catch { /* sem contexto: fica a coordenada */ }

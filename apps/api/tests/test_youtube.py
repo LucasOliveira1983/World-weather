@@ -21,6 +21,8 @@ def test_keep_drops_shows_clocks_games_and_other_towns():
     assert not keep("Trem Ao Vivo em Barra Mansa - Rio de Janeiro.", "", "Rio de Janeiro")
     assert not keep("LIVE - AEROPORTO SANTOS DUMONT / RIO DE JANEIRO - BRASIL SDU", "", "Santos")
     assert not keep("🔴 AO VIVO :  Benção de todos os santos I MILAGRES HOJE", "", "Santos")
+    assert not keep("Pastor Edison Santos está ao vivo!", "", "Santos")
+    assert not keep("São Paulo no bairro de Santo Amaro 28/12/2026 está ao vivo!", "", "São Paulo")
     # e as câmeras de verdade continuam
     assert keep("LIVE - AEROPORTO SANTOS DUMONT / RIO DE JANEIRO - BRASIL SDU", "", "Rio de Janeiro")
     assert keep("Porto ao Vivo - Entrada no Canal do Porto de Santos", "", "Santos")
@@ -47,5 +49,11 @@ def test_parse_keeps_only_live_embeddable_city_cams():
     v = _videos(("a1", "Santos AO VIVO | Canal 3", "live", True), ("b2", "Santos ao vivo câmera", "live", False),
                 ("c3", "Peruíbe ao Vivo", "live", True), ("d4", "Santos live cam (encerrada)", "none", True))
     cams = parse(s, v, "Santos")
-    assert [c["id"] for c in cams] == ["a1"]
+    assert [c["id"] for c in cams] == ["a1"]   # uma por cidade
     assert cams[0]["viewers"] == 13 and cams[0]["embed"].startswith("https://www.youtube-nocookie.com/embed/a1")
+
+
+def test_parse_picks_the_most_camera_like_stream():
+    s = _search(("x1", "Santos AO VIVO | Canal 3"), ("x2", "Câmera ao vivo 24h - Praia do Gonzaga, Santos"))
+    v = _videos(("x1", "Santos AO VIVO | Canal 3", "live", True), ("x2", "Câmera ao vivo 24h - Praia do Gonzaga, Santos", "live", True))
+    assert [c["id"] for c in parse(s, v, "Santos")] == ["x2"]

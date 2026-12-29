@@ -22,7 +22,7 @@ export default function Header({ t, lang, onLang, theme, onTheme, onPick, active
           </span>
           <span className="min-w-0 font-display text-xl font-extrabold leading-none tracking-tight sm:text-2xl">
             WORLD WEATHER
-            <span className="mt-1 block font-sans text-xs font-normal tracking-normal text-muted">{t.tagline}</span>
+            <span className="mt-1 hidden font-sans text-xs font-normal tracking-normal text-muted sm:block">{t.tagline}</span>
           </span>
         </a>
         <div className="order-last flex w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 sm:justify-end"><Search t={t} lang={lang} onPick={onPick} /></div>

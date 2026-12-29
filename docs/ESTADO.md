@@ -1,5 +1,12 @@
 # Estado do projeto
 
+## 28/12/2026 (23h) — Design mais leve, escolha de institutos, INMET e 1 câmera por cidade
+
+- **Escolha livre de institutos** logo acima do gráfico: tocar liga/desliga, "Todos" e "Nenhum" (isolar um = Nenhum + tocar nele), pode ficar com nenhum (a tela pede para escolher). Escolha salva no aparelho (`ww-off`). Com 1 instituto: "sem comparação".
+- **INMET**: `/v1/inmet` (apiprevmet3, aberto; código IBGE pelo serviço de localidades do IBGE). Entra como instituto (só máx./mín. do dia, sem curva) nos resumos diários e com o resumo em texto em "Próximos dias". Dados medidos das estações do INMET agora exigem token (pedido por e-mail ao INMET): não integrados.
+- **Mais leve**: topo com lugar, agora, máx/mín, chuva e concordância numa linha; Período e Combinação viram menus; explicação do modo só em "O que é?"; dias em linhas; "Por que comparar", "Detalhes de cada modelo" e "Como ler" recolhidos; frase da marca escondida no celular.
+- **Câmeras ao vivo**: 1 por cidade (a que mais parece câmera); fora títulos automáticos "Fulano está ao vivo!" e pastor/padre/bispo.
+
 ## 28/12/2026 (noite) — Câmeras ao vivo do YouTube
 
 - `/v1/livecams?city=&country=&lang=`: YouTube Data API v3 (busca ao vivo + checagem dos vídeos), cache de 6 h por cidade, teto de 90 buscas/dia. Curadoria: título com o nome da cidade, cara de câmera, sem noticiário/culto/jogo; só ao vivo e incorporável.
