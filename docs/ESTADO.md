@@ -1,5 +1,11 @@
 # Estado do projeto
 
+## 29/12/2026 — Google (Search Console)
+
+- SEO no site: endereço oficial `https://www.worldweather.com.br` (`apps/web/lib/site.ts`, sobrescrevível por `NEXT_PUBLIC_SITE_URL`), título e descrição em português, canonical por página, Open Graph/Twitter com imagem gerada (`app/opengraph-image.tsx`), `robots.txt` e `sitemap.xml` (`app/robots.ts`, `app/sitemap.ts`), dados estruturados WebSite.
+- Search Console (conta Google do Lucas): propriedade **prefixo de URL** `https://www.worldweather.com.br/`, verificada pelo arquivo `apps/web/public/google42b099d496b7844f.html` (**não apagar**, senão perde a verificação). Sitemap enviado e processado (3 páginas); indexação da página inicial solicitada.
+- Próximo passo de SEO: páginas próprias por cidade (ex.: /previsao/santos-sp), que é o que as pessoas buscam.
+
 ## 29/12/2026 — Domínio worldweather.com.br
 
 - Registrado no Registro.br em nome do Lucas (R$ 40/ano, até 29/12/2027), DNS do próprio Registro.br em modo avançado.
