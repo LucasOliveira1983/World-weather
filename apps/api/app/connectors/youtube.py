@@ -197,6 +197,20 @@ def _slim_videos(videos: dict) -> dict:
     return {"items": items}
 
 
+class ProviderError(RuntimeError):
+    """Erro do YouTube sem a URL da chamada (ela contém a chave)."""
+
+
+def _check(r: httpx.Response) -> dict:
+    if r.status_code >= 400:
+        try:
+            reason = (r.json().get("error", {}).get("errors") or [{}])[0].get("reason", "")
+        except Exception:
+            reason = ""
+        raise ProviderError(f"youtube {r.status_code} {reason}".strip())
+    return r.json()
+
+
 class Target:
     """O que procurar para um lugar: chave no cache, grafias aceitas no título e o texto da busca."""
 
@@ -238,7 +252,7 @@ class Target:
     def signature(self) -> str:
         """Muda quando a busca muda: aí vale buscar de novo, mesmo com o resultado guardado ainda na validade."""
         p = self.params()
-        return f'{p["q"]}|{p.get("regionCode", "")}|{p["relevanceLanguage"]}'
+        return f'{p["q"]}\t{p.get("regionCode", "")}\t{p["relevanceLanguage"]}'
 
 
 
@@ -248,7 +262,7 @@ def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None 
     if sig:
         old = state.get("sig")
         if old is None:  # guardado antes de existir a assinatura: compara o texto; com região definida, busca de novo
-            q, region = sig.split("|")[:2]
+            q, region = sig.split("\t")[:2]
             if state.get("q") != q or region:
                 return True
         elif old != sig:
@@ -277,15 +291,13 @@ class YouTubeLive:
             await asyncio.to_thread(store.spend, "youtube-check", 1, CHECKS_PER_DAY)
             r = await self.client.get(f"{settings.youtube_url}/videos", params={
                 "part": "snippet,status,liveStreamingDetails", "id": ",".join(ids[i:i + 50]), "key": settings.youtube_api_key})
-            r.raise_for_status()
-            items += r.json().get("items", [])
+            items += _check(r).get("items", [])
         return _slim_videos({"items": items})
 
     async def _search(self, target: Target) -> dict:
         await asyncio.to_thread(store.spend, self.name, 1, SEARCHES_PER_DAY)
         r = await self.client.get(f"{settings.youtube_url}/search", params={**target.params(), "key": settings.youtube_api_key})
-        r.raise_for_status()
-        search = _slim_search(r.json())
+        search = _slim_search(_check(r))
         ids = [it["id"]["videoId"] for it in search["items"]]
         videos = await self._videos(ids) if ids else {"items": []}
         now = time.time()
@@ -312,13 +324,13 @@ class YouTubeLive:
         now = time.time()
         states = await asyncio.to_thread(store.get_many, list(targets))
         changed: set[str] = set()
-        info = {"searched": 0, "pending": 0, "budget": False}
+        info = {"searched": 0, "pending": 0, "budget": False, "errors": []}
         try:
             changed |= await self._recheck(states, targets, now)
         except BudgetExceeded:
             info["budget"] = True
-        except httpx.HTTPError:
-            pass
+        except (httpx.HTTPError, ProviderError) as e:
+            info["errors"].append(str(e) if isinstance(e, ProviderError) else type(e).__name__)
         need = [k for k, tg in targets.items() if _needs_search(states.get(k), tg.names, tg.avoid, now, tg.signature())]
         todo, info["pending"] = need[:max_new], max(0, len(need) - max_new)
 
@@ -329,7 +341,8 @@ class YouTubeLive:
                 info["searched"] += 1
             except BudgetExceeded:
                 info["budget"] = True
-            except httpx.HTTPError:
+            except (httpx.HTTPError, ProviderError) as e:
+                info["errors"].append(str(e) if isinstance(e, ProviderError) else type(e).__name__)
                 if k not in states:
                     raise
 
@@ -350,8 +363,10 @@ class YouTubeLive:
             raise BudgetExceeded("youtube")
         cams = parse(s["search"], s["videos"], tg.names, tg.avoid) if s else []
         out = {"cams": cams, "names": tg.names, "capital": tg.capital.id if tg.capital else None}
-        if debug and s:
-            out["debug"] = _debug(s, tg)
+        if debug:
+            out["diag"] = {"store": store.status(), "searched": info["searched"], "errors": info["errors"][:5]}
+            if s:
+                out["debug"] = _debug(s, tg)
         return out
 
     async def capitals(self, debug: bool = False) -> dict:
@@ -366,8 +381,10 @@ class YouTubeLive:
             if debug and s:
                 row["debug"] = _debug(s, tg)
             items.append(row)
-        return {"capitals": items, "pending": sum(1 for i in items if i["pending"]),
-                "budget_exhausted": info["budget"]}
+        out = {"capitals": items, "pending": sum(1 for i in items if i["pending"]), "budget_exhausted": info["budget"]}
+        if debug:
+            out["diag"] = {"store": store.status(), "searched": info["searched"], "errors": info["errors"][:5]}
+        return out
 
 
 def _debug(s: dict, tg: Target) -> dict:

@@ -36,6 +36,15 @@ class Store:
         self._down_until = 0.0
         self._mem: dict[str, tuple[float, Any]] = {}
         self._count: dict[str, int] = {}
+        self.last_error: str | None = None
+
+    def _fail(self, e: Exception) -> None:
+        # só a classe e o código SQL: a mensagem pode citar o endereço do banco
+        self.last_error = f"{type(e).__name__} {getattr(e, 'sqlstate', '') or ''}".strip()
+        self._down_until = time.time() + 60
+
+    def status(self) -> dict:
+        return {"db": bool(self.url) and self._ready and time.time() >= self._down_until, "last_error": self.last_error}
 
     def _conn(self):
         if not self.url or time.time() < self._down_until:
@@ -48,8 +57,8 @@ class Store:
                 db.execute(DDL)
                 self._ready = True
             return db
-        except Exception:
-            self._down_until = time.time() + 60  # banco fora: memória por 1 min antes de tentar de novo
+        except Exception as e:
+            self._fail(e)  # banco fora: memória por 1 min antes de tentar de novo
             return None
 
     def get_many(self, keys: list[str]) -> dict[str, Any]:
@@ -62,8 +71,8 @@ class Store:
                     rows = db.execute("select key, value from kv_cache where key = any(%s) and expires_at > now()",
                                       (list(keys),)).fetchall()
                 return {k: v for k, v in rows}
-            except Exception:
-                self._down_until = time.time() + 60
+            except Exception as e:
+                self._fail(e)
         now = time.time()
         return {k: v for k in keys if (hit := self._mem.get(k)) and hit[0] > now for v in [hit[1]]}
 
@@ -85,8 +94,8 @@ class Store:
                             "on conflict (key) do update set value = excluded.value, expires_at = excluded.expires_at",
                             [(k, Jsonb(v), ttl) for k, v in items.items()])
                 return
-            except Exception:
-                self._down_until = time.time() + 60
+            except Exception as e:
+                self._fail(e)
         exp = time.time() + ttl
         for k, v in items.items():
             self._mem[k] = (exp, json.loads(json.dumps(v)))
@@ -104,8 +113,8 @@ class Store:
                         "insert into provider_budget(source, day, used) values (%s, current_date, %s) "
                         "on conflict (source, day) do update set used = provider_budget.used + excluded.used returning used",
                         (source, n)).fetchone()[0]
-            except Exception:
-                self._down_until = time.time() + 60
+            except Exception as e:
+                self._fail(e)
         if used is None:
             key = f"{source}:{date.today().isoformat()}"
             used = self._count[key] = self._count.get(key, 0) + n

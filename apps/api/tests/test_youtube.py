@@ -213,3 +213,21 @@ def test_changing_the_search_triggers_a_new_search():
     assert yt._needs_search(state, tg.names, tg.avoid, 1e9 + 60, tg.signature())
     state["sig"] = tg.signature()
     assert not yt._needs_search(state, tg.names, tg.avoid, 1e9 + 60, tg.signature())
+
+
+def test_results_saved_before_signatures_are_reused_unless_the_region_changed():
+    london, brasilia = yt.Target.for_capital(BY_ID["london"]), yt.Target.for_capital(BY_ID["brasilia"])
+    old = lambda tg: {"search": {"items": []}, "videos": {"items": []}, "searched_at": 1e9, "checked_at": 1e9,  # noqa: E731
+                      "q": tg.params()["q"]}
+    assert not yt._needs_search(old(london), london.names, london.avoid, 1e9 + 60, london.signature())
+    assert yt._needs_search(old(brasilia), brasilia.names, brasilia.avoid, 1e9 + 60, brasilia.signature())
+
+
+def test_provider_errors_never_carry_the_key(monkeypatch):
+    monkeypatch.setattr(yt, "store", Store(None))
+    monkeypatch.setattr(yt.settings, "youtube_api_key", "SEGREDO123")
+    def quota(request):  # noqa: E306
+        return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
+    api = yt.YouTubeLive(httpx.AsyncClient(transport=httpx.MockTransport(quota)))
+    r = asyncio.run(api.capitals(debug=True))
+    assert r["diag"]["errors"] and all("SEGREDO" not in e and "quotaExceeded" in e for e in r["diag"]["errors"])
