@@ -8,6 +8,7 @@
 // - detalhes num painel que não bloqueia o mapa (bottom sheet no celular, painel lateral no computador);
 // - lista das cidades visíveis como alternativa ao mapa (e para teclado e leitores de tela);
 // - abas Previsão | Mapa no cabeçalho mostram onde a pessoa está.
+import { CloudRain, List, Thermometer, ThermometerSun, X } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
@@ -278,8 +279,8 @@ export default function MapPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-3 pr-16 lg:hidden">
             <div className="pointer-events-auto rounded-lg bg-hero/95 p-2 shadow-card"><Controls t={t} metric={metric} onMetric={setMetric} compact /></div>
             <button onClick={() => { setSel(null); setShowList((v) => !v); }} aria-expanded={showList}
-              className="pointer-events-auto flex min-h-11 items-center rounded-lg border border-line-strong bg-hero/95 px-3 text-sm font-medium text-ink shadow-card">
-              {t.mapList}
+              className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-hero/95 px-3 text-sm font-medium text-ink shadow-card">
+              <List size={17} aria-hidden="true" />{t.mapList}
             </button>
           </div>
           {!sel && !showList && (
@@ -291,7 +292,7 @@ export default function MapPage() {
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
               {(noData || failed) && !sel && <Status t={t} data={data} failed={failed} />}
               {sel ? panel : showList && <>
-                <button onClick={() => setShowList(false)} className="float-right min-h-10 px-2 text-sm text-muted underline underline-offset-4">{t.mapClose}</button>
+                <button onClick={() => setShowList(false)} className="float-right flex min-h-10 items-center gap-1 px-2 text-sm text-muted underline underline-offset-4"><X size={16} aria-hidden="true" />{t.mapClose}</button>
                 {panel}
               </>}
             </section>
@@ -303,14 +304,14 @@ export default function MapPage() {
 }
 
 function Controls({ t, metric, onMetric, compact }: { t: Dict; metric: Metric; onMetric: (m: Metric) => void; compact?: boolean }) {
-  const items: [Metric, string][] = [["now", t.mapNow], ["max", t.mapMax], ["rain", t.mapRain]];
+  const items: [Metric, string, typeof Thermometer][] = [["now", t.mapNow, Thermometer], ["max", t.mapMax, ThermometerSun], ["rain", t.mapRain, CloudRain]];
   return (
     <div>
       {!compact && <p className="mb-1 text-xs text-muted">{t.mapShow}</p>}
       <div className="flex flex-wrap rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label={t.mapShow}>
-        {items.map(([k, label]) => (
+        {items.map(([k, label, Icon]) => (
           <button key={k} role="radio" aria-checked={metric === k} onClick={() => onMetric(k)}
-            className={`min-h-10 rounded-md px-3 text-sm ${metric === k ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}>{label}</button>
+            className={`flex min-h-10 items-center rounded-md text-sm ${compact ? "gap-1 px-2" : "gap-1.5 px-3"} ${metric === k ? "bg-primary font-semibold text-on-primary" : "text-muted hover:bg-surface hover:text-ink"}`}><Icon size={compact ? 15 : 16} aria-hidden="true" />{label}</button>
         ))}
       </div>
     </div>

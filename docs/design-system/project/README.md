@@ -11,6 +11,8 @@ O WORLD WEATHER compara lado a lado as previsões de vários institutos de meteo
 3. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul é sempre ação. Âmbar é sempre tempo ("agora") ou atenção. Turquesa da marca nunca é texto.
 4. **Todo estado é desenhado.** Carregando (esqueleto), erro (com "Tentar de novo"), sem dados, sem internet, modelo atrasado, câmera indisponível.
 5. **Feito para o polegar.** Nenhum controle tem menos de 44px de altura (`tap-min`). Funciona de 375px a 1240px sem rolagem lateral.
+6. **Não me faça pensar (Steve Krug).** A resposta vem antes do gráfico: frase-resumo, períodos do dia e dias com barra de mínima e máxima. Palavras desnecessárias saem; cada tela diz onde a pessoa está (aba marcada, trilha "Início › Previsão por cidade"); o que é clicável parece clicável (seta em cada dia, botão com ícone); convenções de sempre (lupa na busca, alfinete para lugar, estrela para favorito).
+7. **Sinais claros e retorno imediato (Don Norman).** Cada controle mostra o que faz (ícone + texto, nunca ícone sozinho), responde na hora ("✓ Link copiado", seta que gira ao abrir) e mapeia o mundo real (a seta das ondas aponta para onde elas vão; a barra do dia vai do frio ao quente). O detalhe fica a um toque, recolhido ("Comparar os institutos em detalhe").
 
 ## Logo
 
@@ -116,7 +118,22 @@ Números de tabela usam algarismos tabulares (`font-variant-numeric: tabular-num
 
 ## Ícones
 
-Ícones de linha, traço 2px, 20px, cantos arredondados, na cor do texto (`currentColor`): lua e sol (tema), mira (perto de mim), seta para baixo (instalar). Estrela ☆/★ para favoritos e ↗ para links externos. Sem emoji na interface.
+Ícones de linha da biblioteca **Lucide** (`lucide-react`, licença ISC, grátis), traço 2px, 16–24px, na cor do texto (`currentColor`), sempre ao lado de um texto e com `aria-hidden`. Mapa fixo de significados:
+
+| Ícone | Significa |
+|---|---|
+| Sol com nuvem (`CloudSun`) | Previsão |
+| Mapa (`Map`) | Mapa |
+| Câmera de vídeo (`Video`), em vermelho | Ao vivo |
+| Lista (`List`) | Previsão por cidade |
+| Lupa / mira / alfinete / avião | Busca / perto de mim / cidade / aeroporto |
+| Estrela (cheia quando salva) | Favoritos |
+| Relógio / calendário / ondas / câmera | Próximas horas / próximos dias / mar / câmeras |
+| Gota | Chuva; floco de neve: geada; nuvem com neve: neve |
+| Círculo com visto / alerta / triângulo | Institutos concordam / em parte / divergem |
+| Seta para fora (`ExternalLink`) | Abre outro site |
+
+Os desenhos do tempo (sol, lua, nuvens, chuva, neve) são próprios, coloridos e planos (`apps/web/app/WxIcon.tsx`). Sem emoji na interface.
 
 ## Acessibilidade
 

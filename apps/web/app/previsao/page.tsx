@@ -1,3 +1,4 @@
+import { Globe, List, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import { CITIES, REGION_LABEL, cityHref, type City } from "@/lib/cities";
 import IndexHeader from "./IndexHeader";
@@ -21,13 +22,13 @@ export default function CitiesIndex() {
     <div className="min-h-dvh">
       <IndexHeader />
       <main className="mx-auto max-w-[1240px] border-t border-line px-4 pb-16 sm:px-5">
-        <h1 className="pt-6 font-display text-3xl font-extrabold tracking-tight">Previsão do tempo por cidade</h1>
+        <h1 className="flex items-center gap-2.5 pt-6 font-display text-3xl font-extrabold tracking-tight"><List size={30} aria-hidden="true" className="text-muted" />Previsão do tempo por cidade</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           A previsão de cada cidade compara 8 institutos de meteorologia do mundo. Para qualquer outro lugar, use a busca no alto da página.
         </p>
 
         <section aria-labelledby="brasil" className="mt-8">
-          <h2 id="brasil" className="font-display text-2xl font-extrabold">Brasil</h2>
+          <h2 id="brasil" className="flex items-center gap-2 font-display text-2xl font-extrabold"><MapPin size={22} aria-hidden="true" className="text-muted" />Brasil</h2>
           <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             {states.map((s) => (
               <div key={s}>
@@ -43,7 +44,7 @@ export default function CitiesIndex() {
         </section>
 
         <section aria-labelledby="mundo" className="mt-10">
-          <h2 id="mundo" className="font-display text-2xl font-extrabold">Capitais do mundo</h2>
+          <h2 id="mundo" className="flex items-center gap-2 font-display text-2xl font-extrabold"><Globe size={22} aria-hidden="true" className="text-muted" />Capitais do mundo</h2>
           <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
             {regions.map((r) => (
               <div key={r}>

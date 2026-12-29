@@ -1,5 +1,6 @@
 "use client";
 
+import { Camera, Download, ExternalLink, Moon, Play, Radio, Star, Sun, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { livecams, webcams, type Compare, type LiveCams, type Place, type Webcams } from "@/lib/api";
 import { ago, num } from "@/lib/format";
@@ -46,10 +47,10 @@ export function Player({ t, open, onClose }: { t: Dict; open: PlayerItem; onClos
       <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-surface" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 p-3">
           <p className="min-w-0 truncate font-semibold">{open.title}</p>
-          <button onClick={onClose} autoFocus className="min-h-10 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2">{t.camsClose}</button>
+          <button onClick={onClose} autoFocus className="flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2"><X size={16} aria-hidden="true" />{t.camsClose}</button>
         </div>
         <iframe src={open.src} title={open.title} className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-        <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{open.pageLabel} ↗</a> · {open.credit}</p>
+        <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{open.pageLabel}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a> · {open.credit}</p>
       </div>
     </div>
   );
@@ -78,18 +79,18 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
   const names = new Set([place.name, ...(live?.names ?? [])].map(fold));
   const inCity = lives.length > 0 || cams.some((c) => (c.city && c.city !== "unknown" ? names.has(fold(c.city)) : c.distance_km != null && c.distance_km <= 3));
   const region = cams.length > 0 && !inCity;
-  const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd} ↗</a>;
+  const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a>;
 
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5" aria-labelledby="cams">
-      <h2 id="cams" className="font-display text-2xl font-extrabold">{region ? t.camsTitleRegion(place.name) : t.camsTitle(place.name)}</h2>
+      <h2 id="cams" className="flex items-center gap-2 font-display text-2xl font-extrabold"><Camera size={24} aria-hidden="true" className="shrink-0 text-muted" />{region ? t.camsTitleRegion(place.name) : t.camsTitle(place.name)}</h2>
       <p className="mt-1 text-sm text-muted">{lives.length ? t.camsHelpLive : t.camsHelp}</p>
       {region && <p className="mt-2 text-sm">{t.camsNoneInCity(place.name)}</p>}
 
       {lives.length > 0 && (
         <>
           <h3 className="mt-5 flex items-center gap-2 text-base font-semibold">
-            <span className="h-2.5 w-2.5 rounded-full bg-live" aria-hidden="true" />{t.liveTitle}
+            <Radio size={18} aria-hidden="true" className="text-live" />{t.liveTitle}
           </h3>
           <ul className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {lives.map((c) => (
@@ -100,13 +101,13 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
                   {c.thumbnail && <img src={c.thumbnail} alt="" loading="lazy" className="aspect-video w-full bg-surface-2 object-cover transition group-hover:opacity-90" />}
                   <span className="absolute left-2 top-2 rounded bg-live px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{t.liveBadge}</span>
                   <span className="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white opacity-90 group-hover:opacity-100" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                    <Play size={20} fill="currentColor" aria-hidden="true" />
                   </span>
                 </button>
                 <div className="p-3">
                   <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
                   <p className="mt-1 text-xs text-muted">{[c.channel, c.viewers != null ? t.liveViewers(c.viewers) : null].filter(Boolean).join(" · ")}</p>
-                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.liveOpen} ↗</a>
+                  <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.liveOpen}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a>
                 </div>
               </li>
             ))}
@@ -120,14 +121,14 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
       {res && !res.available && !lives.length && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <p className="text-sm">{t.camsOff}</p>
-          <a href={res.map_url} target="_blank" rel="noopener noreferrer" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.camsMap} ↗</a>
+          <a href={res.map_url} target="_blank" rel="noopener noreferrer" className="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.camsMap}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a>
         </div>
       )}
       {res?.available && res.webcams.length === 0 && !lives.length && (
         <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
           <p>{t.camsNone}</p>
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-            <a className="text-primary underline underline-offset-4" href={res.map_url} target="_blank" rel="noopener noreferrer">{t.camsMap} ↗</a>{addLink}
+            <a className="text-primary underline underline-offset-4" href={res.map_url} target="_blank" rel="noopener noreferrer">{t.camsMap}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a>{addLink}
           </p>
         </div>
       )}
@@ -147,7 +148,7 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
                   <p className="mt-1 text-xs text-muted">
                     {c.updated ? `${t.camsUpdated} ${ago(c.updated, lang)}` : ""}{c.distance_km != null ? ` · ${num(c.distance_km, lang)} ${t.camsKm}` : ""}
                   </p>
-                  <a href={c.page} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.camsOpen} ↗</a>
+                  <a href={c.page} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline underline-offset-4">{t.camsOpen}<ExternalLink size={13} aria-hidden="true" className="ml-1 inline align-[-1px]" /></a>
                 </div>
               </li>
             ))}
@@ -182,7 +183,7 @@ export function FavButton({ t, on, onClick }: { t: Dict; on: boolean; onClick: (
   return (
     <button onClick={onClick} aria-pressed={on}
       className={`mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm ${on ? "border-star text-star" : "border-line-strong text-ink hover:bg-surface-2"}`}>
-      <span aria-hidden="true">{on ? "★" : "☆"}</span>{on ? t.faved : t.fav}
+      <Star size={17} aria-hidden="true" fill={on ? "currentColor" : "none"} />{on ? t.faved : t.fav}
     </button>
   );
 }
@@ -192,13 +193,13 @@ export function FavBar({ t, favs, current, onPick, onRemove }: { t: Dict; favs: 
   return (
     <nav className="border-t border-line bg-hero text-ink" aria-label={t.favTitle}>
       <div className="mx-auto flex max-w-[1240px] items-center gap-2 overflow-x-auto px-4 py-2 sm:px-5">
-        <span className="shrink-0 text-xs text-muted">★ {t.favTitle}</span>
+        <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><Star size={14} aria-hidden="true" fill="currentColor" className="text-star" />{t.favTitle}</span>
         {favs.map((f) => {
           const active = same(f, current);
           return (
             <span key={`${f.lat},${f.lon}`} className={`flex shrink-0 items-center rounded-full border ${active ? "border-primary bg-primary text-on-primary" : "border-line-strong"}`}>
               <button onClick={() => onPick(f)} className="min-h-9 pl-3 pr-1 text-sm" aria-current={active ? "true" : undefined}>{f.name}</button>
-              <button onClick={() => onRemove(f)} aria-label={`${t.favRemove} ${f.name}`} className="min-h-9 px-2 text-sm opacity-60 hover:opacity-100">×</button>
+              <button onClick={() => onRemove(f)} aria-label={`${t.favRemove} ${f.name}`} className="grid min-h-9 min-w-9 place-items-center px-2 opacity-70 hover:opacity-100"><X size={15} aria-hidden="true" /></button>
             </span>
           );
         })}
@@ -231,7 +232,7 @@ export function InstallApp({ t }: { t: Dict }) {
     <div className="relative">
       <button onClick={async () => { if (evt) { await evt.prompt(); setEvt(null); } else setShowIos((s) => !s); }}
         className="flex h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+        <Download size={17} aria-hidden="true" />
         {t.install}
       </button>
       {showIos && <p role="status" className="absolute right-0 top-12 z-30 w-64 rounded-lg border border-line bg-surface p-3 text-sm text-ink shadow-xl">{t.installIos}</p>}
@@ -270,15 +271,7 @@ export function ThemeToggle({ t, theme, onToggle }: { t: Dict; theme: string; on
   return (
     <button onClick={onToggle} aria-label={label} title={label}
       className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-ink hover:bg-surface-2">
-      {dark ? (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
-        </svg>
-      ) : (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" />
-        </svg>
-      )}
+      {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
     </button>
   );
 }

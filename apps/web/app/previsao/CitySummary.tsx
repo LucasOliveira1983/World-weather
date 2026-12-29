@@ -1,4 +1,5 @@
 // Resumo escrito da previsão de uma cidade, montado no servidor (é o que o Google indexa).
+import { FileText, House } from "lucide-react";
 import { cityHref, cityLabel, nearestCities, type City } from "@/lib/cities";
 import { agreementWord } from "@/lib/format";
 import type { CityForecast } from "@/lib/serverForecast";
@@ -32,10 +33,10 @@ export default function CitySummary({ city, forecast }: { city: City; forecast: 
     <section aria-labelledby="resumo" className="border-t border-line">
       <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-5">
         <nav aria-label="Onde você está" className="text-sm text-muted">
-          <a href="/" className="underline underline-offset-4">Início</a> ›{" "}
+          <a href="/" className="inline-flex items-center gap-1 underline underline-offset-4"><House size={14} aria-hidden="true" />Início</a> ›{" "}
           <a href="/previsao" className="underline underline-offset-4">Previsão por cidade</a> › {label}
         </nav>
-        <h2 id="resumo" className="mt-3 font-display text-2xl font-extrabold">Previsão do tempo em {label} para os próximos 7 dias</h2>
+        <h2 id="resumo" className="mt-3 flex items-start gap-2 font-display text-2xl font-extrabold"><FileText size={24} aria-hidden="true" className="mt-1 shrink-0 text-muted" /><span>Previsão do tempo em {label} para os próximos 7 dias</span></h2>
 
         {first ? (
           <p className="mt-2 max-w-3xl leading-relaxed">

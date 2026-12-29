@@ -3,6 +3,7 @@
 // A previsão para quem não quer ler gráfico: frase, períodos do dia, dias com barra de mínima e máxima,
 // pontinhos de concordância entre institutos, avisos (geada, neve, mar) e o cartão do mar.
 import { useState } from "react";
+import { CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
 import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
 import { dayLabel, num, weekday } from "@/lib/format";
@@ -21,7 +22,7 @@ export function Confidence({ t, level }: { t: Dict; level: Level | null }) {
   const tone = level === "high" ? "bg-success-bg text-success" : level === "mid" ? "bg-surface-2 text-ink" : "bg-warning-bg text-warning";
   return (
     <p className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm ${tone}`}>
-      <span className="h-2 w-2 rounded-full" style={{ background: level === "high" ? "var(--ww-good)" : level === "mid" ? "var(--ww-mid)" : "var(--ww-low)" }} aria-hidden="true" />
+      {level === "high" ? <CircleCheck size={16} aria-hidden="true" /> : level === "mid" ? <CircleAlert size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
       {t.s.conf[level]}
     </p>
   );
@@ -31,7 +32,7 @@ export function Periods({ t, lang, periods }: { t: Dict; lang: Lang; periods: Pe
   if (!periods.length) return null;
   return (
     <div className="mt-6">
-      <h2 className="text-sm font-semibold">{t.s.periods}</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Clock size={16} aria-hidden="true" className="text-muted" />{t.s.periods}</h2>
       <ol className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {periods.map((p) => {
           const rw = rainWord(p.rain), snowy = p.sky === "snow";
@@ -41,7 +42,7 @@ export function Periods({ t, lang, periods }: { t: Dict; lang: Lang; periods: Pe
               <div className="min-w-0">
                 <p className="text-xs text-muted">{t.s.period[p.key]}{!p.today && <> · {t.s.tomorrowShort}</>}</p>
                 <p className="font-display text-2xl font-extrabold leading-tight tabular-nums">{p.temp ? `${Math.round(p.temp.value)}°` : "–"}</p>
-                <p className={`text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{snowy ? t.s.snowWord : t.s.rain[rw]}</p>
+                <p className={`flex items-center gap-1 text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={13} aria-hidden="true" />}{snowy ? t.s.snowWord : t.s.rain[rw]}</p>
               </div>
             </li>
           );
@@ -85,7 +86,7 @@ export function Alerts({ t, items }: { t: Dict; items: AlertItem[] }) {
     <ul className="mt-4 flex flex-wrap gap-2" aria-label="Avisos">
       {items.map((a) => (
         <li key={a.text} className="flex items-center gap-2 rounded-lg border border-line-strong bg-warning-bg px-3 py-2 text-sm font-semibold text-warning">
-          {a.kind === "snow" ? <WxIcon sky="snow" size={20} /> : <span aria-hidden="true">{a.kind === "frost" ? "❄" : "≋"}</span>}{a.text}
+          {a.kind === "frost" ? <Snowflake size={18} aria-hidden="true" /> : a.kind === "snow" ? <CloudSnow size={18} aria-hidden="true" /> : <Waves size={18} aria-hidden="true" />}{a.text}
         </li>
       ))}
       {items.some((a) => a.kind === "frost") && <li className="basis-full text-xs text-muted">{t.s.frostHelp}</li>}
@@ -191,10 +192,11 @@ export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, hea
           return (
             <li key={d.date}>
               <button onClick={() => setOpen(isOpen ? null : d.date)} aria-expanded={isOpen}
-                className="grid min-h-14 w-full grid-cols-[minmax(84px,120px)_30px_32px_minmax(0,1fr)_34px] items-center gap-x-3 py-2.5 text-left hover:bg-surface-2/60 sm:grid-cols-[150px_30px_36px_minmax(0,1fr)_38px_110px]">
+                className="grid min-h-14 w-full grid-cols-[minmax(84px,120px)_28px_30px_minmax(0,1fr)_34px_18px] items-center gap-x-2.5 py-2.5 text-left hover:bg-surface-2/60 sm:grid-cols-[170px_30px_36px_minmax(0,1fr)_38px_20px] sm:gap-x-3">
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold capitalize">{i === 0 ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span></span>
-                  <span className={`block truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
+                  <span className="block text-sm font-semibold capitalize">{i === 0 ? t.today : weekday(d.date, lang)} <span className="font-normal text-muted">{dayLabel(d.date, lang).replace(/^\D+/, "")}</span>
+                    {groupsOn > 1 && ag != null && ag < 50 && <span className="ml-1.5 rounded bg-warning-bg px-1 text-[11px] font-semibold normal-case text-warning">{t.s.uncertain}</span>}</span>
+                  <span className={`flex items-center gap-1 truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
                 </span>
                 <WxIcon sky={sky} size={28} label={t.s.sky[sky]} />
                 <span className="text-right text-sm tabular-nums text-muted">{tmin != null ? `${Math.round(tmin)}°` : "–"}</span>
@@ -204,7 +206,7 @@ export function DaysOutlook({ t, lang, days, view, enabled, inmet, groupsOn, hea
                   )}
                 </span>
                 <span className="font-display text-lg font-extrabold tabular-nums">{tmax != null ? `${Math.round(tmax)}°` : "–"}</span>
-                <span className="hidden text-xs text-muted sm:block">{groupsOn > 1 && ag != null && ag < 50 ? <span className="font-semibold text-warning">{t.s.uncertain}</span> : <span className="text-primary underline-offset-2">{isOpen ? "▴" : "▾"}</span>}</span>
+                <ChevronDown size={18} aria-hidden="true" className={`text-primary transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} />
               </button>
               {isOpen && (
                 <div className="grid gap-5 pb-5 pt-1 sm:grid-cols-2">
@@ -231,10 +233,14 @@ export function SeaCard({ t, lang, now, days }: { t: Dict; lang: Lang; now: SeaN
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5" aria-labelledby="sea">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="sea" className="font-display text-2xl font-extrabold">{t.s.sea}</h2>
-        {now.sst != null && <p className="rounded-md bg-surface-2 px-2.5 py-1 text-sm">{t.s.water} <b className="tabular-nums">{num(now.sst, lang)}°</b></p>}
+        <h2 id="sea" className="flex items-center gap-2 font-display text-2xl font-extrabold"><Waves size={26} aria-hidden="true" className="text-rain" />{t.s.sea}</h2>
+        {now.sst != null && <p className="flex items-center gap-1 rounded-md bg-surface-2 px-2.5 py-1 text-sm" title={t.s.waterHelp}><Thermometer size={16} aria-hidden="true" className="text-muted" />{t.s.water} <b className="tabular-nums">~{num(now.sst, lang)}°</b></p>}
       </div>
-      <p className="mt-2 text-lg"><b>{t.s.seaNow(st)}.</b> {t.s.seaWaves(num(now.wave.value, lang, 1), now.dir != null ? compass(now.dir, lang) : null, now.period != null ? num(now.period, lang) : null)}</p>
+      <p className="mt-2 flex items-start gap-2 text-lg">
+        {/* a seta aponta para onde as ondas vão (vêm do lado oposto): direção lida sem precisar de bússola */}
+        {now.dir != null && <Navigation2 size={22} aria-hidden="true" className="mt-1 shrink-0 text-rain" style={{ transform: `rotate(${(now.dir + 180) % 360}deg)` }} />}
+        <span><b>{t.s.seaNow(st)}.</b> {t.s.seaWaves(num(now.wave.value, lang, 1), now.dir != null ? compass(now.dir, lang) : null, now.period != null ? num(now.period, lang) : null)}</span>
+      </p>
       <ol className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {days.slice(0, 7).map((d, i) => (
           <li key={d.date} className={`rounded-xl bg-surface-2 px-3 py-2 ${i === 6 ? "hidden lg:block" : ""}`}>

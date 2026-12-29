@@ -180,7 +180,9 @@ export function seaOutlook(m: Marine): { now: SeaNow | null; days: SeaDay[] } {
   const w = consolidate(at(i0, "wave"), "consensus", "wave");
   const periods = at(i0, "period").map((x) => x.v).filter((x): x is number => x != null);
   const dirs = at(i0, "dir").map((x) => x.v).filter((x): x is number => x != null);
-  const sst = m.sst?.[i0] ?? m.sst?.find((x) => x != null) ?? null;
+  const today = times[i0].slice(0, 10);
+  const sstDay = (m.sst ?? []).filter((x, i): x is number => x != null && times[i].startsWith(today));
+  const sst = sstDay.length ? avg(sstDay) : null;
   const now = w ? { wave: w, period: periods.length ? avg(periods) : null, dir: dirs.length ? circMean(dirs) : null, sst } : null;
   const dates = [...new Set(times.map((t) => t.slice(0, 10)))].filter((d) => d >= times[i0].slice(0, 10));
   const days: SeaDay[] = [];

@@ -9,6 +9,7 @@
  * - o que ainda está carregando aparece como esqueleto no lugar certo, sem a página pular;
  * - capitais sem transmissão não somem em silêncio: ficam listadas, com link para a previsão.
  */
+import { CloudSun, Globe, Play, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "../Header";
 import SiteFooter from "../SiteFooter";
@@ -85,7 +86,7 @@ export default function LivePage() {
     <div className="min-h-dvh">
       <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="live" />
       <main className="mx-auto max-w-[1240px] border-t border-line px-4 pb-16 sm:px-5">
-        <h1 className="pt-6 font-display text-3xl font-extrabold tracking-tight">{t.capsTitle}</h1>
+        <h1 className="flex items-center gap-2.5 pt-6 font-display text-3xl font-extrabold tracking-tight"><Video size={30} aria-hidden="true" className="text-live" />{t.capsTitle}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">{t.capsHelp}</p>
 
         {/* Filtro por região: botões de alternância, com quantas estão ao vivo em cada uma */}
@@ -96,7 +97,7 @@ export default function LivePage() {
             return (
               <button key={r} aria-pressed={on} onClick={() => setRegion(r)}
                 className={`min-h-11 rounded-full border px-4 text-sm ${on ? "border-primary bg-primary font-semibold text-on-primary" : "border-line-strong bg-surface text-ink hover:bg-surface-2"}`}>
-                {r === "all" ? t.capsAll : t.capsRegions[r]}
+                {r === "all" && <Globe size={16} aria-hidden="true" className="-ml-1 mr-1.5 inline align-[-3px]" />}{r === "all" ? t.capsAll : t.capsRegions[r]}
                 {data?.available && <span className={`ml-1.5 tabular-nums ${on ? "" : "text-muted"}`}>{n}</span>}
               </button>
             );
@@ -154,14 +155,14 @@ function Card({ t, c, name, country, onOpen }: { t: Dict; c: CapitalLive; name: 
         <span className="absolute left-2 top-2 rounded bg-live px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{t.liveBadge}</span>
         {cam.viewers != null && <span className="absolute bottom-1.5 right-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[11px] text-white sm:bottom-2 sm:right-2">{t.liveViewers(cam.viewers)}</span>}
         <span className="absolute inset-0 m-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white opacity-90 group-hover:opacity-100 sm:h-12 sm:w-12" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+          <Play size={20} fill="currentColor" aria-hidden="true" />
         </span>
       </button>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <p className="font-semibold leading-tight">{name}<span className="block text-sm font-normal text-muted sm:inline"><span className="hidden sm:inline"> · </span>{country}</span></p>
         <p className="mt-1 hidden text-xs text-muted sm:line-clamp-1" title={cam.title}>{cam.title}</p>
-        <a href={forecastHref(c, name, country)} className="mt-auto inline-flex min-h-10 items-center pt-2 text-sm font-medium text-primary underline underline-offset-4">
-          {t.capsForecast} →
+        <a href={forecastHref(c, name, country)} className="mt-auto inline-flex min-h-10 items-center gap-1.5 pt-2 text-sm font-medium text-primary underline underline-offset-4">
+          <CloudSun size={16} aria-hidden="true" />{t.capsForecast}
         </a>
       </div>
     </li>

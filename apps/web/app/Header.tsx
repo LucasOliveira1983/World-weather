@@ -1,5 +1,6 @@
 "use client";
 
+import { CloudSun, Map as MapIcon, Video } from "lucide-react";
 import Search from "./Search";
 import { InstallApp, ThemeToggle } from "./Extras";
 import type { Place } from "@/lib/api";
@@ -10,8 +11,9 @@ export default function Header({ t, lang, onLang, theme, onTheme, onPick, active
   t: Dict; lang: Lang; onLang: (l: Lang) => void; theme: string; onTheme: () => void;
   onPick: (p: Place) => void; active: "forecast" | "map" | "live";
 }) {
-  const tabs = [{ id: "forecast", href: "/", label: t.navForecast }, { id: "map", href: "/mapa", label: t.navMap },
-    { id: "live", href: "/ao-vivo", label: t.navLive }] as const;
+  // Ícone + texto: o ícone ajuda a reconhecer, o texto tira a dúvida (nada de ícone sozinho).
+  const tabs = [{ id: "forecast", href: "/", label: t.navForecast, Icon: CloudSun }, { id: "map", href: "/mapa", label: t.navMap, Icon: MapIcon },
+    { id: "live", href: "/ao-vivo", label: t.navLive, Icon: Video }] as const;
   return (
     <header className="brand-rule bg-hero text-ink">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 pt-4 sm:px-5">
@@ -39,8 +41,8 @@ export default function Header({ t, lang, onLang, theme, onTheme, onPick, active
       <nav aria-label={t.navLabel} className="mx-auto mt-2 flex max-w-[1240px] gap-1 px-4 sm:px-5">
         {tabs.map((x) => (
           <a key={x.id} href={x.href} aria-current={active === x.id ? "page" : undefined}
-            className={`flex min-h-11 items-center border-b-[3px] px-3 text-sm font-medium ${active === x.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-            {x.label}
+            className={`flex min-h-11 items-center gap-2 border-b-[3px] px-3 text-sm font-medium ${active === x.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            <x.Icon size={18} aria-hidden="true" className={x.id === "live" && active !== "live" ? "text-live" : undefined} />{x.label}
           </a>
         ))}
       </nav>

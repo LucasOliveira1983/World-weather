@@ -1,5 +1,6 @@
 // Rodapé do site: marca, navegação, cidades mais buscadas, de onde vêm os dados e direitos.
 // Sem estado: serve tanto às páginas do servidor quanto às do navegador (recebe o idioma por parâmetro).
+import { ArrowRight, CloudSun, ExternalLink, List, Map as MapIcon, Video } from "lucide-react";
 import type { Lang } from "@/lib/i18n";
 
 const TEXT = {
@@ -59,10 +60,10 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
         <nav aria-label={t.explore}>
           <h2 className="text-sm font-semibold">{t.explore}</h2>
           <ul className="mt-2">
-            <li><a href="/" className={link}>{t.forecast}</a></li>
-            <li><a href="/mapa" className={link}>{t.map}</a></li>
-            <li><a href="/ao-vivo" className={link}>{t.live}</a></li>
-            <li><a href="/previsao" className={link}>{t.byCity}</a></li>
+            <li><a href="/" className={`${link} gap-2`}><CloudSun size={16} aria-hidden="true" />{t.forecast}</a></li>
+            <li><a href="/mapa" className={`${link} gap-2`}><MapIcon size={16} aria-hidden="true" />{t.map}</a></li>
+            <li><a href="/ao-vivo" className={`${link} gap-2`}><Video size={16} aria-hidden="true" />{t.live}</a></li>
+            <li><a href="/previsao" className={`${link} gap-2`}><List size={16} aria-hidden="true" />{t.byCity}</a></li>
           </ul>
         </nav>
 
@@ -72,7 +73,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
             {POPULAR.map(([name, slug]) => (
               <li key={slug}><a href={`/previsao/${slug}`} className={link}>{name}</a></li>
             ))}
-            <li className="col-span-2"><a href="/previsao" className={`${link} whitespace-nowrap font-medium text-primary`}>{t.allCities} →</a></li>
+            <li className="col-span-2"><a href="/previsao" className={`${link} whitespace-nowrap font-medium text-primary`}>{t.allCities}<ArrowRight size={15} aria-hidden="true" className="ml-1" /></a></li>
           </ul>
         </nav>
 
@@ -89,7 +90,7 @@ export default function SiteFooter({ lang = "pt", note }: { lang?: Lang; note?: 
           <p className="font-medium text-ink">{t.rights(year)}</p>
           <p className="max-w-2xl md:text-right">
             {t.disclaimer}{" "}
-            <a href="https://portal.inmet.gov.br" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">{t.alerts}</a>{" "}
+            <a href="https://portal.inmet.gov.br" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">{t.alerts}<ExternalLink size={12} aria-hidden="true" className="ml-0.5 inline align-[-1px]" /></a>{" "}
             {t.civil}
           </p>
         </div>

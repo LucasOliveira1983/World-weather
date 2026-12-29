@@ -1,5 +1,10 @@
 # Estado do projeto
 
+## 29/12/2026 — Ícones e clareza (Norman e Krug)
+
+- Ícones Lucide (`lucide-react`) no site todo, sempre com texto: abas, busca (lupa, mira, ícone por tipo de resultado), favoritos, copiar link, ver no mapa, seções, seta nos dias (clicáveis), selo de concordância, avisos, mar (seta das ondas), câmeras, rodapé, mapa (Agora, Máx. hoje, Chuva hoje) e ao vivo. Tabela de significados em `docs/design-system/project/README.md`.
+- Textos de ajuda mais curtos (câmeras, mapa, ao vivo, localização). Temperatura da água = média do dia, com "~" e explicação ao passar o mouse.
+
 ## 29/12/2026 — Previsão em linguagem simples, mar, neve e geada
 
 - A página de previsão abre com uma frase-resumo (`headline` em `apps/web/lib/outlook.ts`), o selo de concordância, avisos e as próximas horas em 4 períodos (madrugada, manhã, tarde, noite), com ícones próprios (`app/WxIcon.tsx`).

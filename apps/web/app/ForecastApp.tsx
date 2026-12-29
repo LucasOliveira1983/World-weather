@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays, ChartLine, Check, ChevronDown, ChevronRight, CircleHelp, Info, Link2, MapPin, Plane, Table } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import Header from "./Header";
@@ -205,8 +206,8 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
             </div>
             <div className="flex flex-wrap items-center gap-x-4 text-sm">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
-              <button onClick={share} className="min-h-11 text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? `✓ ${t.copied}` : t.share}</button>
-              <a href={mapHref} className="flex min-h-11 items-center text-muted underline decoration-line underline-offset-4 hover:text-ink">{t.seeOnMap}</a>
+              <button onClick={share} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line underline-offset-4 hover:text-ink">{copied ? <><Check size={16} aria-hidden="true" className="text-success" />{t.copied}</> : <><Link2 size={16} aria-hidden="true" />{t.share}</>}</button>
+              <a href={mapHref} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line underline-offset-4 hover:text-ink"><MapPin size={16} aria-hidden="true" />{t.seeOnMap}</a>
             </div>
           </div>
           {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
@@ -222,7 +223,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
         <DaysOutlook t={t} lang={lang} days={days} view={view} enabled={enabled} inmet={inmetOn ? inmet : null} groupsOn={groupsOn}
           header={(
             <div className="flex max-w-4xl flex-wrap items-end justify-between gap-3">
-              <h2 id="days" className="font-display text-2xl font-extrabold">{t.daysTitle}</h2>
+              <h2 id="days" className="flex items-center gap-2 font-display text-2xl font-extrabold"><CalendarDays size={24} aria-hidden="true" className="text-muted" />{t.daysTitle}</h2>
               <label className="text-xs text-muted">{t.s.showDays}
                 <select value={range} onChange={(e) => changeRange(e.target.value as Range)}
                   className="ml-2 h-10 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
@@ -240,7 +241,8 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
         <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
           <button onClick={() => setShowCompare((v) => !v)} aria-expanded={showCompare} aria-controls="compare"
             className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 text-left font-semibold hover:bg-surface-2">
-            <span>{t.s.compareTitle}</span><span aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${showCompare ? "rotate-180" : ""}`}>▾</span>
+            <span className="flex items-center gap-2"><ChartLine size={20} aria-hidden="true" className="text-primary" />{t.s.compareTitle}</span>
+            <ChevronDown size={20} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${showCompare ? "rotate-180" : ""}`} />
           </button>
           {showCompare && (
             <div id="compare" className="pt-4">
@@ -278,15 +280,15 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
       <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-5">
         <div className="divide-y divide-line border-y border-line">
           {data && (
-            <More title={t.whyTitle}><WhyCompare t={t} lang={lang} data={data} place={place} /></More>
+            <More title={t.whyTitle} Icon={CircleHelp}><WhyCompare t={t} lang={lang} data={data} place={place} /></More>
           )}
           {data && (
-            <More title={t.detailsModels}>
+            <More title={t.detailsModels} Icon={Table}>
               <p className="mt-2 text-sm text-muted">{t.tableHelp}</p>
               <ModelTable t={t} lang={lang} data={data} enabled={enabled} toggle={toggle} />
             </More>
           )}
-          <More title={t.howTitle}>
+          <More title={t.howTitle} Icon={Info}>
             <dl className="mt-2 grid gap-4 md:grid-cols-2">
               {t.how.map(([q, a]) => <div key={q}><dt className="font-semibold">{q}</dt><dd className="mt-1 text-sm text-muted">{a}</dd></div>)}
             </dl>
@@ -300,11 +302,12 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   );
 }
 
-function More({ title, children }: { title: string; children: React.ReactNode }) {
+function More({ title, Icon, children }: { title: string; Icon: typeof Info; children: React.ReactNode }) {
   return (
     <details className="group py-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold marker:hidden">
-        <span className="inline-block w-3 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true">›</span>{title}
+        <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        <Icon size={18} aria-hidden="true" className="shrink-0 text-muted" />{title}
       </summary>
       {children}
     </details>
@@ -387,7 +390,7 @@ function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; 
   const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
   return (
     <p className="mt-1 text-muted" title={ob.raw}>
-      <span className="text-ink">{t.observed}: <b>{Math.round(ob.temp_c!)}°</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
+      <Plane size={14} aria-hidden="true" className="mr-1 inline align-[-2px]" /><span className="text-ink">{t.observed}: <b>{Math.round(ob.temp_c!)}°</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
       {diff != null && <> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</>}
     </p>
   );
