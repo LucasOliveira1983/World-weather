@@ -1,12 +1,52 @@
 # Estado do projeto
 
-## Onde paramos (29/12/2026, 19h30)
+## Onde paramos (29/12/2026, 21h)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Google Search Console verificado, sitemap com 178 endereços. Vercel Web Analytics ligado (grátis).
-- **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico calmo ("Ver cada instituto") · próximos dias (tocar leva ao placar) · mar (litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como funciona" · resumo do servidor (páginas de cidade) · rodapé.
-- **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura.
-- **Para decidir:** temperatura da água perto da costa parece alta (Santos ~31°); manter, rotular melhor ou tirar.
-- **Próximos passos sugeridos:** "quem acertou ontem" (comparar previsões com o METAR que já coletamos); resumo diário de acessos; neve e geada conferidas na primeira frente fria real.
+- **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com quatro peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
+  - [Alinhamentos gerais](https://claude.ai/artifact/BpgkGdVKQQQpR21N6FAidP): resumo, linha do tempo, decisões, fontes, contas, custos e próximos passos (vem deste arquivo e de `docs/CUSTOS.md`).
+  - [Prompt Mestre](https://claude.ai/artifact/R9oZpnAw1CUgPoKiuSSQyJ): `docs/PROMPT_MESTRE.md` + `docs/REVISAO_CRITICA.md`.
+  - [Design system](https://claude.ai/artifact/PaUVpjGHUrh3rF8JSAvDs6): `docs/design-system/project`.
+  - [Protótipo](https://claude.ai/artifact/1Pm8hpZ5bgcFpRwxSzwUHc) de 27/12: `prototype/`, guardado como registro.
+- **Tema:** claro para todo mundo, mesmo com o aparelho no escuro. O escuro é só para quem toca na lua (a escolha fica no aparelho).
+- **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase + ações · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico (Combinada / Cada instituto) · próximos dias (tocar leva ao placar) · convite para instalar (celular) · mar (só litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como ler esta página" · resumo escrito (páginas de cidade) · rodapé.
+- **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura; o mesmo dia nunca aparece com dois números.
+- **Próximos passos sugeridos:** "quem acertou ontem" (comparar previsões com o METAR que já coletamos); resumo diário de acessos; neve e geada conferidas na primeira frente fria real; temperatura da água só se aparecer uma segunda fonte para comparar.
+
+## 29/12/2026 (noite) — Site claro por padrão e revisão do design inteiro
+
+Lucas: "Quero que a cor padrão do site seja a versão clara. Reveja todo o design para termos certeza de que tudo está correto."
+
+**Como foi conferido:** 6 telas (cidade, índice, mapa, ao vivo, lugar frio, página não encontrada) em claro e escuro, português e inglês, computador e celular: 48 combinações com contraste, tamanho dos alvos, nomes, títulos, transbordo, salto da página e erros medidos, mais 8 larguras (320 a 1920 px), teclado, sem internet, esperando, com erro, sem nenhum instituto e vídeo aberto. No fim, 0 problemas nas 48.
+
+**Conteúdo que estava errado**
+- O mesmo dia com dois números na página (31° na lista, 30° no resumo do fim). O resumo (`CitySummary`) agora usa os números ao vivo do resto da página; o servidor só entrega a primeira versão, para o Google.
+- "Chuva provável" na frase e "pode chover" no quadro. Um limite só para ícone, palavra e frase (`MAYBE` 0,25 e `LIKELY` 0,5 em `lib/outlook.ts`).
+- À noite, "Hoje: pode chover" por causa da chuva da manhã. A linha de hoje conta só o que falta do dia (`withRestOfToday`); geada de hoje só até as 9h.
+- "Agora" com lua antes do pôr do sol. O ícone segue a altura do sol no lugar (`isNight`) e o horário atual, não o período inteiro.
+- Dia incerto: o placar mostra o selo "incerto" (o mesmo da lista) e a distância ("As previsões vão de 28° a 38°"), senão 33° parecia mais certo do que é.
+- "4 de 9 institutos": são 9 previsões de 8 institutos (o ECMWF tem duas). O texto diz "previsões".
+- Temperatura da água **removida**: vinha de um modelo só e dizia 31° em Santos; outra fonte indicava perto de 26°.
+- Cartão "Mar" em cidade sem mar (Petrópolis, Porto Alegre, Belém, Blumenau, Buenos Aires…). Agora exige 2 institutos, um deles ECMWF ou Météo-France, e exclui rios, lagos e lagunas (`NOT_SEA` em `connectors/marine.py`). Medido em 80 cidades.
+- Busca: "sant" trazia primeiro um aeroporto argentino (código SANT). Cidade grande vem antes de código, a não ser em maiúsculas.
+- Inglês: "Thu 31 Thu", resumo e índice em português, "Londres" no lugar de "London", IA/AI. As capitais têm `name_en` em `cities.json`.
+
+**Tela**
+- Tablet: a busca ficava espremida atrás de "Perto de mim". Até 1024 px ela tem uma linha própria.
+- Celular: cabeçalho 60 px mais baixo (idioma num botão só; "Instalar app" virou convite depois dos dias) e a temperatura antes dos botões.
+- O gráfico prendia a rolagem quando o dedo ou a roda do mouse passava por cima: tirado o zoom. Chuva em barras azuis, com legenda própria.
+- Títulos de seção num tamanho só, seções na mesma largura, dias do gráfico ("Qui 31") sem "0h", "agora" na horizontal.
+- Azul das ações um tom mais escuro no claro (#0B66BB): links passam de 4,5:1 em todos os fundos. Ícone de ao vivo com cor própria no escuro.
+- Página não encontrada e tela de erro com a cara do site, nos dois idiomas. Erro de rede em linguagem comum. Sem instituto escolhido: botão "Usar todos os institutos".
+- Vídeo em `<dialog>`: prende o foco, fecha com Esc e devolve o foco. Link "Pular para o conteúdo". Trocar o dia avisa o leitor de tela.
+- A página abre 3 vezes mais leve (492 → 155 kB de código): o gráfico chega depois do texto, só com as peças usadas. Os espaços já nascem no tamanho certo e a página não pula (salto máximo 0,034; o limite recomendado é 0,1).
+
+- Só o INMET escolhido: a página dizia "Veja em Próximos dias", mas essa parte não aparecia. Agora mostra os dias do INMET com a máxima, a mínima e o texto oficial.
+- Aba "Ao vivo" quebrava em duas linhas em telas de 320 px; a legenda do mapa ficava embaixo dos créditos no celular.
+
+**Código:** peças comuns em `app/ui.tsx` (título de seção, seletor, link externo); idioma em `lib/useLang.ts`; rolagem com foco em `lib/goTo.ts`. Cor nova `hot` no lugar de `low`, e `good`/`mid`, que ninguém usava, saíram. Testes novos das regras da tela: `cd apps/web && npm test` (também no CI).
+
+**Documentação:** design system refeito com as peças de hoje (placar, próximas horas, dias, selo de concordância, mar, avisos, boas-vindas, seletor, menu, desenhos do tempo, bandeiras); Prompt Mestre, revisão crítica, custos e Alinhamentos gerais atualizados.
 
 ## 29/12/2026 — Placar dos institutos e boas-vindas
 
@@ -39,6 +79,7 @@
 
 - A página de previsão abre com uma frase-resumo (`headline` em `apps/web/lib/outlook.ts`), o selo de concordância, avisos e as próximas horas em 4 períodos (madrugada, manhã, tarde, noite), com ícones próprios (`app/WxIcon.tsx`).
 - Próximos dias: barra de mínima e máxima, chuva em palavras e, ao tocar no dia, os pontinhos com a máxima e a chuva de cada instituto (`app/Outlook.tsx`). O gráfico de linhas e a escolha de institutos ficaram em "Comparar os institutos em detalhe", fechado por padrão.
+- (A temperatura da água saiu na revisão da noite de 29/12.)
 - API: `/v1/forecast/compare` passa a trazer `cloud` (cloud_cover, %) e `snow` (snowfall, cm). Consenso: nuvens com escala 30; neve como a chuva (parte dos grupos acima do limiar). Espelhos atualizados (`lib/consensus.ts`, `prototype/consensus.js`).
 - Mar: `GET /v1/marine` (`app/connectors/marine.py`), ondas de ECMWF WAM, Météo-France MFWAM, NOAA GFS Wave e DWD GWAM, mais temperatura da água (best match). O serviço acha a célula de mar mais próxima; acima de 40 km, ou sem dados, responde `available=false`. Célula com zero o tempo todo é descartada (máscara de terra). Estado do mar pela escala de Douglas simplificada.
 - Geada: não há dado pronto. Regra em `frostRisk`: mínima até 3 °C com céu limpo (≤ 50%) e vento fraco (≤ 15 km/h) na madrugada, ou até 1 °C com qualquer céu; fraca até 3 °C, moderada até 1 °C, forte até −2 °C. Os dias com risco viram um aviso só. Neve: aviso quando ≥ 25% dos grupos preveem ≥ 0,5 cm no dia.

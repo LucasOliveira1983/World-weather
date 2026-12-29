@@ -2,18 +2,21 @@
 
 O mundo inteiro. Todas as previsões. Uma única plataforma.
 
-O WORLD WEATHER compara lado a lado as previsões de vários institutos de meteorologia (Europa, EUA, Alemanha, França, Japão, Canadá e Reino Unido) e mostra o quanto eles concordam. Este design system é a fonte de verdade da marca e da interface do site em https://world-weather-livid.vercel.app e do app instalável. O código do site lê os mesmos valores em `apps/web/app/globals.css`.
+O WORLD WEATHER compara, lado a lado, as previsões de vários institutos de meteorologia (Europa, EUA, Alemanha, França, Japão, Canadá, Reino Unido e, nas cidades do Brasil, o INMET) e mostra o quanto eles concordam. Este design system é a fonte de verdade da marca e da interface do site em https://www.worldweather.com.br e do app instalável. O código do site lê os mesmos valores em `apps/web/app/globals.css`.
 
 ## Princípios
 
-1. **O placar dos institutos é a nossa assinatura.** Nenhum site de previsão comum mostra o número de cada instituto, com a bandeira do país, e diz se eles concordam. Ele fica no topo, logo depois do "agora". O que não for o placar (horas, gráfico, dias, mar) vem depois.
-2. **Mostrar a divergência, não escondê-la.** O diferencial do produto é ver vários institutos ao mesmo tempo. A previsão combinada aparece em destaque, mas os modelos ficam sempre visíveis atrás dela, com a faixa de incerteza.
-3. **Linguagem de quem não é meteorologista.** "Previsão combinada", não "ensemble". "Concordância média", não "σ = 2,1". Todo termo técnico tem uma explicação a um toque de distância.
-4. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul é sempre ação. Âmbar é sempre tempo ("agora") ou atenção. Turquesa da marca nunca é texto.
-5. **Todo estado é desenhado.** Carregando (esqueleto), erro (com "Tentar de novo"), sem dados, sem internet, modelo atrasado, câmera indisponível.
-6. **Feito para o polegar.** Nenhum controle tem menos de 44px de altura (`tap-min`). Funciona de 375px a 1240px sem rolagem lateral.
-7. **Não me faça pensar (Steve Krug).** A resposta vem antes do gráfico: frase-resumo, períodos do dia e dias com barra de mínima e máxima. Palavras desnecessárias saem; cada tela diz onde a pessoa está (aba marcada, trilha "Início › Previsão por cidade"); o que é clicável parece clicável (seta em cada dia, botão com ícone); convenções de sempre (lupa na busca, alfinete para lugar, estrela para favorito).
-8. **Sinais claros e retorno imediato (Don Norman).** Cada controle mostra o que faz (ícone + texto, nunca ícone sozinho), responde na hora ("✓ Link copiado", seta que gira ao abrir) e mapeia o mundo real (a seta das ondas aponta para onde elas vão; a barra do dia vai do frio ao quente). O detalhe fica a um toque, recolhido ("Comparar os institutos em detalhe").
+1. **O placar dos institutos é a nossa assinatura.** Nenhum site de previsão comum mostra o número de cada instituto, com a bandeira do país, e diz se eles concordam. Ele fica no topo, logo depois do "agora". Horas, gráfico, dias e mar vêm depois.
+2. **Mostrar a divergência, não escondê-la.** A previsão combinada aparece em destaque, e os números de cada instituto ficam logo abaixo. Dia em que eles discordam muito leva o selo "incerto" e a distância entre a menor e a maior previsão.
+3. **Um número só.** O mesmo dia nunca aparece com dois valores na página. Ícone, palavra e frase usam o mesmo limite: 1 em cada 4 institutos é "pode chover"; metade ou mais é "chuva provável".
+4. **Só mostramos o que dá para comparar.** Dado de um modelo só, sem ninguém para conferir, fica de fora. Foi o caso da temperatura da água.
+5. **Linguagem de quem não é meteorologista.** "Previsão combinada", não "ensemble". "Os institutos concordam", não um índice de 0 a 100. Todo termo técnico tem uma explicação a um toque de distância.
+6. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul de `primary` é sempre ação. `rain` é sempre chuva. Âmbar é "agora" ou atenção. Vermelho de `live` é só "ao vivo". Turquesa da marca nunca é texto.
+7. **Não me faça pensar (Steve Krug).** A resposta vem antes do gráfico: frase-resumo, placar, períodos do dia e dias com barra de mínima e máxima. Palavras desnecessárias saem; cada tela diz onde a pessoa está (aba marcada, trilha "Início › Previsão por cidade"); o que é clicável parece clicável; convenções de sempre (lupa na busca, alfinete para lugar, estrela para favorito).
+8. **Sinais claros e retorno imediato (Don Norman).** Cada controle mostra o que faz (ícone e texto), responde na hora ("Link copiado", com um visto) e imita o mundo real: a seta das ondas aponta para onde elas vão; a barra do dia vai do frio ao quente. O gráfico abre calmo, com uma linha só, e as linhas de cada instituto vêm quando a pessoa pede.
+9. **Todo estado é desenhado.** Esperando (blocos no tamanho certo, para a página não pular), erro (com "Tentar de novo"), sem internet, sem nenhum instituto escolhido, previsão atrasada, câmera indisponível, página não encontrada.
+10. **Feito para o polegar.** Botões e campos têm 44px de altura ou mais (`tap-min`); opções dentro de um grupo e links, 40px no celular. Funciona de 320 a 1920px sem rolagem lateral, e nada prende a rolagem da página.
+11. **Claro por padrão.** O site abre claro para todo mundo. O escuro é escolha de quem toca na lua, e tudo funciona igual nele.
 
 ## Logo
 
@@ -30,7 +33,7 @@ O símbolo são **seis círculos em degradê ao redor de um círculo branco**. C
 
 | Arquivo | Quando usar |
 | --- | --- |
-| `logo.svg` | Padrão: cabeçalho do site (44px; 40px no celular), apresentações, redes sociais, impressos. Com a sombra discreta. |
+| `logo.svg` | Padrão: cabeçalho e rodapé do site, apresentações, redes sociais, impressos. Com a sombra discreta. |
 | `logo-sem-sombra.svg` | Quando a sombra não pode ser usada (bordados, gravações, uma cor só de fundo escuro). |
 | `logo-icone-pequeno.svg` | Abaixo de 48px: favicon e aba do navegador. Sem sombra e com margem menor. |
 | `icone-app-512.png` | Ícone do app (Android, iPhone, iPad), sobre `surface-2` (#EEF3F7) para o centro branco aparecer, com margem de segurança. |
@@ -41,9 +44,11 @@ O símbolo são **seis círculos em degradê ao redor de um círculo branco**. C
 - Área de proteção: metade do diâmetro de um círculo em volta do símbolo.
 - Tamanho mínimo: 16px (com `logo-icone-pequeno.svg`).
 - Não recolorir, não trocar o degradê, não girar, não esticar, não pôr texto dentro do círculo central, não aplicar sobre fotos agitadas, não reforçar a sombra.
-- Em tamanho pequeno sobre fundo claro (cabeçalho do site), o símbolo fica num quadrado de cantos `radius-lg` em `surface-2`, com sombra leve, para o círculo branco do centro aparecer. No tema escuro o centro branco já se destaca: o quadrado continua em `surface-2`, sem sombra.
+- No cabeçalho do site, o símbolo fica num quadrado de 48px (44px no celular), com cantos `radius-lg`, em `surface-2` e com sombra leve, para o círculo branco do centro aparecer. No tema escuro o centro branco já se destaca: o quadrado continua, sem sombra.
 
-**Nome**: `WORLD WEATHER`, em caixa alta, Plus Jakarta Sans 800, em uma só cor (`ink`), à direita do símbolo, estilo `wordmark`. A frase "O mundo inteiro. Todas as previsões. Uma única plataforma." vai embaixo, em Roboto 12px, `muted`.
+**Nome**: `WORLD WEATHER`, em caixa alta, Plus Jakarta Sans 800, em uma só cor (`ink`), à direita do símbolo, estilo `wordmark`. A frase "O mundo inteiro. Todas as previsões. Uma única plataforma." vai embaixo, em Roboto 12px, `muted`, quando há espaço.
+
+**Assinatura do rodapé**: "© 2026 WW Studio. Todos os direitos reservados."
 
 ## Cores
 
@@ -58,17 +63,37 @@ A paleta vem do logo: o degradê **turquesa → azul** é a marca; o resto é um
 | `bg` | #F5F8FB | #071521 | Fundo da página |
 | `hero` | #FFFFFF | #0A1C2C | Cabeçalho e área principal |
 | `surface` | #FFFFFF | #0E2335 | Cartões, campos, tabelas |
-| `surface-2` | #EEF3F7 | #142D42 | Trilhos, caixas, esqueletos |
-| `line` | #DCE4EB | #213B52 | Bordas de cartões |
+| `surface-2` | #EEF3F7 | #142D42 | Trilhos, quadros das horas, blocos de espera |
+| `line` | #DCE4EB | #213B52 | Bordas de cartões, divisórias |
 | `line-strong` | #8396A8 | #56748F | Bordas de controles (3:1) |
 | `ink` | #0B1B2A | #EAF2F8 | Texto principal |
 | `muted` | #52667A | #9BB0C2 | Texto secundário |
-| `primary` | #0F73D0 | #4FA8F5 | Ações, seleção, links, foco |
+| `primary` | #0B66BB | #4FA8F5 | Ações, seleção, links, foco |
+| `primary-hover` | #094F92 | #7DBFF8 | `primary` com o mouse em cima |
 | `on-primary` | #FFFFFF | #06182A | Texto sobre `primary` |
 
-**Sinais**: concordância alta, média e baixa (`good`, `mid`, `low`); selos "em dia" (`success` sobre `success-bg`) e "atrasado" (`warning` sobre `warning-bg`); `now` para a linha "agora" do gráfico; `star` para favoritos; `warning-solid` para a faixa "sem internet". A cor nunca carrega a informação sozinha: a concordância sempre vem com número e palavra ("65/100 · média"), e os selos têm texto.
+No tema claro, `primary` é um tom mais escuro que o azul da marca, para os links passarem de 4,5:1 em todos os fundos.
 
-**Modelos**: oito tons médios, um por modelo (`model-*`), escolhidos para ter 3:1 ou mais contra o fundo nos dois temas. Os dois modelos do ECMWF são dois azuis da mesma família.
+**Tempo**: as cores dos desenhos do tempo e da chuva.
+
+| Token | Claro | Escuro | Para quê |
+| --- | --- | --- | --- |
+| `rain` | #1769C4 | #6CB6FF | Chuva em palavras, gotas, barras do gráfico, ondas |
+| `hot` | #D9443C | #F0716A | Placar: espera mais calor que a maioria |
+| `frost` | #3D7FB8 | #8CC4F2 | Placar: espera menos calor que a maioria |
+| `sun`, `moon` | #F0A31A, #8A9BB0 | #F5B942, #C9D6E3 | Sol e lua |
+| `cloud`, `cloud-2` | #B9C7D4, #8FA2B4 | #9FB3C6, #6F88A0 | Nuvem clara, nuvem de chuva |
+| `snow` | #6FA8DC | #B9DCFF | Flocos |
+
+**Sinais**: "em dia" e "Os institutos concordam" (`success` sobre `success-bg`); "incerto", "atrasado", os avisos e "Os institutos divergem" (`warning` sobre `warning-bg`); `now` para a linha "agora" do gráfico; `star` para favoritos; `live` e `live-ink` só para ao vivo; `warning-solid` para a faixa "sem internet". A cor nunca carrega a informação sozinha: sempre há uma palavra ou uma seta junto.
+
+**Modelos**: oito tons médios, um por modelo (`model-*`), escolhidos para ter 3:1 ou mais contra o fundo nos dois temas. Os dois modelos do ECMWF são dois azuis da mesma família. O INMET, que só tem máxima e mínima do dia, usa `model-inmet`, um verde-oliva.
+
+**Barra do dia**: a cor vem da máxima. Até 2° azul-gelo #8FB8E8, de 3° a 11° azul #5B9BD5, de 12° a 19° verde-água #6CC4B0, de 20° a 26° amarelo #F2C14E, de 27° a 31° laranja #F0A23B, de 32° para cima laranja escuro #E2673A. O número fica sempre ao lado.
+
+**Pontos do mapa**: a cor também segue o número, em transição suave. Temperatura: −20° #3B4CC0, −5° #5E8FEA, 5° #3FB2D6, 15° #2FAE7E, 22° #D9B72E, 28° #EC8A32, 34° #D9443C, 40° #9E1A3A. Chance de chuva: 0% #9BB0C2, 50% #4FA8F5, 100% #0F73D0.
+
+A barra do dia e os pontos do mapa são as únicas cores fora dos tokens: valem igual nos dois temas.
 
 ## Tipografia
 
@@ -79,70 +104,93 @@ As duas fontes são servidas pelo próprio site, sem chamar o Google Fonts.
 
 | Estilo | Fonte | Tamanho / entrelinha / peso | Uso |
 | --- | --- | --- | --- |
-| `temp-display` | Plus Jakarta | 96 / 1 / 800 | Temperatura de agora |
+| `temp-display` | Plus Jakarta | 96 / 1 / 800 (72 no celular) | Temperatura de agora |
 | `title-1` | Plus Jakarta | 48 / 1,1 / 800 (36 no celular) | Nome do lugar |
-| `title-2` | Plus Jakarta | 24 / 1,25 / 800 | Título de seção |
-| `number-md` | Plus Jakarta | 30 / 1,2 / 800 | Máxima no cartão do dia |
-| `wordmark` | Plus Jakarta | 24 / 1 / 800 | Nome da marca |
+| `verdict` | Plus Jakarta | 30 / 1,25 / 800 (24 no celular) | O dia em uma frase, no placar |
+| `title-2` | Plus Jakarta | 24 / 1,25 / 800 (20 no celular) | Título de seção, um tamanho só no site |
+| `number-md` | Plus Jakarta | 24 / 1,33 / 800 | Número de cada instituto e das próximas horas |
+| `number-sm` | Plus Jakarta | 18 / 1,33 / 800 | Máxima na lista de dias |
+| `wordmark` | Plus Jakarta | 24 / 1 / 800 (20 a 14 no celular) | Nome da marca |
 | `body` | Roboto | 16 / 1,5 / 400 | Texto corrido |
 | `body-strong` | Roboto | 16 / 1,5 / 700 | Valores no meio do texto |
 | `small` | Roboto | 14 / 1,43 / 400 | Controles, cartões, tabela |
 | `label` | Roboto | 14 / 1,43 / 500 | Rótulos de botões |
 | `caption` | Roboto | 12 / 1,33 / 400 | Notas e legendas |
 
-Números de tabela usam algarismos tabulares (`font-variant-numeric: tabular-nums`).
+Números que mudam ou se comparam usam algarismos tabulares (`font-variant-numeric: tabular-nums`). O sinal de menos é "−", não hífen, e nunca há "−0°".
 
 ## Espaço, cantos e sombra
 
 - Espaço em passos de 4px: `space-1` (4) a `space-12` (48). Denso dentro dos cartões, generoso entre seções (`space-10`, `space-12`).
-- Cantos: `radius-sm` 6 (opções do seletor, selos), `radius-md` 8 (botões, campos, caixas), `radius-lg` 12 (cartões), `radius-full` (chips, pontos, barras). Os círculos do logo justificam os chips em pílula.
+- Cantos: `radius-sm` 6 (opções do seletor, selos), `radius-md` 8 (botões, campos, avisos), `radius-lg` 12 (cartões), `radius-full` (chips, pontos, barras). Os círculos do logo justificam os chips em pílula.
 - Sombra: `shadow-card` só no tema claro. No escuro, a separação vem da borda `line`.
-- Largura máxima do conteúdo: 1240px (`content-max`). Margem lateral 16px no celular, 20px a partir de 640px.
+- Largura máxima do conteúdo: 1240px (`content-max`). Margem lateral 16px no celular, 20px a partir de 640px. Todas as seções têm a mesma largura.
 
 ## Temas claro e escuro
 
-- Na primeira visita o site segue o tema do sistema (celular ou computador). O botão com lua/sol no cabeçalho troca o tema, e a escolha fica salva no aparelho.
+- O site abre claro para todo mundo, mesmo com o aparelho no modo escuro. O botão com a lua no cabeçalho muda para o escuro, e a escolha fica salva no aparelho.
 - O tema é aplicado antes da primeira pintura (`data-theme` no `<html>`), sem piscar.
-- Todas as cores da interface e do gráfico vêm dos tokens: nada de cor fixa nos componentes. A linha combinada do gráfico é `chart-main` (escura no claro, branca no escuro).
+- As cores da interface e do gráfico vêm dos tokens. A linha combinada do gráfico é `chart-main` (escura no claro, branca no escuro).
+- O mapa é cinza nos dois temas (claro no claro, médio no escuro, nunca preto). Só os pontos com os números têm cor.
+
+## A página de previsão, de cima para baixo
+
+Boas-vindas (na primeira visita) · agora, com a frase e as ações · avisos · placar dos institutos · próximas horas · gráfico · próximos dias · mar (só litoral) · câmeras · explicações recolhidas · rodapé. No celular, a temperatura vem antes dos botões, e o convite para instalar o app fica depois dos dias.
 
 ## Componentes
 
-`Button` · `SegmentedControl` · `ModelChip` · `StatusBadge` · `AgreementMeter` · `DayCard`. Cada um tem guia de uso e prévia viva nos dois temas.
+| Grupo | Peças |
+| --- | --- |
+| Previsão | `Scoreboard` (placar) · `AgreementBadge` · `PeriodTile` · `DayRow` · `SeaCard` · `WeatherAlert` · `WeatherIcon` |
+| Estrutura | `Welcome` · `SectionTitle` |
+| Entrada | `SegmentedControl` · `Select` |
+| Ações | `Button` |
+| Dados | `ModelChip` · `StatusBadge` |
+
+Cada um tem guia de uso e prévia viva nos dois temas.
 
 ## Conteúdo e voz
 
 - Português do dia a dia, frases curtas, voz ativa. Inglês completo como segunda língua (PT | EN no cabeçalho).
 - Mostrar com números de hoje sempre que possível: "Hoje em Santos, o UK Met Office prevê 32° e o NOAA, 29°. Um app comum mostraria só um desses números."
-- Tempo relativo para atualizações ("há 9 h", "imagem de há 5 min"); horários locais do lugar pesquisado.
-- Unidades sempre junto ao número (°, mm, km/h, %). Decimais com vírgula em português.
-- Câmeras: deixar claro que são imagens atualizadas de tempos em tempos, não vídeo ao vivo, e creditar o Windy.
+- Na contagem, "previsões": são 9 previsões de 8 institutos, porque o ECMWF tem duas.
+- Dias por extenso curto ("Qui 31"); períodos com nome (madrugada, manhã, tarde, noite). Tempo relativo para atualizações ("há 9 h", "imagem de há 5 min"); horários locais do lugar pesquisado.
+- Unidades sempre junto ao número (°, mm, km/h, %, m). Decimais com vírgula em português.
+- Erros em linguagem comum: o que aconteceu e o que fazer. Sem código nem nome de sistema.
+- Câmeras: transmissão ao vivo do YouTube leva o selo AO VIVO. As do Windy são imagens atualizadas de tempos em tempos, e o texto diz isso, com crédito.
+- Previsão é estimativa: o rodapé lembra de seguir os avisos do INMET e da Defesa Civil em situação de risco.
 
 ## Ícones
 
-Ícones de linha da biblioteca **Lucide** (`lucide-react`, licença ISC, grátis), traço 2px, 16–24px, na cor do texto (`currentColor`), sempre ao lado de um texto e com `aria-hidden`. Mapa fixo de significados:
+Ícones de linha da biblioteca **Lucide** (`lucide-react`, licença ISC, grátis), traço 2px, 16–24px, na cor do texto (`currentColor`), ao lado de um texto e com `aria-hidden`. Só três botões têm ícone sozinho, por serem convenções conhecidas, e dizem o que fazem em voz alta: lua ou sol (tema), X (fechar ou tirar dos favoritos) e, no celular, a mira de "perto de mim". Mapa fixo de significados:
 
 | Ícone | Significa |
 |---|---|
 | Sol com nuvem (`CloudSun`) | Previsão |
 | Mapa (`Map`) | Mapa |
-| Câmera de vídeo (`Video`), em vermelho | Ao vivo |
+| Câmera de vídeo (`Video`), em `live-ink` | Ao vivo |
 | Lista (`List`) | Previsão por cidade |
 | Lupa / mira / alfinete / avião | Busca / perto de mim / cidade / aeroporto |
 | Estrela (cheia quando salva) | Favoritos |
 | Relógio / calendário / ondas / câmera | Próximas horas / próximos dias / mar / câmeras |
+| Pessoas (`Users`) | O que cada instituto prevê |
+| Linha de gráfico (`ChartLine`) | Gráfico |
 | Gota | Chuva; floco de neve: geada; nuvem com neve: neve |
 | Círculo com visto / alerta / triângulo | Institutos concordam / em parte / divergem |
+| Seta para cima / para baixo | Espera mais / menos calor que a maioria |
 | Seta para fora (`ExternalLink`) | Abre outro site |
 
-Os desenhos do tempo (sol, lua, nuvens, chuva, neve) são próprios, coloridos e planos (`apps/web/app/WxIcon.tsx`). Sem emoji na interface.
+Os desenhos do tempo (sol, lua, nuvens, chuva, neve) são próprios, coloridos e planos (`WeatherIcon`). As bandeiras do placar estão no grupo de assets Bandeiras. Sem emoji na interface.
 
 ## Acessibilidade
 
-- Contraste medido nos dois temas: texto 4,5:1 ou mais; bordas de controles, foco e linhas de modelo 3:1 ou mais.
-- Foco visível: contorno de 2px em `primary`, afastado 2px.
-- Alvos de toque de 44px; seletores são `radiogroup`; a barra de concordância é `meter` com valor.
-- Cor nunca é o único sinal (número, palavra, texto do selo, tracejado na linha "agora").
+- Contraste medido nos dois temas: texto 4,5:1 ou mais; números grandes, bordas de controles, foco e linhas de modelo 3:1 ou mais.
+- Foco visível: contorno de 2px em `primary`, afastado 2px. "Pular para o conteúdo" é o primeiro item do teclado.
+- Seletores são grupos com nome e `aria-pressed`; chips de instituto são `checkbox`; a janela de vídeo prende o foco, fecha com Esc e devolve o foco a quem a abriu.
+- Trocar o dia do placar avisa o leitor de tela. Desenhos do tempo e setas têm nome.
+- Quem pede menos movimento no aparelho não vê animação nem rolagem suave.
+- Cor nunca é o único sinal (número, palavra, seta, texto do selo, tracejado na linha "agora").
 
 ## No código do site
 
-`apps/web/app/globals.css` declara cada token como `--ww-<nome>` (`--ww-primary`, `--ww-surface-2`…) com os valores do tema claro em `:root` e os do escuro em `[data-theme="dark"]`. O Tailwind expõe as mesmas cores como classes: `bg-surface`, `text-muted`, `border-line-strong`, `bg-primary text-on-primary`. Cores fixas (hex) não entram nos componentes.
+`apps/web/app/globals.css` declara cada token como `--ww-<nome>` (`--ww-primary`, `--ww-surface-2`…) com os valores do tema claro em `:root` e os do escuro em `[data-theme="dark"]`. O Tailwind expõe as mesmas cores como classes: `bg-surface`, `text-muted`, `border-line-strong`, `bg-primary text-on-primary`. Fora a barra do dia e os pontos do mapa, cores fixas (hex) não entram nos componentes. Peças repetidas (título de seção, seletor, link para outro site) ficam em `apps/web/app/ui.tsx`.

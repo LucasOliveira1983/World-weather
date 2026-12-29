@@ -6,7 +6,7 @@
 
 Portal mundial e gratuito que mostra lado a lado as previsões dos principais institutos (ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office…) e calcula uma previsão consolidada que respeita a independência entre modelos.
 
-Na tela: o **placar dos institutos** (o número de cada um, com a bandeira do país, e se concordam), a previsão em linguagem simples, gráfico calmo, próximos dias, **mar** (ondas e água) no litoral, avisos de **geada e neve**, câmeras ao vivo, mapa do mundo e 174 páginas de cidade para o Google. Sem anúncios e com custo zero (`docs/CUSTOS.md`).
+Na tela: o **placar dos institutos** (o número de cada um, com a bandeira do país, e se concordam), a previsão em linguagem simples, gráfico calmo, próximos dias, **mar** (ondas) no litoral, avisos de **geada e neve**, câmeras ao vivo, mapa do mundo e 174 páginas de cidade para o Google. Sem anúncios e com custo zero (`docs/CUSTOS.md`).
 
 ## Estrutura
 
@@ -46,6 +46,7 @@ uvicorn app.main:app --reload
 
 ```bash
 cd apps/web && npm install && npm run dev
+npm run typecheck && npm test && npm run build   # antes de publicar
 ```
 
 **Protótipo** (busca ao vivo no Open-Meteo; sem rede, usa o instantâneo)

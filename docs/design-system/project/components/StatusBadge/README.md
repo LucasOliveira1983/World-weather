@@ -5,6 +5,8 @@ Selo curto que diz o estado de um dado, como a atualização de cada modelo na t
 ## Variantes
 - **em dia** (`success` sobre `success-bg`): rodada com menos de 30 h.
 - **atrasado** (`warning` sobre `warning-bg`): rodada com mais de 30 h.
+- **incerto** (`warning` sobre `warning-bg`): dia em que os institutos discordam muito. Na lista de dias e no placar.
+- **AO VIVO** (branco sobre `live`): transmissão ao vivo do YouTube.
 - **sem horário** e **IA** (`muted` sobre `surface-2`): informação neutra.
 
 ## Regras

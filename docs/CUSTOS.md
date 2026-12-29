@@ -11,7 +11,7 @@ Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 | Vercel (site e API) | Hobby, grátis, uso não comercial | Fica fora do ar até o mês virar |
 | Supabase (banco) | Free | Pausa; a coleta diária evita a pausa por inatividade |
 | Open-Meteo (previsões) | Grátis, uso não comercial | Recusa consultas até o dia virar |
-| Open-Meteo Marine (ondas e água) | Grátis, uso não comercial | Recusa consultas até o dia virar |
+| Open-Meteo Marine (ondas) | Grátis, uso não comercial | Recusa consultas até o dia virar |
 | YouTube Data API (câmeras) | Cota gratuita, sem plano pago | O próprio site para de buscar no teto diário |
 | Windy Webcams | Free | Recusa |
 | Vercel Web Analytics (acessos) | Hobby, grátis, 50 mil eventos/mês, histórico de 30 dias | Conta por mais 3 dias e pausa; não cobra |

@@ -8,6 +8,8 @@ A especificação é sólida: acerta ao priorizar o comparador e o motor de cons
 - Um portal mundial ultrapassa isso rápido. Se um dia houver anúncio ou patrocínio, passa a ser uso comercial.
 - Achado prático: ao coletar dados para o protótipo hoje, um IP de nuvem compartilhado recebeu "Daily API request limit exceeded". Limites são por IP: servidores compartilhados podem chegar bloqueados.
 
+**Situação em 29/12/2026:** o site segue gratuito e sem anúncios, dentro do uso não comercial. Os custos de mudar isso estão em `docs/CUSTOS.md`.
+
 **Decisão recomendada:** chamadas só pelo backend, com cache e orçamento diário (já implementado, com margem em 8.000). Antes do lançamento, escolher entre o plano comercial do Open-Meteo ou uma instância própria (código AGPLv3: se o código for modificado e oferecido como serviço, o código modificado precisa ser publicado). No médio prazo, ingerir o ECMWF direto da fonte.
 
 ## 2. ECMWF virou a fonte mais estratégica
@@ -36,13 +38,19 @@ JMA e AIFS saem a cada 6 h. Ao pedir dados a cada 3 h, o acumulado de 6 h é div
 - O worker `ingest_watchlist` começa a guardar previsões desde o primeiro dia. Falta a fonte de **observações**: METAR (aeroportos) é a mais limpa globalmente; INMET para o Brasil; verificar a licença do OGIMET antes de usar.
 - Um ranking confiável precisa de ~90 dias de dados por região e horizonte. Vale começar a coletar antes mesmo do lançamento.
 
+**Situação em 29/12/2026:** resolvido para temperatura, vento e pressão. METARs coletados de hora em hora e verificação diária desde 28/12/2026; os ~90 dias se completam no fim de março de 2027. Chuva ainda depende das estações do INMET.
+
 ## 7. "Câmeras ao vivo" quase sempre serão imagens periódicas
 
 No plano gratuito da Windy, as imagens são pequenas, as URLs expiram em 10 minutos (é preciso consultar a API a cada carregamento) e cada imagem precisa de link para a Windy. Vídeo ao vivo com API gratuita praticamente não existe. Sugestão: chamar o módulo de "Câmeras e imagens recentes" e marcar as poucas que são vídeo real.
 
+**Situação em 29/12/2026:** o vídeo ao vivo veio do YouTube, que deixa incorporar as transmissões de graça dentro de uma cota diária: 61 capitais procuradas e até 3 câmeras por cidade, com o selo AO VIVO. As do Windy aparecem como imagens recentes, com o horário.
+
 ## 8. Mapas: tiles do OpenStreetMap não podem ser a base de produção
 
 A política da OSMF proíbe uso pesado sem autorização e pode bloquear sem aviso. Opções: provedor de tiles com plano gratuito/pago (MapTiler, Stadia, entre outros) ou tiles vetoriais próprios em PMTiles servidos de object storage, geralmente a opção mais barata em escala.
+
+**Situação em 29/12/2026:** o mapa usa o OpenFreeMap, gratuito e sem chave, com crédito ao OpenStreetMap.
 
 ## 9. Escopo: 12 módulos são vários produtos
 
@@ -51,7 +59,7 @@ Para o MVP, manter o checklist de 12 itens e adiar radar, satélite e câmeras p
 ## 10. Simplificações de stack
 
 - **Supabase ou Postgres próprio, não os dois.** O Supabase já oferece Postgres com PostGIS; use-o como banco gerenciado.
-- **Celery pode esperar.** No começo, um agendador simples (cron/APScheduler) basta; a interface `workers/tasks.py` já está isolada para trocar depois.
+- **Celery pode esperar.** No começo, um agendador simples (cron/APScheduler) basta; a interface `workers/tasks.py` já está isolada para trocar depois. Hoje a coleta roda no GitHub Actions, sem servidor.
 - **Uma fonte da verdade para o algoritmo:** `apps/api/app/consensus.py`. O JavaScript do protótipo é espelho para demonstração.
 
 ## 11. Cuidados de publicação e privacidade
@@ -63,19 +71,19 @@ Para o MVP, manter o checklist de 12 itens e adiar radar, satélite e câmeras p
 
 O protótipo já gera essa explicação por regras: onde a divergência é maior, se cresce com o horizonte, quais modelos puxam para cima ou para baixo, onde a chuva está dividida e quais modelos não cobrem o período. Um assistente de IA pode vir depois, sempre ancorado nesses números calculados, nunca inventando a explicação.
 
-## Status do MVP 1.0 (atualizado em 28/12/2026)
+## Status do MVP 1.0 (atualizado em 29/12/2026)
 
 | # | Critério | Status |
 | --- | --- | --- |
 | 1 | Pesquisa global por cidades e coordenadas | Feito: cidades, aeroportos (ICAO/IATA), coordenadas e GPS |
-| 2 | Previsão atual, horária e diária | Feito: 3-horária, diária, "agora" no fuso local e observação METAR quando há estação representativa |
-| 3 | Três ou mais modelos independentes | Feito: 8 modelos, 7 grupos |
-| 4 | Visualização individual | Feito |
+| 2 | Previsão atual, horária e diária | Feito: até 15 dias, "agora" no fuso local e observação METAR quando há estação representativa |
+| 3 | Três ou mais modelos independentes | Feito: 8 modelos de 7 institutos, mais o INMET no Brasil |
+| 4 | Visualização individual | Feito: placar dos institutos e gráfico "Cada instituto" |
 | 5 | Comparação lado a lado | Feito |
 | 6 | Média, mediana e dispersão | Feito (+ ponderada e consenso) |
 | 7 | Origem e atualização dos dados | Feito, com alerta de desatualização |
-| 8 | Mapa meteorológico interativo | Parcial: mapa de concordância; faltam camadas MapLibre |
-| 9 | Diretório de câmeras | Não iniciado |
+| 8 | Mapa meteorológico interativo | Feito: `/mapa`, com temperatura e chuva de mais de 200 cidades |
+| 9 | Diretório de câmeras | Feito: ao vivo (YouTube) nas capitais e por cidade; imagens do Windy |
 | 10 | Português e inglês | Feito |
-| 11 | Mobile e desktop | Feito |
-| 12 | Documentação, testes e publicação | Parcial: docs, testes e CI prontos; falta deploy |
+| 11 | Mobile e desktop | Feito: 320 a 1920 px, claro e escuro, app instalável |
+| 12 | Documentação, testes e publicação | Feito: no ar em www.worldweather.com.br, mais de 70 testes automáticos a cada mudança |

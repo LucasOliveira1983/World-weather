@@ -1,22 +1,18 @@
-<!-- @dsCard group="Dados" height=140 -->
+<!-- @dsCard group="Dados" height=166 -->
 <style>
-body{margin:0;padding:16px;background:var(--hero);color:var(--ink);font-family:var(--font-sans);font-size:14px}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+body{margin:0;padding:16px;background:var(--hero);color:var(--ink);font-family:var(--font-sans);font-size:14px;line-height:1.43}
+*{box-sizing:border-box} p,h2,ul,ol{margin:0;padding:0} ul,ol{list-style:none}
 .cap{font-size:12px;color:var(--muted);margin:0 0 8px}
-</style><style>
-.chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:var(--radius-full);border:1px solid var(--line-strong);background:transparent;color:var(--ink);font:400 12px var(--font-sans);cursor:pointer}
-.chip .dot{width:10px;height:10px;border-radius:var(--radius-full);border:2px solid currentColor;box-sizing:border-box}
-.chip[aria-pressed=false]{border-style:dashed;color:var(--muted);opacity:.6}
-.chip[aria-pressed=false] .dot{background:transparent!important}
-.link{font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:4px;background:none;border:0;cursor:pointer}
-</style>
-<div class="row">
-<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-ecmwf-ifs);background:var(--model-ecmwf-ifs)"></span>ECMWF · IFS HRES</button>
-<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-gfs);background:var(--model-gfs)"></span>NOAA · GFS + HRRR</button>
-<button class="chip" aria-pressed="true"><span class="dot" style="color:var(--model-icon);background:var(--model-icon)"></span>DWD · ICON global/EU/D2</button>
-<button class="chip" aria-pressed="false"><span class="dot" style="color:var(--model-ukmo);background:var(--model-ukmo)"></span>UK Met Office · UM global + UKV</button>
-<button class="link">Mostrar todos</button>
-</div>
+button{font-family:var(--font-sans);cursor:pointer} button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:12px;color:var(--muted)} .link{min-height:40px;padding:0 4px;border:0;background:none;color:var(--primary);font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:var(--radius-full);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:14px} .chip[aria-checked=false]{border-color:var(--line);background:transparent;color:var(--muted)}
+.dot{width:12px;height:12px;border-radius:var(--radius-full);background:currentColor;box-shadow:inset 0 0 0 2px currentColor} .chip[aria-checked=false] .dot{background:transparent}
+.m{color:var(--muted)} @media (max-width:639px){.m{display:none}} .ia{padding:0 6px;border-radius:4px;background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:600;line-height:18px}</style>
+<div class="top"><p id="lbl">Institutos (<span id="n">4</span>/5)</p><button class="link" id="all">Todos</button><button class="link" id="none">Nenhum</button></div>
+<div class="row" role="group" aria-labelledby="lbl"><button class="chip" role="checkbox" aria-checked="true"><span class="dot" style="color:var(--model-ecmwf-ifs)"></span><span>ECMWF<span class="m"> · IFS HRES</span></span></button><button class="chip" role="checkbox" aria-checked="true"><span class="dot" style="color:var(--model-ecmwf-aifs)"></span><span>ECMWF<span class="m"> · AIFS Single</span></span><span class=ia>IA</span></button><button class="chip" role="checkbox" aria-checked="true"><span class="dot" style="color:var(--model-gfs)"></span><span>NOAA<span class="m"> · GFS + HRRR</span></span></button><button class="chip" role="checkbox" aria-checked="true"><span class="dot" style="color:var(--model-icon)"></span><span>DWD<span class="m"> · ICON global/EU/D2</span></span></button><button class="chip" role="checkbox" aria-checked="false"><span class="dot" style="color:var(--model-ukmo)"></span><span>UK Met Office<span class="m"> · UM global + UKV</span></span></button></div>
 <script>
-document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){c.setAttribute('aria-pressed',c.getAttribute('aria-pressed')==='true'?'false':'true')})});
+var c=[].slice.call(document.querySelectorAll('.chip'));function n(){document.getElementById('n').textContent=c.filter(function(x){return x.getAttribute('aria-checked')==='true'}).length}
+c.forEach(function(x){x.addEventListener('click',function(){x.setAttribute('aria-checked',String(x.getAttribute('aria-checked')!=='true'));n()})});
+document.getElementById('all').onclick=function(){c.forEach(function(x){x.setAttribute('aria-checked','true')});n()};document.getElementById('none').onclick=function(){c.forEach(function(x){x.setAttribute('aria-checked','false')});n()};
 </script>

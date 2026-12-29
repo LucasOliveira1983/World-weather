@@ -42,9 +42,12 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 11. **Resiliência.** Se uma fonte cair, o portal continua com as outras e informa o que está faltando.
 12. **Acessibilidade e idiomas.** Contraste AA, alvos de toque de 44 px, foco visível, PT e EN completos. Em `select`, a seta nunca encosta na borda do campo.
 13. **Custo zero.** Tudo roda em planos gratuitos. Antes de adicionar qualquer serviço, plano ou recurso que possa gerar cobrança, avise o responsável, diga quanto custa e espere o "sim". Mapa de custos em `docs/CUSTOS.md`.
-14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras. Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
+14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras (1 em cada 4 institutos: "pode chover"; metade ou mais: "chuva provável"). Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
 15. **Don Norman e "Não me faça pensar" (Steve Krug) em todo o design.** Ícone sempre junto de texto, o que é clicável parece clicável, retorno imediato, convenções conhecidas (lupa, alfinete, estrela), palavras desnecessárias fora. Detalhes em `docs/design-system/project/README.md`.
 16. **Contexto para quem chega.** Primeira visita mostra o que o site faz e por que ele é diferente, com "Como funciona" a um toque.
+17. **Um número só.** O mesmo dia nunca aparece com dois valores na página, e ícone, palavra e frase usam o mesmo limite. Dia incerto é dito com o selo "incerto" e a distância entre a menor e a maior previsão.
+18. **Só mostramos o que dá para comparar.** Dado de um modelo só, sem outra fonte para conferir, fica de fora (foi o caso da temperatura da água). "Mar" só em cidade de litoral.
+19. **Claro por padrão.** O site abre claro para todo mundo; o escuro é escolha de quem toca na lua. Tudo funciona igual nos dois.
 
 ## 4. Arquitetura
 
@@ -53,12 +56,12 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 | Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS |
 | Visualização | Apache ECharts (gráficos), MapLibre GL JS (mapas) |
 | Backend | Python, FastAPI |
-| Tarefas | Celery + Redis (coleta e verificação agendadas) |
+| Tarefas | GitHub Actions agendado (coleta, verificação e câmeras); Celery + Redis só para quem rodar com servidor próprio |
 | Banco | PostgreSQL 16 + PostGIS (TimescaleDB opcional) |
 | Arquivos | Object storage para dados brutos (GRIB/NetCDF) quando necessários |
-| Infra | GitHub, Docker, CI no GitHub Actions; Supabase como Postgres gerenciado |
+| Infra | Vercel (site e API), Supabase (Postgres gerenciado), GitHub com CI no Actions, domínio no Registro.br; Docker para desenvolvimento |
 
-**Mapas:** não use `tile.openstreetmap.org` em produção. Use um provedor de tiles com plano adequado ou tiles próprios (PMTiles em object storage).
+**Mapas:** o mapa de fundo é o OpenFreeMap (grátis, sem chave, com crédito ao OpenStreetMap). Não use `tile.openstreetmap.org` em produção.
 
 ### Estrutura do repositório
 
@@ -72,7 +75,7 @@ apps/api/          FastAPI: conectores, motor de consenso, rotas, workers
 apps/web/          Next.js
 db/migrations/     SQL versionado
 prototype/         protótipo estático (espelho JS do motor, só para demonstração)
-docs/              este prompt, revisão crítica, ESTADO.md
+docs/              este prompt, revisão crítica, ESTADO.md, custos, design system
 ```
 
 ## 5. Modelo de dados
@@ -92,7 +95,7 @@ Para cada instante (ou dia) e variável:
    - **Mediana:** valor central dos grupos.
    - **Consenso:** média aparada (com 5+ grupos, descarta o maior e o menor) + faixa p10–p90 + índice de concordância.
 3. Dispersão: desvio-padrão entre grupos, p10, p90, mínimo e máximo entre modelos.
-4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); chuva, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar (0,2 mm/3 h; 1 mm/dia).
+4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); nuvens e ondas, a mesma conta (escalas 30% e 0,5 m); chuva e neve, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar (chuva: 0,2 mm/3 h; 1 mm/dia). Na tela, o índice vira palavras.
 5. Valores diários são consolidados a partir dos valores diários de cada modelo, não da média das médias.
 6. Observação só vale para um local se a estação for representativa: até 25 km e até 150 m de diferença de altitude.
 7. Modelos com resolução temporal maior (ex.: JMA e AIFS a cada 6 h) não devem ter a chuva comparada a cada 3 h; consolide chuva em janelas ≥ 6 h ou diárias.
@@ -105,14 +108,16 @@ Ordem de implementação e regras de cada fonte:
 
 | Fonte | Uso | Condição |
 | --- | --- | --- |
-| Open-Meteo | modelos globais e regionais, geocodificação | Gratuito só para uso não comercial e até 10.000 chamadas/dia. Produção: plano pago ou instância própria (AGPLv3). |
+| Open-Meteo | modelos globais e regionais, geocodificação, ondas (integrado) | Gratuito só para uso não comercial e até 10.000 chamadas/dia. Uso comercial: plano pago ou instância própria (AGPLv3). |
+| INMET | previsão por município, com máxima, mínima e texto (integrado); estações, planejado | Previsão aberta; dados medidos exigem token pedido por e-mail. |
+| YouTube Data API | câmeras ao vivo (integrado) | Cota gratuita por dia; só transmissões incorporáveis, no player oficial. |
+| Windy Webcams | imagens recentes de câmeras (integrado) | Plano gratuito: imagens pequenas, URLs expiram em 10 min, link obrigatório. |
 | ECMWF Open Data | IFS (0,25° e 0,1°) e AIFS (0,25°) direto da fonte | CC BY 4.0, uso comercial permitido com atribuição. |
-| NOAA/NWS | alertas e observações dos EUA | Domínio público; User-Agent identificável. |
+| NOAA/NWS | alertas e observações dos EUA (alertas na API, ainda fora da tela) | Domínio público; User-Agent identificável. |
 | Aviation Weather Center | METAR (integrado), TAF, SIGMET | Domínio público, sem chave; ~100 req/min por IP; volume grande só pelos arquivos de cache. |
-| DWD, Météo-France, JMA, Met Office, INMET | dados nacionais | Verificar licença de cada produto. |
+| DWD, Météo-France, JMA, Met Office | dados nacionais direto da fonte | Verificar licença de cada produto. |
 | Copernicus Marine | ondas, correntes, temperatura do mar | Cadastro e termos Copernicus. |
 | NASA Earthdata, EUMETSAT | satélite | Verificar termos de redistribuição. |
-| Windy Webcams | diretório de câmeras | Plano gratuito: imagens pequenas, URLs expiram em 10 min, link obrigatório. |
 
 Cada conector: um arquivo, contrato comum (`connectors/base.py`), testes sem rede, registro em `ingestion_logs`, orçamento em `cache.spend()`.
 
@@ -120,8 +125,8 @@ Cada conector: um arquivo, contrato comum (`connectors/base.py`), testes sem red
 
 1. Leia `docs/PROMPT_MESTRE.md`, `docs/REVISAO_CRITICA.md` e `docs/ESTADO.md`.
 2. Escreva um plano curto (o que muda, arquivos, riscos) e aguarde aprovação se houver decisão irreversível, custo ou dúvida de licença.
-3. Implemente com testes. Rode `pytest`, `npm run typecheck` e `npm run build`.
-4. Verifique na tela: desktop e celular, PT e EN.
+3. Implemente com testes. Rode `pytest`, `npm run typecheck`, `npm test` e `npm run build`.
+4. Verifique na tela: computador, tablet e celular, claro e escuro, PT e EN, e também esperando, com erro e sem internet.
 5. Atualize `docs/ESTADO.md` (o que foi feito, o que falta, decisões).
 6. Faça commit com mensagem descritiva.
 
@@ -131,18 +136,18 @@ Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como e
 
 ## 10. Etapas
 
-| # | Etapa | Resultado |
-| --- | --- | --- |
-| 01 | Arquitetura e banco | Fundação técnica |
-| 02 | Busca global e geolocalização | Consulta de qualquer lugar |
-| 03 | Fontes meteorológicas reais | Previsões funcionais |
-| 04 | Comparador e motor de consenso | Diferencial principal |
-| 05 | Mapas, satélites e radares | Inteligência visual |
-| 06 | Câmeras mundiais | Diretório de webcams |
-| 07 | Módulos especializados | Aviação, surfe e agro |
-| 08 | Histórico e verificação | Ranking de modelos |
-| 09 | Administração e monitoramento | Controle operacional |
-| 10 | Testes, otimização e publicação | Lançamento |
+| # | Etapa | Resultado | Situação em 29/12/2026 |
+| --- | --- | --- | --- |
+| 01 | Arquitetura e banco | Fundação técnica | Feita |
+| 02 | Busca global e geolocalização | Consulta de qualquer lugar | Feita |
+| 03 | Fontes meteorológicas reais | Previsões funcionais | Feita |
+| 04 | Comparador e motor de consenso | Diferencial principal | Feita, com o placar dos institutos |
+| 05 | Mapas, satélites e radares | Inteligência visual | Mapa feito; faltam satélite e radar |
+| 06 | Câmeras mundiais | Diretório de webcams | Feita: YouTube ao vivo e Windy |
+| 07 | Módulos especializados | Aviação, surfe e agro | Começou: ondas no litoral e avisos de geada e neve |
+| 08 | Histórico e verificação | Ranking de modelos | Coleta e verificação rodando desde 28/12; ranking com ~90 dias de dados |
+| 09 | Administração e monitoramento | Controle operacional | Só o painel de acessos |
+| 10 | Testes, otimização e publicação | Lançamento | Feita: no ar em www.worldweather.com.br |
 
 ## 11. Critérios de aceite do MVP 1.0
 
@@ -169,6 +174,8 @@ Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como e
 - Prometer precisão que os modelos não têm.
 - Mostrar oito linhas sobrepostas (o "eletrocardiograma") ou gráfico de pontos como primeira leitura para o público geral.
 - Ligar qualquer coisa que possa cobrar sem o "sim" do responsável.
+- Prender a rolagem da página dentro de um gráfico ou de um mapa que não ocupe a tela toda.
+- Seguir o modo escuro do aparelho: o padrão é claro.
 
 ## 13. Formato da sua resposta ao fim de cada etapa
 

@@ -10,7 +10,8 @@
  "libraries": [],
  "sections": {},
  "groups": [
-  "Logos"
+  "Logos",
+  "Bandeiras"
  ],
  "assetGroups": {
   "Logos": {
@@ -55,6 +56,70 @@
      "type": "image/png"
     }
    }
+  },
+  "Bandeiras": {
+   "name": "Bandeiras",
+   "tile": "s",
+   "order": [
+    "eu.svg",
+    "us.svg",
+    "de.svg",
+    "fr.svg",
+    "jp.svg",
+    "ca.svg",
+    "gb.svg",
+    "br.svg"
+   ],
+   "files": {
+    "eu.svg": {
+     "name": "eu.svg",
+     "blob": "0a83aecc3fd0de5ae72a0c09efc3759c",
+     "size": 1366,
+     "type": "image/svg+xml"
+    },
+    "us.svg": {
+     "name": "us.svg",
+     "blob": "04dac31a960d60515f8647b6a610c784",
+     "size": 677,
+     "type": "image/svg+xml"
+    },
+    "de.svg": {
+     "name": "de.svg",
+     "blob": "8443b6984a110e2bfef0bb872b6dd919",
+     "size": 238,
+     "type": "image/svg+xml"
+    },
+    "fr.svg": {
+     "name": "fr.svg",
+     "blob": "9d48ec0995cb775b9f293bbee7f50cff",
+     "size": 248,
+     "type": "image/svg+xml"
+    },
+    "jp.svg": {
+     "name": "jp.svg",
+     "blob": "6ed6b51ffd06cde470016e70173ffd3d",
+     "size": 489,
+     "type": "image/svg+xml"
+    },
+    "ca.svg": {
+     "name": "ca.svg",
+     "blob": "50a33f848965b36b45a6f3b1e64df084",
+     "size": 653,
+     "type": "image/svg+xml"
+    },
+    "gb.svg": {
+     "name": "gb.svg",
+     "blob": "8b3cd622b9257b6c85889b1f2722866d",
+     "size": 533,
+     "type": "image/svg+xml"
+    },
+    "br.svg": {
+     "name": "br.svg",
+     "blob": "9202ee09c6e4fc43db4e98f28e815d29",
+     "size": 8245,
+     "type": "image/svg+xml"
+    }
+   }
   }
  },
  "blobs": {},
@@ -64,8 +129,8 @@
  },
  "lastChange": {
   "by": "Lucas Rios",
-  "at": "2026-12-29T02:55:00Z",
+  "at": "2026-12-29T23:45:26Z",
   "via": "Claude (chat)",
-  "note": "ModelChip: escolha livre de institutos (Todos/Nenhum, isolar um, INMET só máx./mín.)."
+  "note": "Revisão de 29/12: claro por padrão, placar dos institutos e 9 peças novas, azul das ações mais escuro, cores do tempo, bandeiras. Saíram AgreementMeter e DayCard."
  }
 }
