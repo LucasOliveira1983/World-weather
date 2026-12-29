@@ -41,25 +41,43 @@ def ingest_watchlist() -> int:
     return asyncio.run(_ingest())
 
 
-async def _ingest(batch: int = 25) -> int:
+async def _ingest(batch: int = 25, pause: float = 15, retry_after: float = 65) -> int:
+    """Previsões de todos os modelos para os pontos monitorados, em lotes de 25.
+
+    O Open-Meteo conta cada local × modelos dentro do limite por minuto (600 no plano gratuito): com 200+
+    pontos, lotes em sequência rápida estouram o limite. Por isso há uma pausa entre lotes e, se um lote
+    falhar, nova tentativa depois de um minuto.
+    """
     om = OpenMeteo()
     n = 0
     with psycopg.connect(settings.database_url) as db:
         points = db.execute("select id, ST_Y(geom::geometry), ST_X(geom::geometry) from watch_points where active order by id").fetchall()
-        calls = 0
+        calls, failed = 0, 0
         for i in range(0, len(points), batch):
             chunk = points[i:i + batch]
-            try:
-                bundles = await om.forecast_many([(lat, lon) for _, lat, lon in chunk], DEFAULT_MODELS, VARS, days=5, step_hours=3)
-                calls += 1
-            except Exception as e:
-                db.execute("insert into ingestion_logs(source_id, status, message) values ('open-meteo','error',%s)", (str(e)[:500],))
-                db.commit()
+            if i:
+                await asyncio.sleep(pause)
+            bundles = None
+            for attempt in range(2):
+                try:
+                    bundles = await om.forecast_many([(lat, lon) for _, lat, lon in chunk], DEFAULT_MODELS, VARS, days=5, step_hours=3)
+                    calls += 1
+                    break
+                except Exception as e:
+                    print(f"lote {i // batch + 1}: {str(e)[:200]}" + (" (nova tentativa em 1 min)" if attempt == 0 else ""))
+                    if attempt == 0:
+                        await asyncio.sleep(retry_after)
+                    else:
+                        db.execute("insert into ingestion_logs(source_id, status, message) values ('open-meteo','error',%s)", (str(e)[:500],))
+                        db.commit()
+            if bundles is None:
+                failed += len(chunk)
                 continue
             for (pid, _, _), bundle in zip(chunk, bundles):
                 n += _store_bundle(db, pid, bundle)
             db.commit()
         db.execute("insert into ingestion_logs(source_id, status, rows, calls) values ('open-meteo','ok',%s,%s)", (n, calls))
+    print(f"{len(points) - failed} de {len(points)} pontos coletados")
     return n
 
 

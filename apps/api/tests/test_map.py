@@ -68,3 +68,32 @@ def test_map_sql_reads_today_from_latest_run():
             assert p["now"]["value"] == 25.0 and p["tmax"]["value"] == 25.0
         finally:
             tx.__exit__(Exception, Exception("rollback"), None)
+
+
+@pytest.mark.skipif(not DB, reason="sem banco de teste")
+def test_map_keeps_points_missing_from_the_newest_run():
+    """Um lote que falhou na coleta mais nova não tira o ponto do mapa: vale a rodada anterior dele."""
+    import psycopg
+
+    from app.connectors.base import ForecastBundle, ModelForecast
+    from app.mapdata import SQL
+    from workers.tasks import _store_bundle
+
+    with psycopg.connect(DB) as db:
+        tx = db.transaction(); tx.__enter__()
+        try:
+            ids = [db.execute(f"""insert into watch_points(name, country, geom, tz) values
+                ('Lote {i}', 'BR', 'SRID=4326;POINT(-46.{i} -23.9)', 'America/Sao_Paulo') returning id""").fetchone()[0] for i in (1, 2)]
+            today = db.execute("select (now() at time zone 'America/Sao_Paulo')::date").fetchone()[0]
+            times = [f"{today}T{h:02d}:00" for h in range(0, 24, 3)]
+
+            def bundle(run, t):
+                return ForecastBundle(lat=-23.9, lon=-46.1, timezone="America/Sao_Paulo", step_hours=3, models=[
+                    ModelForecast("gfs_seamless", run, times, {"temp": [t] * 8, "rain": [0.0] * 8, "wind": [5.0] * 8, "pressure": [1010.0] * 8})])
+            _store_bundle(db, ids[0], bundle("2099-01-01T00:00:00+00:00", 20.0))   # rodada anterior: os dois pontos
+            _store_bundle(db, ids[1], bundle("2099-01-01T00:00:00+00:00", 21.0))
+            _store_bundle(db, ids[0], bundle("2099-01-01T06:00:00+00:00", 22.0))   # rodada nova: só o primeiro
+            pts = {p["id"]: p for p in build([r for r in db.execute(SQL).fetchall() if r[0] in ids])["points"]}
+            assert pts[ids[0]]["now"]["value"] == 22.0 and pts[ids[1]]["now"]["value"] == 21.0
+        finally:
+            tx.__exit__(Exception, Exception("rollback"), None)

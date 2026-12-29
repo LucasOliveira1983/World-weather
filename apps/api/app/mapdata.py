@@ -11,14 +11,18 @@ from datetime import datetime
 from .consensus import consolidate
 
 SQL = """
-with latest as (
-  select distinct on (model_id) id, model_id, run_time from model_runs order by model_id, run_time desc
+with latest as (  -- para cada ponto e modelo, a rodada mais recente que tem dados dele (um lote que falhou não some do mapa)
+  select distinct on (fp.point_id, r.model_id) fp.point_id, r.id, r.model_id, r.run_time
+    from forecast_points fp
+    join model_runs r on r.id = fp.run_id
+   where r.run_time > now() - interval '4 days'
+   order by fp.point_id, r.model_id, r.run_time desc
 )
 select wp.id, wp.name, wp.country, st_y(wp.geom::geometry), st_x(wp.geom::geometry), wp.tz,
        l.model_id, l.run_time, fp.valid_local, fp.temp_c, fp.precip_mm, fp.wind_kmh,
        (now() at time zone wp.tz)::timestamp
   from latest l
-  join forecast_points fp on fp.run_id = l.id
+  join forecast_points fp on fp.run_id = l.id and fp.point_id = l.point_id
   join watch_points wp on wp.id = fp.point_id
  where wp.active
    and fp.valid_local >= date_trunc('day', now() at time zone wp.tz)
