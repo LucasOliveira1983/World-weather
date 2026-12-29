@@ -154,7 +154,7 @@ function Card({ t, c, name, country, onOpen }: { t: Dict; c: CapitalLive; name: 
       </button>
       <div className="flex flex-1 flex-col p-2.5 sm:p-3">
         <p className="font-semibold leading-tight">{name}<span className="block text-sm font-normal text-muted sm:inline"><span className="hidden sm:inline"> · </span>{country}</span></p>
-        <p className="mt-1 line-clamp-1 hidden text-xs text-muted sm:block" title={cam.title}>{cam.title}</p>
+        <p className="mt-1 hidden text-xs text-muted sm:line-clamp-1" title={cam.title}>{cam.title}</p>
         <a href={forecastHref(c, name, country)} className="mt-auto inline-flex min-h-10 items-center pt-2 text-sm font-medium text-primary underline underline-offset-4">
           {t.capsForecast} →
         </a>

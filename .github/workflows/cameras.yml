@@ -24,3 +24,10 @@ jobs:
             [ "$pend" = "0" ] && break
             sleep 5
           done
+          # o que ficou escolhido (para conferir a curadoria pelo log)
+          echo "$out" | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          for c in d.get('capitals', []):
+              print(f\"{c['id']:<14} {'AO VIVO  ' + c['cam']['title'][:90] if c.get('cam') else ('pendente' if c.get('pending') else '—')}\")
+          "
