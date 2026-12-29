@@ -1,5 +1,10 @@
 # Estado do projeto
 
+## 29/12/2026 — Câmera ao vivo de Santos parada
+
+- Defeito: a conferência de hora em hora olhava só as 5 primeiras candidatas da busca; a escolhida em Santos (TV Santa Cecília) era a 7ª, encerrou às 10h53 e continuou na tela. Agora confere todas (até 50 ids custam 1 unidade). Vale também para as capitais.
+- Cidade passa a mostrar até 3 câmeras ao vivo (a mais parecida com câmera fixa primeiro).
+
 ## 29/12/2026 — Ícones e clareza (Norman e Krug)
 
 - Ícones Lucide (`lucide-react`) no site todo, sempre com texto: abas, busca (lupa, mira, ícone por tipo de resultado), favoritos, copiar link, ver no mapa, seções, seta nos dias (clicáveis), selo de concordância, avisos, mar (seta das ondas), câmeras, rodapé, mapa (Agora, Máx. hoje, Chuva hoje) e ao vivo. Tabela de significados em `docs/design-system/project/README.md`.

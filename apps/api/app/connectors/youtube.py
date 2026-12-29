@@ -343,7 +343,9 @@ class YouTubeLive:
 
     async def _recheck(self, states: dict[str, dict], targets: dict[str, Target], now: float) -> set[str]:
         """Confere de uma vez (até 50 vídeos por unidade) se as câmeras guardadas continuam ao vivo."""
-        due = {k: candidates(s["search"], s["videos"], targets[k].names, targets[k].avoid)[:5]
+        # todas as candidatas, não só as 5 primeiras: a escolhida pode estar mais abaixo na busca
+        # (em 29/12/2026 a câmera de Santos era a 7ª, encerrou e continuou na tela). Até 50 ids = 1 unidade.
+        due = {k: candidates(s["search"], s["videos"], targets[k].names, targets[k].avoid)[:50]
                for k, s in states.items() if s and now - s.get("checked_at", 0) > CHECK_EVERY}
         due = {k: ids for k, ids in due.items() if ids}
         if not due:
@@ -402,7 +404,8 @@ class YouTubeLive:
         s = states.get(tg.key)
         if s is None and info["budget"]:
             raise BudgetExceeded("youtube")
-        cams = parse(s["search"], s["videos"], tg.names, tg.avoid) if s else []
+        # até 3 por cidade: se uma cair ou não agradar, as outras ficam ao lado
+        cams = parse(s["search"], s["videos"], tg.names, tg.avoid, limit=3) if s else []
         out = {"cams": cams, "names": tg.names, "capital": tg.capital.id if tg.capital else None}
         if debug:
             out["diag"] = {"store": store.status(), "searched": info["searched"], "errors": info["errors"][:5]}

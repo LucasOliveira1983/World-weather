@@ -135,7 +135,8 @@ def test_live_cams_are_stored_rechecked_hourly_and_searched_again_only_when_need
     run = lambda: asyncio.run(api.live_cams("Londres", "GB"))  # noqa: E731
 
     r = run()
-    assert [c["id"] for c in r["cams"]] == ["v1"] and r["capital"] == "london" and "London" in r["names"]
+    # até 3 por cidade, a que mais parece câmera fixa primeiro
+    assert [c["id"] for c in r["cams"]] == ["v1", "v2"] and r["capital"] == "london" and "London" in r["names"]
     assert (fake.searches, fake.checks) == (1, 1)
     run()                                         # dentro da hora: nada de chamada
     assert (fake.searches, fake.checks) == (1, 1)
@@ -148,7 +149,7 @@ def test_live_cams_are_stored_rechecked_hourly_and_searched_again_only_when_need
     assert run()["cams"] == []
     clock[0] += 4 * 3600                          # …e busca de novo depois de 3 h
     fake.live.update(v1=True)
-    assert [c["id"] for c in run()["cams"]] == ["v1"] and fake.searches == 2
+    assert [c["id"] for c in run()["cams"]] == ["v1"] and fake.searches == 2  # v2 continua fora do ar
 
 
 def test_capitals_gallery_fills_in_batches(monkeypatch):
@@ -265,3 +266,25 @@ def test_old_pipe_signatures_still_match():
     st = {"search": {"items": []}, "videos": {"items": []}, "searched_at": 1e9, "checked_at": 1e9,
           "sig": tg.signature().replace("\t", "|")}
     assert not yt._needs_search(st, tg.names, tg.avoid, 1e9 + 60, tg.signature(), 2 * yt.EMPTY_TTL)
+
+
+def test_recheck_covers_the_chosen_camera_even_when_it_is_not_in_the_first_five():
+    import asyncio
+    from app.connectors import youtube as yt
+
+    names = ["Santos"]
+    items = [{"id": {"videoId": f"v{i}"}, "snippet": {"title": f"Santos ao vivo câmera {i}", "description": ""}} for i in range(8)]
+    live = lambda i: {"id": f"v{i}", "snippet": {"title": f"Santos ao vivo câmera {i}", "liveBroadcastContent": "live"},
+                      "status": {"embeddable": True, "privacyStatus": "public"}, "liveStreamingDetails": {}}
+    state = {"search": {"items": items}, "videos": {"items": [live(i) for i in range(8)]}, "checked_at": 0}
+    asked: list[str] = []
+
+    class Fake(yt.YouTubeLive):
+        async def _videos(self, ids):
+            asked.extend(ids)
+            return {"items": [live(i) for i in range(7)]}  # a 8ª encerrou
+
+    tg = yt.Target.for_place("Santos", "BR", -23.96, -46.33)
+    asyncio.run(Fake()._recheck({tg.key: state}, {tg.key: tg}, 10_000.0))
+    assert "v7" in asked
+    assert "v7" not in [c["id"] for c in yt.parse(state["search"], state["videos"], names, limit=None)]
