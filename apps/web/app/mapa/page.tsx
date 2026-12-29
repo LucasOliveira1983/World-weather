@@ -23,10 +23,53 @@ type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: num
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const TEMP_STOPS: [number, string][] = [[-20, "#3b4cc0"], [-5, "#5e8fea"], [5, "#3fb2d6"], [15, "#2fae7e"], [22, "#d9b72e"], [28, "#ec8a32"], [34, "#d9443c"], [40, "#9e1a3a"]];
 const RAIN_STOPS: [number, string][] = [[0, "#9bb0c2"], [0.5, "#4fa8f5"], [1, "#0f73d0"]];
+// No tema escuro o mapa fica cinza (não preto): o estilo "dark" do OpenFreeMap recolorido.
+// Terra em cinza médio, água um tom abaixo, ruas e fronteiras mais claras, nomes quase brancos.
+const GRAY = {
+  land: "#4d535a", water: "#363c42", green: "#52585e", residential: "#51575d", building: "#484e54", ice: "#5b6167",
+  road: "#5d636a", roadMajor: "#6b7178", casing: "#43484e", rail: "#596067", boundary: "#8d939a", boundaryState: "#6d737a",
+  text: "#e4e7ea", textMuted: "#b6bcc2", waterText: "#9ba2a9", halo: "rgba(46,51,57,0.85)",
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function grayDark(style: any) {
+  const pick = (id: string): string | null => {
+    if (id === "background" || id.startsWith("road_area") || id === "road_pier" || id.endsWith("_dashline")) return GRAY.land;
+    if (id === "water" || id === "waterway") return GRAY.water;
+    if (id.startsWith("landcover_ice") || id.startsWith("landcover_glacier")) return GRAY.ice;
+    if (id === "landuse_residential") return GRAY.residential;
+    if (id === "landcover_wood" || id === "landuse_park") return GRAY.green;
+    if (id === "building") return GRAY.building;
+    if (id.endsWith("_casing")) return GRAY.casing;
+    if (id.startsWith("aeroway")) return GRAY.road;
+    if (id === "highway_major_inner" || id === "highway_motorway_inner") return GRAY.roadMajor;
+    if (id.startsWith("highway_")) return GRAY.road;
+    if (id.startsWith("railway")) return GRAY.rail;
+    if (id === "boundary_state") return GRAY.boundaryState;
+    if (id.startsWith("boundary")) return GRAY.boundary;
+    return null;
+  };
+  for (const l of style.layers ?? []) {
+    l.paint = l.paint ?? {};
+    if (l.type === "symbol") {
+      if (!l.layout?.["text-field"]) continue;
+      const major = /^place_(country|city|state)/.test(l.id);
+      l.paint["text-color"] = l.id === "water_name" ? GRAY.waterText : major ? GRAY.text : GRAY.textMuted;
+      l.paint["text-halo-color"] = GRAY.halo;
+      continue;
+    }
+    const c = pick(l.id);
+    if (!c) continue;
+    const prop = l.type === "background" ? "background-color" : l.type === "line" ? "line-color" : l.type === "fill" ? "fill-color" : null;
+    if (prop) l.paint[prop] = c;
+  }
+  return style;
+}
+
 // Estilo do mapa com os nomes de lugares no idioma do site (português ou inglês), quando existirem.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function loadStyle(theme: string, lang: Lang): Promise<any> {
   const style = await (await fetch(theme === "dark" ? STYLE.dark : STYLE.light)).json();
+  if (theme === "dark") grayDark(style);
   for (const l of style.layers ?? []) {
     const tf = l.layout?.["text-field"];
     if (tf && JSON.stringify(tf).includes("name")) l.layout["text-field"] = ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];

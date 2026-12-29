@@ -4,7 +4,7 @@
 
 - Os pontos do mapa vinham dos grandes aeroportos, no máximo 3 por país: o Brasil tinha 3. Agora entram as 27 capitais e as principais cidades de cada região (114 na lista `apps/api/app/data/cidades_br.json`, coordenadas e fuso da GeoNames), por `scripts/seed_cities.py`, que pula o que já existe. Roda no workflow **Banco** (passo "Cidades do Brasil").
 - Custo: a coleta pede 25 pontos por chamada ao Open-Meteo, uma vez por dia; as previsões antigas são apagadas depois da verificação.
-- O mapa escuro é o tema escuro do site (estilo "dark" do OpenFreeMap); no tema claro, "positron".
+- Mapa cinza também no tema escuro (pedido do Lucas): o estilo "dark" do OpenFreeMap é recolorido em cinzas (`grayDark` em `apps/web/app/mapa/page.tsx`); no tema claro continua o "positron", cinza-claro.
 
 ## 29/12/2026 — Ao vivo nas principais capitais do mundo
 
