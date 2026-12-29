@@ -82,7 +82,7 @@ NOT_CAM = re.compile(
     r"\bowls?\b|storch|stork|aquarium|aqu[aá]rio|\bzoo\b|[aá]llatkert|panda|wildlife|feeder|\bcats?\b|kitten|puppy|"
     r"departures|arrivals|flight info|flight tracker|ads-b|\bradar\b|walking|\bwalk\b|caminhada|caminando|explor(es|ing)|"
     r"travel stream|\bvlog|driving|dirigindo|bike ride|\bpov\b|cab ?view|webcams? tour|cams? tour|around the world|"
-    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|\balerts?\b|middle east|"
+    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|\balerts?\b|middle east|flightradar|\bgraphic\b|watch live:|"
     # "Programa - 28/12/2026": episódio de programa, não câmera (24/7 tem uma barra só e passa)
     r"\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 

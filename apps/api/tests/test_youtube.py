@@ -187,6 +187,7 @@ def test_real_capital_titles_from_29_12():
         "jakarta": "🔴 INDONESIA LIVE 24/7 | Jakarta, Bali, Surabaya | CCTV Indonesia",
         "vienna": "CITY VOYAGE ☕ Paris, New York, London, Vienna & Kyoto | Relaxing Café Jazz",
         "havana": "Live Cams & Alerts 24/7 | Cuba, Middle East, Poland, Russia & the Baltics, Tel Aviv, Havana",
+        "athens": "WATCH LIVE: Flightradar24 graphic shows airspace over Athens airport",
     }
     for cid, title in out.items():
         assert not _cap(cid)(title), (cid, title)
