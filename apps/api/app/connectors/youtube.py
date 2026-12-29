@@ -39,6 +39,7 @@ FOUND_TTL = 7 * 86400      # há câmera no ar: a busca vale 7 dias
 LOST_TTL = 3 * 3600        # havia câmera e caiu: busca de novo depois de 3 h
 EMPTY_TTL = 86400          # nunca houve câmera: busca de novo depois de 24 h (capitais: 48 h)
 CHECK_EVERY = 3600         # confere de hora em hora se a câmera continua ao vivo
+CHECK_V = 2                # versão da conferência (2 = todas as candidatas)
 KEEP_FOR = 8 * 86400       # quanto tempo o resultado fica guardado
 NEW_SEARCHES_PER_CALL = 10 # na galeria das capitais, buscas novas por visita (o resto vem nas próximas)
 PARALLEL = 3               # buscas ao mesmo tempo (o YouTube recusa rajadas com 429)
@@ -339,14 +340,15 @@ class YouTubeLive:
         videos = await self._videos(ids) if ids else {"items": []}
         now = time.time()
         return {"names": target.names, "q": target.params()["q"], "sig": target.signature(), "search": search, "videos": videos,
-                "searched_at": now, "checked_at": now}
+                "searched_at": now, "checked_at": now, "check_v": CHECK_V}
 
     async def _recheck(self, states: dict[str, dict], targets: dict[str, Target], now: float) -> set[str]:
         """Confere de uma vez (até 50 vídeos por unidade) se as câmeras guardadas continuam ao vivo."""
         # todas as candidatas, não só as 5 primeiras: a escolhida pode estar mais abaixo na busca
         # (em 29/12/2026 a câmera de Santos era a 7ª, encerrou e continuou na tela). Até 50 ids = 1 unidade.
+        # check_v: o que foi conferido pela regra antiga (só 5) é conferido de novo já, sem esperar a hora
         due = {k: candidates(s["search"], s["videos"], targets[k].names, targets[k].avoid)[:50]
-               for k, s in states.items() if s and now - s.get("checked_at", 0) > CHECK_EVERY}
+               for k, s in states.items() if s and (now - s.get("checked_at", 0) > CHECK_EVERY or s.get("check_v") != CHECK_V)}
         due = {k: ids for k, ids in due.items() if ids}
         if not due:
             return set()
@@ -355,7 +357,7 @@ class YouTubeLive:
             s = states[k]
             keep_items = [v for v in s["videos"]["items"] if v["id"] not in ids]
             s["videos"] = {"items": keep_items + [fresh[i] for i in ids if i in fresh]}  # sumiu da resposta = encerrada
-            s["checked_at"] = now
+            s["checked_at"], s["check_v"] = now, CHECK_V
         return set(due)
 
     async def _resolve(self, targets: dict[str, Target], max_new: int, strict: bool = True) -> tuple[dict[str, dict], dict]:
