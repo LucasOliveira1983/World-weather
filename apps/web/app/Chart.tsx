@@ -11,9 +11,13 @@ const UNIT: Record<Variable, string> = { temp: "°C", rain: "mm", wind: "km/h" }
 // Cores do gráfico vêm dos tokens do tema (globals.css), então claro e escuro ficam certos.
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export default function Chart({ data, variable, label, nowIndex, cons, enabled, lang, title, theme }: {
+/**
+ * Calmo (each=false): só a previsão combinada e a faixa onde fica a maioria — uma curva, não um eletrocardiograma.
+ * Cada instituto (each=true): as linhas de todos os modelos ligados por baixo da combinada.
+ */
+export default function Chart({ data, variable, label, nowIndex, cons, enabled, lang, title, theme, each = true }: {
   data: Compare; variable: Variable; label: string; nowIndex: number; cons: (Consolidated | null)[];
-  enabled: (id: string) => boolean; lang: Lang; title: string; theme: string;
+  enabled: (id: string) => boolean; lang: Lang; title: string; theme: string; each?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
 
@@ -23,10 +27,10 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     const isRain = variable === "rain";
     const c = { main: css("--ww-chart-main"), band: css("--ww-chart-band"), grid: css("--ww-chart-grid"), muted: css("--ww-muted"),
       line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now") };
-    const on = data.models.filter((m) => enabled(m.id));
+    const on = each ? data.models.filter((m) => enabled(m.id)) : [];
     // Modelos como linhas finas (chuva em degraus), a combinação em destaque por cima.
     const series: echarts.SeriesOption[] = on.map((m) => ({
-      name: `${m.institute} ${m.name}`, type: "line", data: m.values[variable], showSymbol: false,
+      name: `${m.institute} ${m.name}`, type: "line", data: m.values[variable] ?? [], showSymbol: false,
       smooth: !isRain, step: isRain ? "middle" : undefined, lineStyle: { width: 1.3, color: colorOf(m.id), opacity: 0.85 },
       itemStyle: { color: colorOf(m.id) }, emphasis: { focus: "series" },
     }));
@@ -56,6 +60,9 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
           const mine = arr.filter((p) => p.seriesName === label), rest = arr.filter((p) => p.seriesName !== label);
           const rows = [...mine, ...rest].map((p) =>
             `${p.marker}${p.seriesName === label ? `<b>${p.seriesName}</b>` : p.seriesName}: <b>${num(p.value, lang, 1)}</b> ${UNIT[variable]}`);
+          const c0 = cons[arr[0]?.dataIndex ?? 0];
+          // no modo calmo, a faixa vira texto: "a maioria entre 27 e 30 °C"
+          if (!each && c0 && !isRain && c0.n_groups > 1) rows.push(`${lang === "pt" ? "A maioria entre" : "Most between"} ${num(c0.p10, lang)} ${lang === "pt" ? "e" : "and"} ${num(c0.p90, lang)} ${UNIT[variable]}`);
           return `<b>${head}</b><br/>${rows.join("<br/>")}`;
         },
       },
@@ -72,7 +79,7 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(el.current);
     return () => ro.disconnect();
-  }, [data, variable, label, nowIndex, cons, enabled, lang, title, theme]);
+  }, [data, variable, label, nowIndex, cons, enabled, lang, title, theme, each]);
 
-  return <div ref={el} className="h-[320px] w-full min-w-0 sm:h-[380px]" role="img" aria-label={title} />;
+  return <div ref={el} className={`w-full min-w-0 ${each ? "h-[320px] sm:h-[380px]" : "h-[240px] sm:h-[300px]"}`} role="img" aria-label={title} />;
 }

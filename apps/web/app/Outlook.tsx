@@ -3,7 +3,7 @@
 // A previsão para quem não quer ler gráfico: frase, períodos do dia, dias com barra de mínima e máxima,
 // pontinhos de concordância entre institutos, avisos (geada, neve, mar) e o cartão do mar.
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
+import { ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, Thermometer, TriangleAlert, Waves, ChevronDown } from "lucide-react";
 import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
 import { dayLabel, num, weekday } from "@/lib/format";
@@ -17,14 +17,16 @@ import WxIcon from "./WxIcon";
 /** Cor da barra pela máxima: do frio (azul) ao muito quente (laranja escuro). */
 const tempColor = (t: number) => (t >= 32 ? "#e2673a" : t >= 27 ? "#f0a23b" : t >= 20 ? "#f2c14e" : t >= 12 ? "#6cc4b0" : t >= 3 ? "#5b9bd5" : "#8fb8e8");
 
-export function Confidence({ t, level }: { t: Dict; level: Level | null }) {
+export function Confidence({ t, level, onOpen }: { t: Dict; level: Level | null; onOpen?: () => void }) {
   if (!level) return null;
   const tone = level === "high" ? "bg-success-bg text-success" : level === "mid" ? "bg-surface-2 text-ink" : "bg-warning-bg text-warning";
+  const Tag = onOpen ? "button" : "p";
   return (
-    <p className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm ${tone}`}>
+    <Tag onClick={onOpen} className={`inline-flex min-h-9 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-2.5 py-1 text-left text-sm ${tone} ${onOpen ? "hover:brightness-95" : ""}`}>
       {level === "high" ? <CircleCheck size={16} aria-hidden="true" /> : level === "mid" ? <CircleAlert size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
       {t.s.conf[level]}
-    </p>
+      {onOpen && <span className="inline-flex items-center gap-1 font-semibold underline underline-offset-2"><ChartLine size={15} aria-hidden="true" />{t.s.seeChart}</span>}
+    </Tag>
   );
 }
 

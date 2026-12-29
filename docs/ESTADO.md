@@ -1,5 +1,10 @@
 # Estado do projeto
 
+## 29/12/2026 — Gráfico à vista, mas calmo
+
+- O gráfico saiu do fim da página e fica logo depois de "Próximas horas" (`#grafico`). Abre calmo: só a previsão combinada e a faixa da maioria (`Chart` com `each=false`; a faixa aparece em texto no toque). O botão "Ver cada instituto" mostra as linhas de todos, a escolha dos institutos e o modo de combinar.
+- O selo de concordância ("Os institutos concordam · ver gráfico") abre o gráfico com cada instituto e rola até ele.
+
 ## 29/12/2026 — Câmera ao vivo de Santos parada
 
 - Defeito: a conferência de hora em hora olhava só as 5 primeiras candidatas da busca; a escolhida em Santos (TV Santa Cecília) era a 7ª, encerrou às 10h53 e continuou na tela. Agora confere todas (até 50 ids custam 1 unidade). Vale também para as capitais.

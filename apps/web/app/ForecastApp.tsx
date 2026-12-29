@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChartLine, Check, ChevronDown, ChevronRight, CircleHelp, Info, Link2, MapPin, Plane, Table } from "lucide-react";
+import { CalendarDays, ChartLine, Check, ChevronRight, Layers, CircleHelp, Info, Link2, MapPin, Plane, Table } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
 import Header from "./Header";
@@ -70,7 +70,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
   const [showModeHelp, setShowModeHelp] = useState(false);
   const [geo, setGeo] = useState<"idle" | "locating" | "denied">("idle");
   const [sea, setSea] = useState<Marine | null>(null);
-  const [showCompare, setShowCompare] = useState(false);
+  const [showEach, setShowEach] = useState(false);
   const fav = useFavorites();
   const { theme, toggle: toggleTheme } = useTheme();
   useEffect(() => {
@@ -213,9 +213,46 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
           {err ? <ErrorBox t={t} err={err} onRetry={() => setAttempt((a) => a + 1)} />
             : !data ? <Skeleton t={t} />
             : modelsOn === 0 ? <p className="mt-6 max-w-2xl rounded-lg border border-dashed border-line-strong p-4 text-sm text-muted">{inmetOn ? t.inmetOnly : t.s.noModels}</p>
-            : <Now t={t} lang={lang} data={data} temps={temps} periods={periods} line={headline(days, periods, lang)} level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn} />}
+            : <Now t={t} lang={lang} data={data} temps={temps} periods={periods} line={headline(days, periods, lang)} level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn}
+                onOpenChart={() => { setShowEach(true); requestAnimationFrame(() => document.getElementById("grafico")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }} />}
           {data && <Alerts t={t} items={alertsFor(t, lang, days, seaOut.days)} />}
           {data && modelsOn > 0 && <Periods t={t} lang={lang} periods={periods} />}
+
+          {/* Gráfico sempre à vista, mas calmo: uma linha e a faixa. As 8 linhas só quando a pessoa pede. */}
+          {data && (
+            <div id="grafico" className="mt-8 scroll-mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold"><ChartLine size={16} aria-hidden="true" className="text-muted" />{t.chartTitle[variable]}</h2>
+                <button onClick={() => setShowEach((v) => !v)} aria-pressed={showEach}
+                  className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium ${showEach ? "border-primary bg-primary text-on-primary" : "border-line-strong bg-surface text-ink hover:bg-surface-2"}`}>
+                  <Layers size={16} aria-hidden="true" />{showEach ? t.s.hideEach : t.s.showEach}
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+                <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
+                {showEach && (
+                  <div className="text-xs text-muted">
+                    <label htmlFor="combine">{t.combineLabel}</label>
+                    <button onClick={() => setShowModeHelp((v) => !v)} aria-expanded={showModeHelp} aria-controls="mode-help"
+                      className="ml-2 underline underline-offset-2 hover:text-ink">{t.whatIsThis}</button>
+                    <select id="combine" value={mode} onChange={(e) => setMode(e.target.value as Mode)}
+                      className="mt-1 block h-10 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
+                      {MODES.map((m) => <option key={m} value={m}>{t[m]}</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
+              {showEach && showModeHelp && <p id="mode-help" className="mt-2 max-w-2xl text-sm text-muted">{t.modeHelp[mode]}</p>}
+              {showEach && <Institutes t={t} data={data} inmet={inmet} enabled={enabled} toggle={toggle} all={selectAll} none={selectNone} />}
+              {view && modelsOn > 0 && <div className="mt-3"><Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} each={showEach} /></div>}
+              {view && modelsOn === 0 && (
+                <div className="mt-3 flex h-[200px] items-center justify-center rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
+                  {inmetOn ? t.inmetOnly : t.pickOne}
+                </div>
+              )}
+              {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{showEach ? t.chartHelp : t.s.chartCalmHelp}</p>}
+            </div>
+          )}
         </div>
       </section>
 
@@ -235,44 +272,6 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
       )}
 
       <SeaCard t={t} lang={lang} now={seaOut.now} days={seaOut.days} />
-
-      {/* Para quem gosta de comparar: o gráfico e as escolhas, recolhidos */}
-      {data && (
-        <section className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-5">
-          <button onClick={() => setShowCompare((v) => !v)} aria-expanded={showCompare} aria-controls="compare"
-            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-line-strong bg-surface px-4 text-left font-semibold hover:bg-surface-2">
-            <span className="flex items-center gap-2"><ChartLine size={20} aria-hidden="true" className="text-primary" />{t.s.compareTitle}</span>
-            <ChevronDown size={20} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${showCompare ? "rotate-180" : ""}`} />
-          </button>
-          {showCompare && (
-            <div id="compare" className="pt-4">
-              <p className="max-w-2xl text-sm text-muted">{t.s.compareHelp}</p>
-              <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
-                <Seg label={t.varLabel} items={VARS} value={variable} onChange={setVariable} text={(v) => t[v]} />
-                <div className="text-xs text-muted">
-                  <label htmlFor="combine">{t.combineLabel}</label>
-                  <button onClick={() => setShowModeHelp((v) => !v)} aria-expanded={showModeHelp} aria-controls="mode-help"
-                    className="ml-2 underline underline-offset-2 hover:text-ink">{t.whatIsThis}</button>
-                  <select id="combine" value={mode} onChange={(e) => setMode(e.target.value as Mode)}
-                    className="mt-1 block h-10 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
-                    {MODES.map((m) => <option key={m} value={m}>{t[m]}</option>)}
-                  </select>
-                </div>
-              </div>
-              {showModeHelp && <p id="mode-help" className="mt-2 max-w-2xl text-sm text-muted">{t.modeHelp[mode]}</p>}
-              <Institutes t={t} data={data} inmet={inmet} enabled={enabled} toggle={toggle} all={selectAll} none={selectNone} />
-              <h3 className="mt-6 text-sm font-semibold">{t.chartTitle[variable]}</h3>
-              {view && modelsOn > 0 && <Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} />}
-              {view && modelsOn === 0 && (
-                <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
-                  {inmetOn ? t.inmetOnly : t.pickOne}
-                </div>
-              )}
-              {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{t.chartHelp}</p>}
-            </div>
-          )}
-        </section>
-      )}
 
       {data && <WebcamSection t={t} lang={lang} place={place} />}
 
@@ -361,9 +360,9 @@ function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
   );
 }
 
-function Now({ t, lang, data, temps, periods, line, level, obs, groupsOn }: {
+function Now({ t, lang, data, temps, periods, line, level, obs, groupsOn, onOpenChart }: {
   t: Dict; lang: Lang; data: Compare; temps: ReturnType<typeof seriesFor>; periods: ReturnType<typeof nextPeriods>;
-  line: string; level: ReturnType<typeof confidence>; obs: LatestObs | null; groupsOn: number;
+  line: string; level: ReturnType<typeof confidence>; obs: LatestObs | null; groupsOn: number; onOpenChart: () => void;
 }) {
   const now = temps[data.now_index], p = periods[0];
   return (
@@ -376,7 +375,7 @@ function Now({ t, lang, data, temps, periods, line, level, obs, groupsOn }: {
         <p className="text-sm text-muted">{t.s.now}{p && <> · {(p.night ? t.s.skyNight : t.s.sky)[p.sky]}</>}</p>
         <p className="mt-1 text-lg leading-snug">{line}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Confidence t={t} level={level} />
+          <Confidence t={t} level={level} onOpen={onOpenChart} />
           {groupsOn === 1 && <p className="text-sm text-muted">{t.oneInstitute}</p>}
         </div>
         {obs?.observation?.temp_c != null && obs.station && <ObsLine t={t} lang={lang} o={obs} forecast={now?.value} />}
