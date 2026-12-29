@@ -14,12 +14,15 @@ import Header from "../Header";
 import { Player, useTheme, type PlayerItem } from "../Extras";
 import { capitalsLive, type CapitalLive, type CapitalsLive, type Place } from "@/lib/api";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
+import { CITIES, cityHref } from "@/lib/cities";
 
 const REGIONS = ["americas", "europe", "asia", "africa_me"] as const;
 type Region = (typeof REGIONS)[number];
 const MAX_POLLS = 8;
 
 function forecastHref(c: CapitalLive, name: string, country: string) {
+  const page = CITIES.find((x) => x.capital_id === c.id); // toda capital tem página própria de previsão
+  if (page) return cityHref(page);
   const q = new URLSearchParams({ lat: String(c.lat), lon: String(c.lon), name, kind: "city", sub: country, cc: c.country_code });
   return `/?${q}`;
 }

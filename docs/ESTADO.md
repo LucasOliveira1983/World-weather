@@ -1,5 +1,13 @@
 # Estado do projeto
 
+## 29/12/2026 — Páginas de previsão por cidade (SEO)
+
+- 174 páginas `/previsao/<cidade>`: as 114 cidades do Brasil do mapa (`santos-sp`, `rio-de-janeiro-rj`…) e as 60 capitais do mundo (`londres-reino-unido`…). Lista em `apps/web/lib/cities.json`, gerada por `apps/api/scripts/build_city_pages.py`.
+- Cada página tem título e descrição próprios ("Previsão do tempo em Santos (SP)"), canonical, o app de previsão já aberto na cidade e, embaixo, um resumo escrito montado no servidor (frase com a máxima/mínima/chuva, tabela de 7 dias, como fazemos, cidades próximas, breadcrumb em dados estruturados). É o texto que o Google lê.
+- As páginas são geradas na primeira visita e guardadas por 6 h (ISR); não no build, para não gastar 174 consultas a cada publicação.
+- `/previsao`: índice por estado e por região do mundo. Links para ela no rodapé; o mapa e a galeria "Ao vivo" passaram a levar às páginas de cidade. Sitemap com todas.
+- O app (`app/ForecastApp.tsx`, antes `app/page.tsx`) aceita `initialPlace` e `below`; numa página de cidade, escolher outro lugar leva à página dele (ou à inicial com o lugar no endereço).
+
 ## 29/12/2026 — Google (Search Console)
 
 - SEO no site: endereço oficial `https://www.worldweather.com.br` (`apps/web/lib/site.ts`, sobrescrevível por `NEXT_PUBLIC_SITE_URL`), título e descrição em português, canonical por página, Open Graph/Twitter com imagem gerada (`app/opengraph-image.tsx`), `robots.txt` e `sitemap.xml` (`app/robots.ts`, `app/sitemap.ts`), dados estruturados WebSite.

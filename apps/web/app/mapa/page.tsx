@@ -12,6 +12,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
 import Header from "../Header";
+import { cityForPlace, cityHref } from "@/lib/cities";
 import { useTheme } from "../Extras";
 import { nearby, worldMap, type MapPoint, type Place, type WorldMap } from "@/lib/api";
 import { agreementWord, num } from "@/lib/format";
@@ -383,6 +384,7 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
   const p = sel.p;
   const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: "city" });
   if (p.country) q.set("sub", p.country);
+  const city = cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined }); // tem página própria?
   const ag = p.tmax?.agreement ?? p.now?.agreement;
   const ng = p.tmax?.n_groups ?? p.now?.n_groups ?? 0;
   return (
@@ -405,7 +407,7 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
           {ng < 3 ? t.fewModels : <>{t.agreement} {agreementWord(ag, lang)} ({ag}/100)</>}{ng > 0 && <> · {t.institutes(ng, 7)}</>}
         </p>
       )}
-      <a href={`/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
+      <a href={city ? cityHref(city) : `/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
     </div>
   );
 }
