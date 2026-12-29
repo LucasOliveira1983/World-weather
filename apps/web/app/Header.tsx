@@ -5,12 +5,13 @@ import { InstallApp, ThemeToggle } from "./Extras";
 import type { Place } from "@/lib/api";
 import type { Dict, Lang } from "@/lib/i18n";
 
-/** Cabeçalho comum: marca, busca, app, tema, idioma e as abas Previsão | Mapa (onde a pessoa está). */
+/** Cabeçalho comum: marca, busca, app, tema, idioma e as abas Previsão | Mapa | Ao vivo (onde a pessoa está). */
 export default function Header({ t, lang, onLang, theme, onTheme, onPick, active }: {
   t: Dict; lang: Lang; onLang: (l: Lang) => void; theme: string; onTheme: () => void;
-  onPick: (p: Place) => void; active: "forecast" | "map";
+  onPick: (p: Place) => void; active: "forecast" | "map" | "live";
 }) {
-  const tabs = [{ id: "forecast", href: "/", label: t.navForecast }, { id: "map", href: "/mapa", label: t.navMap }] as const;
+  const tabs = [{ id: "forecast", href: "/", label: t.navForecast }, { id: "map", href: "/mapa", label: t.navMap },
+    { id: "live", href: "/ao-vivo", label: t.navLive }] as const;
   return (
     <header className="brand-rule bg-hero text-ink">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 pt-4 sm:px-5">

@@ -32,32 +32,51 @@ export function WhyCompare({ t, lang, data, place }: { t: Dict; lang: Lang; data
   );
 }
 
+/* ---------- Player (vídeo ao vivo ou timelapse) em janela sobre a página ---------- */
+export type PlayerItem = { title: string; src: string; page: string; pageLabel: string; credit: string };
+
+export function Player({ t, open, onClose }: { t: Dict; open: PlayerItem; onClose: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={open.title} onClick={onClose}>
+      <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-surface" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 p-3">
+          <p className="min-w-0 truncate font-semibold">{open.title}</p>
+          <button onClick={onClose} autoFocus className="min-h-10 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2">{t.camsClose}</button>
+        </div>
+        <iframe src={open.src} title={open.title} className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+        <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{open.pageLabel} ↗</a> · {open.credit}</p>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Câmeras perto do lugar ---------- */
 export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: Place }) {
   const [res, setRes] = useState<Webcams | null>(null);
   const [live, setLive] = useState<LiveCams | null>(null);
-  const [open, setOpen] = useState<{ title: string; src: string; page: string; pageLabel: string; credit: string } | null>(null);
+  const [open, setOpen] = useState<PlayerItem | null>(null);
   // Só procura transmissões quando o lugar tem nome de cidade (não "Minha localização" nem coordenada).
   const city = place.kind === "coordinate" || place.name === t.myLocation ? null : place.name;
   useEffect(() => {
     let on = true;
     setRes(null); setLive(null);
     webcams(place.lat, place.lon, lang).then((r) => on && setRes(r)).catch(() => on && setRes(null));
-    if (city) livecams(city, place.country_code, lang).then((r) => on && setLive(r)).catch(() => {});
+    if (city) livecams(city, place.country_code, lang, place.lat, place.lon).then((r) => on && setLive(r)).catch(() => {});
     return () => { on = false; };
   }, [place, lang, city]);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [open]);
 
   // Há câmera na própria cidade? Transmissões do YouTube só entram com o nome da cidade no título.
   // No Windy, pelo nome da cidade; só quando o Windy não informa, a até 3 km.
   const cams = res?.available ? res.webcams.slice(0, 8) : [];
   const lives = live?.available ? live.cams : [];
-  const inCity = lives.length > 0 || cams.some((c) => (c.city && c.city !== "unknown" ? fold(c.city) === fold(place.name) : c.distance_km != null && c.distance_km <= 3));
+  // Grafias da cidade (Londres, London): a API devolve; o Windy costuma usar o nome em inglês.
+  const names = new Set([place.name, ...(live?.names ?? [])].map(fold));
+  const inCity = lives.length > 0 || cams.some((c) => (c.city && c.city !== "unknown" ? names.has(fold(c.city)) : c.distance_km != null && c.distance_km <= 3));
   const region = cams.length > 0 && !inCity;
   const addLink = <a href={WINDY_ADD} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">{t.camsAdd} ↗</a>;
 
@@ -138,18 +157,7 @@ export function WebcamSection({ t, lang, place }: { t: Dict; lang: Lang; place: 
           </p>
         </>
       )}
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={open.title} onClick={() => setOpen(null)}>
-          <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-surface" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-3 p-3">
-              <p className="min-w-0 truncate font-semibold">{open.title}</p>
-              <button onClick={() => setOpen(null)} autoFocus className="min-h-10 rounded-lg border border-line-strong px-3 text-sm hover:bg-surface-2">{t.camsClose}</button>
-            </div>
-            <iframe src={open.src} title={open.title} className="aspect-video w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-            <p className="p-3 text-xs text-muted"><a href={open.page} target="_blank" rel="noopener noreferrer" className="underline">{open.pageLabel} ↗</a> · {open.credit}</p>
-          </div>
-        </div>
-      )}
+      {open && <Player t={t} open={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }

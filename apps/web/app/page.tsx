@@ -24,12 +24,14 @@ function placeFromUrl(): Place | null {
   const u = new URLSearchParams(window.location.search);
   const lat = Number(u.get("lat")), lon = Number(u.get("lon"));
   if (!u.get("lat") || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-  return { name: u.get("name") || `${lat.toFixed(2)}, ${lon.toFixed(2)}`, lat, lon, kind: (u.get("kind") as Place["kind"]) || "coordinate", sub: u.get("sub") || undefined };
+  return { name: u.get("name") || `${lat.toFixed(2)}, ${lon.toFixed(2)}`, lat, lon, kind: (u.get("kind") as Place["kind"]) || "coordinate",
+    sub: u.get("sub") || undefined, country_code: u.get("cc")?.toUpperCase().slice(0, 2) || undefined };
 }
 function placeToUrl(p: Place) {
   const u = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: p.kind ?? "city" });
   const sub = p.sub ?? [p.icao, p.admin1, p.country ?? p.country_code].filter(Boolean).join(", ");
   if (sub) u.set("sub", sub);
+  if (p.country_code) u.set("cc", p.country_code);
   window.history.replaceState(null, "", `?${u}`);
 }
 

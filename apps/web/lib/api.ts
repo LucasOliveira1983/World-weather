@@ -70,9 +70,17 @@ export interface WorldMap { points: MapPoint[]; runs: Record<string, string>; re
 export const worldMap = () => get<WorldMap>("/v1/map");
 
 export interface LiveCam { id: string; title: string; channel: string | null; thumbnail: string | null; viewers: number | null; url: string; embed: string; kind: "live" }
-export interface LiveCams { available: boolean; reason?: string; cams: LiveCam[]; attribution: string; note: string }
-export const livecams = (city: string, country: string | undefined, lang: string) =>
-  get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}`);
+export interface LiveCams { available: boolean; reason?: string; cams: LiveCam[]; names?: string[]; capital?: string | null; attribution: string; note: string }
+export const livecams = (city: string, country: string | undefined, lang: string, lat?: number, lon?: number) =>
+  get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}` +
+    (lat != null && lon != null ? `&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}` : ""));
+
+export interface CapitalLive {
+  id: string; name_pt: string; name_en: string; country_code: string; lat: number; lon: number;
+  region: "americas" | "europe" | "asia" | "africa_me"; cam: LiveCam | null; pending: boolean;
+}
+export interface CapitalsLive { available: boolean; reason?: string; capitals: CapitalLive[]; pending: number; budget_exhausted?: boolean; attribution: string }
+export const capitalsLive = () => get<CapitalsLive>("/v1/livecams/capitals");
 
 export interface InmetDay { date: string; tmax: number | null; tmin: number | null; summary: string | null; periods: { period: string; summary: string | null }[] | null; humidity: (number | null)[]; wind: string | null }
 export interface Inmet { available: boolean; reason?: string; code?: string; municipality?: string; uf?: string; days: InmetDay[]; attribution: string }

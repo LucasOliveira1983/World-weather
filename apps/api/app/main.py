@@ -169,22 +169,47 @@ async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1:
 
 @app.get("/v1/livecams")
 async def livecams(city: str = Query(min_length=2, max_length=80), country: str | None = Query(None, max_length=2),
-                   lang: Literal["pt", "en"] = "pt"):
-    """Câmeras ao vivo da cidade no YouTube (vídeo em tempo real, player oficial incorporado).
+                   lang: Literal["pt", "en"] = "pt", lat: float | None = Query(None, ge=-90, le=90),
+                   lon: float | None = Query(None, ge=-180, le=180), debug: bool = False):
+    """Câmera ao vivo da cidade no YouTube (vídeo em tempo real, player oficial incorporado).
 
-    Curadoria automática: título com o nome da cidade, cara de câmera, nada de noticiário ou culto.
-    Sem chave configurada (WW_YOUTUBE_API_KEY) devolve available: false e o site mostra só o Windy.
+    Curadoria automática: título com o nome da cidade (em qualquer grafia: Londres, London), cara de câmera,
+    nada de noticiário ou culto. `names` traz as grafias aceitas (o site usa para reconhecer as câmeras do
+    Windy da mesma cidade). Sem chave (WW_YOUTUBE_API_KEY) devolve available: false e o site mostra só o Windy.
     """
     base = {"attribution": "YouTube", "note": "Transmissões ao vivo de canais independentes no YouTube."}
     if not youtube.configured:
-        return {**base, "available": False, "reason": "not_configured", "cams": []}
+        return {**base, "available": False, "reason": "not_configured", "cams": [], "names": [city]}
     try:
-        cams = await youtube.live_cams(city, country, lang)
+        res = await youtube.live_cams(city, country, lang, lat, lon, debug)
     except BudgetExceeded:
-        return {**base, "available": False, "reason": "budget", "cams": []}
+        return {**base, "available": False, "reason": "budget", "cams": [], "names": [city]}
     except Exception:
-        return {**base, "available": False, "reason": "provider_error", "cams": []}
-    return {**base, "available": True, "cams": cams}
+        return {**base, "available": False, "reason": "provider_error", "cams": [], "names": [city]}
+    return {**base, "available": True, **res}
+
+
+@app.get("/v1/livecams/capitals")
+async def livecams_capitals(debug: bool = False):
+    """Uma câmera ao vivo para cada uma das principais capitais do mundo (galeria "Ao vivo" do site).
+
+    Os resultados ficam guardados no banco e são conferidos de hora em hora. Capitais ainda não buscadas
+    vêm com `pending: true`; o site pede de novo e elas vão chegando (até 10 buscas novas por chamada).
+    """
+    base = {"attribution": "YouTube", "note": "Transmissões ao vivo de canais independentes no YouTube."}
+    if not youtube.configured:
+        return {**base, "available": False, "reason": "not_configured", "capitals": [], "pending": 0}
+    key = "yt:capitals"
+    if not debug and (hit := cache.get(key)) is not None:
+        return hit
+    try:
+        res = await youtube.capitals(debug)
+    except Exception:
+        return {**base, "available": False, "reason": "provider_error", "capitals": [], "pending": 0}
+    out = {**base, "available": True, **res}
+    if not debug and not res["pending"]:
+        cache.set(key, out, 300)
+    return out
 
 
 @app.get("/v1/skill")

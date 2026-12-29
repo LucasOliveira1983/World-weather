@@ -1,35 +1,52 @@
 """Câmeras ao vivo no YouTube (YouTube Data API v3).
 
-Muitas cidades têm transmissões 24 h de câmeras (praias, avenidas, aeroportos) feitas por canais
+Muitas cidades têm transmissões 24 h de câmeras (praias, avenidas, praças, aeroportos) feitas por canais
 independentes. O site incorpora o player oficial (youtube-nocookie.com), como o YouTube permite.
 
-Custo: cada busca gasta 100 unidades da cota gratuita (10.000/dia) e a checagem dos vídeos, 1.
-Por isso o resultado fica 6 h em cache por cidade e há um teto diário de buscas.
+Custo: cada busca gasta 100 unidades da cota gratuita (10.000/dia); conferir até 50 vídeos gasta 1.
+Por isso:
+- o resultado bruto da busca fica guardado no banco (app/store.py), valendo para todas as instâncias;
+- quando há câmera no ar, a busca vale por 7 dias e só se confere, de hora em hora, se ela continua
+  ao vivo (1 unidade). Se caiu, busca de novo depois de 3 h; se nunca houve câmera, depois de 24 h;
+- há um teto diário de buscas, contado no banco.
+Como se guarda o resultado bruto, mudar o filtro não exige buscar de novo.
 
 Curadoria automática, porque a busca traz muita coisa que não é câmera da cidade:
-- o título tem que ter o nome da cidade (a descrição não basta: muitas listam várias cidades);
+- o título tem que ter o nome da cidade em alguma grafia (Londres, London; Tóquio, Tokyo, 東京);
 - tem que parecer câmera (câmera, webcam, live cam, ao vivo, 24h…);
-- fica de fora o que parece noticiário, missa/culto, jogo, podcast, rádio etc.;
+- fica de fora o que parece noticiário, missa/culto, jogo, podcast, rádio, música, guerra etc.;
 - só transmissões ao vivo agora e que permitem ser incorporadas.
 """
 from __future__ import annotations
 
+import asyncio
 import re
+import time
 import unicodedata
 
 import httpx
 
-from ..cache import cache
+from ..cache import BudgetExceeded
+from ..capitals import CAPITALS, Capital, find_capital
 from ..settings import settings
+from ..store import store
 
-SEARCHES_PER_DAY = 90  # 90 × 101 unidades ≈ 9.100, abaixo das 10.000 diárias
+SEARCHES_PER_DAY = 90      # 90 × 100 unidades = 9.000, abaixo das 10.000 diárias
+CHECKS_PER_DAY = 600       # conferências (1 unidade cada, até 50 vídeos por vez)
+FOUND_TTL = 7 * 86400      # há câmera no ar: a busca vale 7 dias
+LOST_TTL = 3 * 3600        # havia câmera e caiu: busca de novo depois de 3 h
+EMPTY_TTL = 86400          # nunca houve câmera: busca de novo depois de 24 h
+CHECK_EVERY = 3600         # confere de hora em hora se a câmera continua ao vivo
+KEEP_FOR = 8 * 86400       # quanto tempo o resultado fica guardado
+NEW_SEARCHES_PER_CALL = 10 # na galeria das capitais, buscas novas por visita (o resto vem nas próximas)
 
 
 def fold(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
 
-CAM = re.compile(r"c[aâ]mera|\bcam\b|webcam|live ?cam|ao vivo|\b24 ?h|24 horas|\blive\b|en vivo|en direct|in diretta", re.I)
+CAM = re.compile(r"c[aâ]mera|\bcam\b|webcam|live ?cam|ao vivo|\b24 ?h|24/7|24 horas|\blive\b|en vivo|en direct|in diretta|"
+                 r"livestream|ライブ|라이브|实时|直播|онлайн|veb-?kamera|kamera", re.I)
 NOT_CAM = re.compile(
     r"missa|culto|igreja|louvor|ora[cç][aã]o|ter[cç]o|not[ií]cia|jornal|\bnews\b|telejornal|podcast|futebol|\bjogo\b|"
     r"gameplay|minecraft|roblox|free ?fire|r[aá]dio|\bshow\b|entrevista|debate|pol[ií]tic|novela|filme|\bdj\b|karaok|"
@@ -38,40 +55,74 @@ NOT_CAM = re.compile(
     r"\?|\bespn\b|bate-?bola|gabigol|mercado da bola|contrata|refor[cç]o|uber|\birl\b|festival|roleplay|\brp\b|\bgta\b|"
     r"rel[oó]gio|hora certa|hor[aá]rio de|hora atual|milagre|b[eê]n[cç][aã]o|pastor|\bpr\.|padre|bispo|ap[oó]stolo|"
     # "Fulano está ao vivo!" é o título automático de transmissões pessoais, não de câmeras
-    r"est[aá] ao vivo", re.I)
+    r"est[aá] ao vivo|"
+    # em inglês e outras línguas: notícias, culto, música, jogos, esportes, guerra
+    r"breaking|noticias|nachrichten|\bmass\b|church|sermon|worship|prayer|\bpray|lo-?fi|\bmusic\b|m[uú]sica|\bsongs?\b|"
+    r"\bbeats\b|playlist|concert|\bgame\b|gaming|\bmatch\b|football|soccer|\bnba\b|\bnfl\b|f[oó]rmula ?1|\bf1\b|"
+    r"\bwar\b|guerra|\bmissile|m[ií]ssil|attack|ataque|airstrike|bombing|explos|protest|riot|election|elei[cç]|"
+    r"tiktok|asmr|\bchat ?with\b|q ?& ?a|giveaway|crypto|bitcoin|forex|trading|stock market", re.I)
 
 # Para escolher a melhor câmera da cidade: pistas fortes de câmera e de paisagem.
-STRONG = re.compile(r"c[aâ]mera|webcam|\bcam\b|live ?cam|24 ?h|24 horas", re.I)
-SCENE = re.compile(r"praia|orla|porto|beach|avenida|centro|skyline|vista|copacabana|baía|baia|lagoa|ponte|aeroporto|mar\b", re.I)
+STRONG = re.compile(r"c[aâ]mera|webcam|\bcam\b|live ?cam|24 ?h|24/7|24 horas|kamera", re.I)
+SCENE = re.compile(r"praia|orla|porto|beach|avenida|centro|skyline|vista|copacabana|baía|baia|lagoa|ponte|aeroporto|mar\b|"
+                   r"square|street|crossing|harbou?r|port\b|river|bridge|tower|plaza|pra[cç]a|downtown|panorama|city ?view|"
+                   r"scramble|piazza|platz|plein|avenue|boulevard|waterfront|bay\b", re.I)
+# Andar com a câmera na mão (walking tour) mostra a cidade, mas uma câmera fixa é melhor para ver o tempo.
+WALK = re.compile(r"\bwalk|walking|caminhada|passeio|\btour\b|\bdrive\b|driving|dirigindo|bike ride", re.I)
 
 
 def score(c: dict) -> tuple:
     t = c["title"]
-    return (2 * bool(STRONG.search(t)) + bool(SCENE.search(t)), min(c.get("viewers") or 0, 200))
+    return (2 * bool(STRONG.search(t)) + bool(SCENE.search(t)) - 2 * bool(WALK.search(t)), min(c.get("viewers") or 0, 200))
 
 # Nomes que contêm o da cidade mas falam de outra coisa (Santos Dumont é aeroporto do Rio).
 FALSE_FRIENDS = {"santos": ("santos dumont", "todos os santos"), "vitoria": ("vitoria da conquista",),
                  "sao paulo": ("sao paulo fc", "sao paulo x", "x sao paulo")}
 
 
-def keep(title: str, description: str, city: str) -> bool:
-    """A transmissão parece uma câmera desta cidade?"""
+def _names(names: str | list[str] | tuple[str, ...]) -> list[str]:
+    return [names] if isinstance(names, str) else list(names)
+
+
+def keep(title: str, description: str, names: str | list[str] | tuple[str, ...], avoid: tuple[str, ...] = ()) -> bool:
+    """A transmissão parece uma câmera desta cidade? `names`: as grafias aceitas no título."""
     t = fold(title)
-    if not re.search(rf"(^|[^a-z0-9]){re.escape(fold(city))}($|[^a-z0-9])", t):
+    hits = [fold(n) for n in _names(names) if re.search(rf"(^|[^a-z0-9]){re.escape(fold(n))}($|[^a-z0-9])", t)]
+    if not hits:
         return False
     if NOT_CAM.search(title):
         return False
-    if any(f in t for f in FALSE_FRIENDS.get(fold(city), ())):
+    if any(f in t for h in hits for f in FALSE_FRIENDS.get(h, ())) or any(fold(a) in t for a in avoid):
         return False
     # "Trem ao vivo em Barra Mansa - Rio de Janeiro": o lugar é outro; a cidade aparece só como estado.
-    m = re.search(rf"\bem\s+(.+?)\s*[-–—|,]\s*{re.escape(fold(city))}", t)
-    if m and fold(city) not in m.group(1):
-        return False
+    for h in hits:
+        m = re.search(rf"\bem\s+(.+?)\s*[-–—|,]\s*{re.escape(h)}", t)
+        if m and not any(x in m.group(1) for x in hits):
+            return False
     return bool(CAM.search(title) or CAM.search(description or ""))
 
 
-def parse(search: dict, videos: dict, city: str) -> list[dict]:
-    """Junta a busca com a checagem dos vídeos e aplica a curadoria."""
+def _title(it: dict, info: dict) -> tuple[str, str]:
+    vid = (it.get("id") or {}).get("videoId")
+    v, sn = info.get(vid) or {}, it.get("snippet") or {}
+    vs = v.get("snippet") or {}
+    return vs.get("title") or sn.get("title") or "", vs.get("description") or sn.get("description") or ""
+
+
+def candidates(search: dict, videos: dict, names, avoid: tuple[str, ...] = ()) -> list[str]:
+    """Ids dos vídeos que passam no filtro de título (ao vivo ou não): são os que vale conferir depois."""
+    info = {v["id"]: v for v in videos.get("items", [])}
+    out = []
+    for it in search.get("items", []):
+        vid = (it.get("id") or {}).get("videoId")
+        title, desc = _title(it, info)
+        if vid and keep(title, desc, names, avoid):
+            out.append(vid)
+    return out
+
+
+def parse(search: dict, videos: dict, names, avoid: tuple[str, ...] = (), limit: int | None = 1) -> list[dict]:
+    """Junta a busca com a checagem dos vídeos e aplica a curadoria. Uma câmera por cidade, por padrão."""
     info = {v["id"]: v for v in videos.get("items", [])}
     out = []
     for it in search.get("items", []):
@@ -83,8 +134,8 @@ def parse(search: dict, videos: dict, city: str) -> list[dict]:
         vs, st, live = v.get("snippet") or {}, v.get("status") or {}, v.get("liveStreamingDetails") or {}
         if vs.get("liveBroadcastContent") != "live" or st.get("embeddable") is False or st.get("privacyStatus") not in (None, "public"):
             continue
-        title = vs.get("title") or sn.get("title") or ""
-        if not keep(title, vs.get("description") or sn.get("description") or "", city):
+        title, desc = _title(it, info)
+        if not keep(title, desc, names, avoid):
             continue
         th = (vs.get("thumbnails") or sn.get("thumbnails") or {})
         thumb = (th.get("medium") or th.get("high") or th.get("default") or {}).get("url")
@@ -96,9 +147,90 @@ def parse(search: dict, videos: dict, city: str) -> list[dict]:
             "embed": f"https://www.youtube-nocookie.com/embed/{vid}?autoplay=1&mute=1&rel=0&modestbranding=1",
             "kind": "live",
         })
-    # Uma câmera por cidade (a que mais parece câmera; empate: mais gente assistindo)
+    # A que mais parece câmera fixa; empate: mais gente assistindo
     out.sort(key=score, reverse=True)
-    return out[:1]
+    return out if limit is None else out[:limit]
+
+
+# Guardar só o que a curadoria usa (o resultado bruto inteiro passa de 50 KB por cidade).
+def _slim_search(search: dict) -> dict:
+    items = []
+    for it in search.get("items", []):
+        vid = (it.get("id") or {}).get("videoId")
+        if not vid:
+            continue
+        sn = it.get("snippet") or {}
+        th = (sn.get("thumbnails") or {}).get("medium")
+        items.append({"id": {"videoId": vid}, "snippet": {
+            "title": sn.get("title"), "description": (sn.get("description") or "")[:300],
+            "channelTitle": sn.get("channelTitle"), "thumbnails": {"medium": th} if th else {}}})
+    return {"items": items}
+
+
+def _slim_videos(videos: dict) -> dict:
+    items = []
+    for v in videos.get("items", []):
+        vs = v.get("snippet") or {}
+        th = (vs.get("thumbnails") or {}).get("medium")
+        items.append({
+            "id": v.get("id"),
+            "snippet": {"title": vs.get("title"), "description": (vs.get("description") or "")[:300],
+                        "channelTitle": vs.get("channelTitle"), "liveBroadcastContent": vs.get("liveBroadcastContent"),
+                        "thumbnails": {"medium": th} if th else {}},
+            "status": {k: (v.get("status") or {}).get(k) for k in ("embeddable", "privacyStatus")},
+            "liveStreamingDetails": {"concurrentViewers": (v.get("liveStreamingDetails") or {}).get("concurrentViewers")},
+        })
+    return {"items": items}
+
+
+class Target:
+    """O que procurar para um lugar: chave no cache, grafias aceitas no título e o texto da busca."""
+
+    def __init__(self, key: str, names, query: str, pt: bool, avoid: tuple[str, ...] = (), capital: Capital | None = None):
+        self.key, self.names, self.query, self.pt, self.avoid, self.capital = key, list(names), query, pt, avoid, capital
+
+    @classmethod
+    def for_capital(cls, c: Capital) -> "Target":
+        return cls(c.key, c.names, c.q or f'"{c.query_name}"', c.search_pt, c.avoid, c)
+
+    @classmethod
+    def for_place(cls, city: str, country: str | None, lat: float | None = None, lon: float | None = None) -> "Target":
+        cap = find_capital(city, country, lat, lon, fold=fold)
+        if cap:
+            return cls.for_capital(cap)
+        cc = (country or "").upper()
+        names = [city]
+        pt = cc in ("BR", "PT", "AO", "MZ", "CV", "GW", "ST", "TL", "")
+        if lat is not None and lon is not None:
+            from ..search import nearest_city
+
+            near = nearest_city(lat, lon, max_km=12)
+            # nome da GeoNames (em geral o inglês): "New York City" para "Nova York", "Munich" para "Munique"
+            if near and (not cc or near["country_code"] == cc) and fold(near["name"]) != fold(city):
+                names.append(near["name"])
+                if near["name"].endswith(" City"):
+                    names.append(near["name"][:-5])
+        query = f'"{city}"' if pt or len(names) == 1 else f'"{names[1]}"'
+        return cls(f"city:{fold(city)}:{cc}", names, query, pt)
+
+    def params(self) -> dict:
+        words = 'câmera|webcam|"ao vivo"|"live cam"' if self.pt else 'webcam|"live cam"|"live camera"|"en vivo"'
+        p = {"part": "snippet", "type": "video", "eventType": "live", "maxResults": 25, "safeSearch": "moderate",
+             "q": f"{self.query} {words}", "relevanceLanguage": "pt" if self.pt else "en"}
+        if self.pt and self.capital is None:
+            p["regionCode"] = "BR"
+        return p
+
+
+def _needs_search(state: dict | None, names, avoid, now: float) -> bool:
+    if not state:
+        return True
+    age = now - state.get("searched_at", 0)
+    if parse(state["search"], state["videos"], names, avoid):
+        return age > FOUND_TTL
+    if candidates(state["search"], state["videos"], names, avoid):
+        return age > LOST_TTL
+    return age > EMPTY_TTL
 
 
 class YouTubeLive:
@@ -111,27 +243,112 @@ class YouTubeLive:
     def configured(self) -> bool:
         return bool(settings.youtube_api_key)
 
-    async def live_cams(self, city: str, country: str | None = None, lang: str = "pt") -> list[dict]:
-        key = f"yt1:{fold(city)}:{country or ''}"
-        hit = cache.get(key)
-        if hit is not None:
-            return hit
-        cache.spend(self.name, budget=SEARCHES_PER_DAY)
-        words = "câmera|webcam|\"ao vivo\"|\"live cam\"" if lang == "pt" else "webcam|\"live cam\"|camera|\"ao vivo\""
-        params = {"part": "snippet", "type": "video", "eventType": "live", "maxResults": 25, "safeSearch": "moderate",
-                  "q": f"\"{city}\" {words}", "relevanceLanguage": lang, "key": settings.youtube_api_key}
-        if country:
-            params["regionCode"] = country.upper()
-        r = await self.client.get(f"{settings.youtube_url}/search", params=params)
-        r.raise_for_status()
-        search = r.json()
-        ids = [it["id"]["videoId"] for it in search.get("items", []) if (it.get("id") or {}).get("videoId")]
-        videos = {"items": []}
-        if ids:
+    async def _videos(self, ids: list[str]) -> dict:
+        items = []
+        for i in range(0, len(ids), 50):
+            await asyncio.to_thread(store.spend, "youtube-check", 1, CHECKS_PER_DAY)
             r = await self.client.get(f"{settings.youtube_url}/videos", params={
-                "part": "snippet,status,liveStreamingDetails", "id": ",".join(ids), "key": settings.youtube_api_key})
+                "part": "snippet,status,liveStreamingDetails", "id": ",".join(ids[i:i + 50]), "key": settings.youtube_api_key})
             r.raise_for_status()
-            videos = r.json()
-        cams = parse(search, videos, city)
-        cache.set(key, cams, 6 * 3600)  # 1 por cidade
-        return cams
+            items += r.json().get("items", [])
+        return _slim_videos({"items": items})
+
+    async def _search(self, target: Target) -> dict:
+        await asyncio.to_thread(store.spend, self.name, 1, SEARCHES_PER_DAY)
+        r = await self.client.get(f"{settings.youtube_url}/search", params={**target.params(), "key": settings.youtube_api_key})
+        r.raise_for_status()
+        search = _slim_search(r.json())
+        ids = [it["id"]["videoId"] for it in search["items"]]
+        videos = await self._videos(ids) if ids else {"items": []}
+        now = time.time()
+        return {"names": target.names, "q": target.params()["q"], "search": search, "videos": videos,
+                "searched_at": now, "checked_at": now}
+
+    async def _recheck(self, states: dict[str, dict], targets: dict[str, Target], now: float) -> set[str]:
+        """Confere de uma vez (até 50 vídeos por unidade) se as câmeras guardadas continuam ao vivo."""
+        due = {k: candidates(s["search"], s["videos"], targets[k].names, targets[k].avoid)[:5]
+               for k, s in states.items() if s and now - s.get("checked_at", 0) > CHECK_EVERY}
+        due = {k: ids for k, ids in due.items() if ids}
+        if not due:
+            return set()
+        fresh = {v["id"]: v for v in (await self._videos(sorted({i for ids in due.values() for i in ids})))["items"]}
+        for k, ids in due.items():
+            s = states[k]
+            keep_items = [v for v in s["videos"]["items"] if v["id"] not in ids]
+            s["videos"] = {"items": keep_items + [fresh[i] for i in ids if i in fresh]}  # sumiu da resposta = encerrada
+            s["checked_at"] = now
+        return set(due)
+
+    async def _resolve(self, targets: dict[str, Target], max_new: int) -> tuple[dict[str, dict], dict]:
+        """Estado de cada alvo: do banco, conferido de hora em hora e buscado de novo quando venceu."""
+        now = time.time()
+        states = await asyncio.to_thread(store.get_many, list(targets))
+        changed: set[str] = set()
+        info = {"searched": 0, "pending": 0, "budget": False}
+        try:
+            changed |= await self._recheck(states, targets, now)
+        except BudgetExceeded:
+            info["budget"] = True
+        except httpx.HTTPError:
+            pass
+        need = [k for k, tg in targets.items() if _needs_search(states.get(k), tg.names, tg.avoid, now)]
+        todo, info["pending"] = need[:max_new], max(0, len(need) - max_new)
+
+        async def one(k: str):
+            try:
+                states[k] = await self._search(targets[k])
+                changed.add(k)
+                info["searched"] += 1
+            except BudgetExceeded:
+                info["budget"] = True
+            except httpx.HTTPError:
+                if k not in states:
+                    raise
+
+        results = await asyncio.gather(*(one(k) for k in todo), return_exceptions=True)
+        errors = [r for r in results if isinstance(r, Exception)]
+        if changed:
+            await asyncio.to_thread(store.set_many, {k: states[k] for k in changed}, KEEP_FOR)
+        if errors and len(errors) == len(todo) and not any(states.get(k) for k in targets):
+            raise errors[0]
+        return states, info
+
+    async def live_cams(self, city: str, country: str | None = None, lang: str = "pt",
+                        lat: float | None = None, lon: float | None = None, debug: bool = False) -> dict:
+        tg = Target.for_place(city, country, lat, lon)
+        states, info = await self._resolve({tg.key: tg}, max_new=1)
+        s = states.get(tg.key)
+        if s is None and info["budget"]:
+            raise BudgetExceeded("youtube")
+        cams = parse(s["search"], s["videos"], tg.names, tg.avoid) if s else []
+        out = {"cams": cams, "names": tg.names, "capital": tg.capital.id if tg.capital else None}
+        if debug and s:
+            out["debug"] = _debug(s, tg)
+        return out
+
+    async def capitals(self, debug: bool = False) -> dict:
+        targets = {c.key: Target.for_capital(c) for c in CAPITALS}
+        states, info = await self._resolve(targets, max_new=NEW_SEARCHES_PER_CALL)
+        items = []
+        for c in CAPITALS:
+            tg, s = targets[c.key], states.get(c.key)
+            cam = (parse(s["search"], s["videos"], tg.names, tg.avoid) or [None])[0] if s else None
+            row = {"id": c.id, "name_pt": c.pt, "name_en": c.en, "country_code": c.cc, "lat": c.lat, "lon": c.lon,
+                   "region": c.region, "cam": cam, "pending": s is None}
+            if debug and s:
+                row["debug"] = _debug(s, tg)
+            items.append(row)
+        return {"capitals": items, "pending": sum(1 for i in items if i["pending"]),
+                "budget_exhausted": info["budget"]}
+
+
+def _debug(s: dict, tg: Target) -> dict:
+    info = {v["id"]: v for v in s["videos"]["items"]}
+    rows = []
+    for it in s["search"]["items"][:15]:
+        vid = it["id"]["videoId"]
+        title, desc = _title(it, info)
+        v = info.get(vid) or {}
+        rows.append({"title": title[:90], "live": (v.get("snippet") or {}).get("liveBroadcastContent"),
+                     "kept": keep(title, desc, tg.names, tg.avoid)})
+    return {"q": s.get("q"), "age_h": round((time.time() - s.get("searched_at", 0)) / 3600, 1), "results": rows}

@@ -1,5 +1,14 @@
 # Estado do projeto
 
+## 29/12/2026 — Ao vivo nas principais capitais do mundo
+
+- **Aba "Ao vivo"** (`/ao-vivo`): uma câmera do YouTube para cada uma de 61 capitais (`apps/api/app/capitals.py`), agrupadas por região com filtro (Américas, Europa, Ásia e Oceania, África e Oriente Médio). Toque na imagem abre o player; "Previsão" leva à cidade. Capitais sem transmissão ficam listadas com link para a previsão. Duas colunas no celular.
+- **Nome certo na busca**: fora do Brasil a busca usa o nome em inglês (London, não Londres) e o filtro aceita qualquer grafia (Londres, London; Tóquio, Tokyo, 東京, Shibuya). Cada capital tem a lista do que enganaria (Panama City Beach, Paris Texas, Mount Washington, London Ontario). Para cidades fora da lista, o nome da GeoNames (em geral o inglês) entra como segunda grafia. O site manda lat/lon e o país (`cc` no link).
+- **Cache permanente no banco** (`apps/api/app/store.py`, tabelas `kv_cache` e `provider_budget`, migração 004; a API cria sozinha se faltarem): na Vercel a memória de cada instância some, então a cota era gasta de novo. Agora a busca vale 7 dias quando há câmera no ar; de hora em hora só se confere se continua ao vivo (1 unidade para até 50 vídeos). Caiu: busca de novo em 3 h; nunca houve: em 24 h. Teto de 90 buscas/dia contado no banco. Guarda-se o resultado bruto da busca, então mudar o filtro não gasta cota.
+- Filtro ampliado para títulos em inglês: notícias, culto, música lo-fi, jogos, esportes, guerra/ataques, cripto. Câmera fixa vale mais que caminhada ("walking tour").
+- `/v1/livecams/capitals` (galeria; até 10 buscas novas por chamada, o site pede de novo enquanto houver pendentes) e `debug=1` em `/v1/livecams` e na galeria (mostra os títulos que a busca trouxe e o que o filtro aceitou).
+- Câmeras do Windy contam como "da cidade" por qualquer grafia (o Windy usa "London").
+
 ## 28/12/2026 (23h) — Design mais leve, escolha de institutos, INMET e 1 câmera por cidade
 
 - **Escolha livre de institutos** logo acima do gráfico: tocar liga/desliga, "Todos" e "Nenhum" (isolar um = Nenhum + tocar nele), pode ficar com nenhum (a tela pede para escolher). Escolha salva no aparelho (`ww-off`). Com 1 instituto: "sem comparação".

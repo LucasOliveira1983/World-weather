@@ -57,3 +57,110 @@ def test_parse_picks_the_most_camera_like_stream():
     s = _search(("x1", "Santos AO VIVO | Canal 3"), ("x2", "Câmera ao vivo 24h - Praia do Gonzaga, Santos"))
     v = _videos(("x1", "Santos AO VIVO | Canal 3", "live", True), ("x2", "Câmera ao vivo 24h - Praia do Gonzaga, Santos", "live", True))
     assert [c["id"] for c in parse(s, v, "Santos")] == ["x2"]
+
+
+# ---------- capitais: outras grafias, nomes que enganam e o ciclo busca → conferência ----------
+import asyncio  # noqa: E402
+
+import httpx  # noqa: E402
+
+from app.capitals import CAPITALS, BY_ID, find_capital  # noqa: E402
+from app.connectors import youtube as yt  # noqa: E402
+from app.store import Store  # noqa: E402
+
+
+def _cap(i):
+    tg = yt.Target.for_capital(BY_ID[i])
+    return lambda title: yt.keep(title, "", tg.names, tg.avoid)
+
+
+def test_capitals_accept_their_names_in_any_language_and_drop_namesakes():
+    tokyo, london, panama, paris = _cap("tokyo"), _cap("london"), _cap("panama-city"), _cap("paris")
+    assert tokyo("【LIVE】Shibuya Scramble Crossing 24/7 Live Camera")
+    assert tokyo("東京 ライブカメラ 新宿")
+    assert london("London Live Cam - Abbey Road Crossing")
+    assert not london("Lo-fi beats - rainy London night 24/7")              # música, não câmera
+    assert not london("London, Ontario Downtown Live Cam")                    # outra London
+    assert not panama("Panama City Beach Live Cam - Pier Park")               # Flórida
+    assert panama("Ciudad de Panamá EN VIVO - Cinta Costera")
+    assert not paris("PSG x Marseille AO VIVO Paris")
+    assert _cap("washington")("Washington DC Live Cam - Capitol")
+    assert not _cap("washington")("Mount Washington Observatory live cam")
+    assert not _cap("kyiv")("Kyiv live: air raid sirens after missile attack")  # guerra fica de fora
+    assert _cap("lisbon")("Lisboa ao vivo - Praça do Comércio")
+
+
+def test_find_capital_by_name_country_or_position():
+    assert find_capital("Londres", "GB", fold=yt.fold).id == "london"
+    assert find_capital("London", "CA", fold=yt.fold) is None                 # London, Ontário
+    assert find_capital("Tóquio", None, fold=yt.fold).id == "tokyo"
+    assert find_capital(None, "BR", -15.80, -47.89, fold=yt.fold).id == "brasilia"
+    assert find_capital("Taguatinga", "BR", -15.83, -48.05, fold=yt.fold) is None
+    assert len({c.id for c in CAPITALS}) == len(CAPITALS) >= 55
+
+
+def test_search_query_uses_english_abroad_and_portuguese_at_home():
+    assert yt.Target.for_place("Londres", "GB").params()["q"].startswith('"London"')
+    assert yt.Target.for_place("Santos", "BR").params()["q"].startswith('"Santos"')
+    assert yt.Target.for_place("Lisboa", "PT").params()["q"].startswith('"Lisboa"')
+    t = yt.Target.for_place("Nova York", "US", 40.71, -74.0)
+    assert t.query == '"New York City"' and "New York" in t.names
+
+
+class _FakeYT:
+    """Imita a API do YouTube: conta as chamadas e deixa derrubar transmissões."""
+
+    def __init__(self):
+        self.searches, self.checks, self.live = 0, 0, {"v1": True, "v2": True}
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/search"):
+            self.searches += 1
+            return httpx.Response(200, json=_search(("v1", "London Live Cam - Tower Bridge 24/7"),
+                                                    ("v2", "London webcam Piccadilly"), ("v3", "London news live")))
+        self.checks += 1
+        ids = request.url.params["id"].split(",")
+        rows = [(i, {"v1": "London Live Cam - Tower Bridge 24/7", "v2": "London webcam Piccadilly", "v3": "London news live"}[i],
+                 "live", True) for i in ids if self.live.get(i, i == "v3")]
+        return httpx.Response(200, json=_videos(*rows))
+
+
+def test_live_cams_are_stored_rechecked_hourly_and_searched_again_only_when_needed(monkeypatch):
+    fake = _FakeYT()
+    monkeypatch.setattr(yt, "store", Store(None))
+    monkeypatch.setattr(yt.settings, "youtube_api_key", "teste")
+    clock = [1_000_000.0]
+    monkeypatch.setattr(yt.time, "time", lambda: clock[0])
+    api = yt.YouTubeLive(httpx.AsyncClient(transport=httpx.MockTransport(fake.handler)))
+    run = lambda: asyncio.run(api.live_cams("Londres", "GB"))  # noqa: E731
+
+    r = run()
+    assert [c["id"] for c in r["cams"]] == ["v1"] and r["capital"] == "london" and "London" in r["names"]
+    assert (fake.searches, fake.checks) == (1, 1)
+    run()                                         # dentro da hora: nada de chamada
+    assert (fake.searches, fake.checks) == (1, 1)
+    clock[0] += 2 * 3600
+    fake.live["v1"] = False                       # a câmera principal caiu: fica a outra
+    assert [c["id"] for c in run()["cams"]] == ["v2"]
+    assert (fake.searches, fake.checks) == (1, 2)  # só conferiu (1 unidade), não buscou
+    clock[0] += 2 * 3600
+    fake.live["v2"] = False                       # caíram todas: vazio agora…
+    assert run()["cams"] == []
+    clock[0] += 4 * 3600                          # …e busca de novo depois de 3 h
+    fake.live.update(v1=True)
+    assert [c["id"] for c in run()["cams"]] == ["v1"] and fake.searches == 2
+
+
+def test_capitals_gallery_fills_in_batches(monkeypatch):
+    fake = _FakeYT()
+    monkeypatch.setattr(yt, "store", Store(None))
+    monkeypatch.setattr(yt.settings, "youtube_api_key", "teste")
+    api = yt.YouTubeLive(httpx.AsyncClient(transport=httpx.MockTransport(fake.handler)))
+    first = asyncio.run(api.capitals())
+    assert fake.searches == yt.NEW_SEARCHES_PER_CALL and first["pending"] == len(CAPITALS) - yt.NEW_SEARCHES_PER_CALL
+    london = next(c for c in first["capitals"] if c["id"] == "london")
+    assert london["pending"] or london["cam"]["id"] == "v1"
+    for _ in range(10):
+        if not asyncio.run(api.capitals())["pending"]:
+            break
+    assert fake.searches == len(CAPITALS)
