@@ -17,6 +17,7 @@
 - Filtro ajustado com os títulos reais das capitais (relógios "Reloj/Clock", igreja, música, guerra e ataques, desfiles, ninhos e zoológicos, painéis de voos, caminhadas e "tours pelo mundo", feeds de várias cidades, cidades vizinhas como Mar del Sud, IJmuiden, São Petersburgo e Little Havana).
 - Cota: no primeiro dia a carga das 61 capitais rodou duas vezes (um erro na assinatura da busca) e a cota diária acabou ("429 rateLimitExceeded"). O contador do site agora vira o dia junto com o YouTube (meia-noite do Pacífico = 5h em Brasília), pausa 10 min depois de uma recusa e faz no máximo 3 buscas ao mesmo tempo. Capitais sem câmera: nova busca a cada 48 h.
 - Workflow `Câmeras` (GitHub Actions, de hora em hora, sem segredo): chama a galeria para conferir as câmeras e completar as capitais que faltam, mesmo sem visitas.
+- 29/12 manhã: 33 capitais com câmera ao vivo depois que a cota voltou. O contador diário passou a se chamar `youtube-busca` (o antigo misturou o dia UTC com o do Pacífico e travou em 90 cedo demais). Havana pegava um feed de "alertas" de várias regiões: filtrado. O agendamento do GitHub atrasa ou pula execuções; o workflow pode ser disparado à mão.
 
 ## 28/12/2026 (23h) — Design mais leve, escolha de institutos, INMET e 1 câmera por cidade
 

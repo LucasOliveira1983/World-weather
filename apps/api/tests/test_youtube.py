@@ -186,6 +186,7 @@ def test_real_capital_titles_from_29_12():
         "buenos-aires": "🔴 MAR DEL SUD EN VIVO 24/7 | Playa, Mar y Clima | Buenos Aires, Argentina",
         "jakarta": "🔴 INDONESIA LIVE 24/7 | Jakarta, Bali, Surabaya | CCTV Indonesia",
         "vienna": "CITY VOYAGE ☕ Paris, New York, London, Vienna & Kyoto | Relaxing Café Jazz",
+        "havana": "Live Cams & Alerts 24/7 | Cuba, Middle East, Poland, Russia & the Baltics, Tel Aviv, Havana",
     }
     for cid, title in out.items():
         assert not _cap(cid)(title), (cid, title)
@@ -201,6 +202,8 @@ def test_real_capital_titles_from_29_12():
         "tokyo": "【ライブ】いまの渋谷・スクランブル交差点　ライブカメラ　Shibuya Scramble Crossing - Tokyo, Japan",
         "seoul": "🔴 LIVE 4K Hongdae Seoul Street Cam 24/7 | Relaxing View for Work & Study",
         "lisbon": "🔴 LIVE 24/7 Lisbon Airport Live Cam 28.12.2026 • Plane Spotting",
+        "london": "EarthCam Live:  Abbey Road Crossing (London, England)",
+        "oslo": "Oslo Skimore LIVE",
     }
     for cid, title in ok.items():
         assert _cap(cid)(title), (cid, title)

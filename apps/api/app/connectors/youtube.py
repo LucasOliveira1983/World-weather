@@ -82,7 +82,7 @@ NOT_CAM = re.compile(
     r"\bowls?\b|storch|stork|aquarium|aqu[aá]rio|\bzoo\b|[aá]llatkert|panda|wildlife|feeder|\bcats?\b|kitten|puppy|"
     r"departures|arrivals|flight info|flight tracker|ads-b|\bradar\b|walking|\bwalk\b|caminhada|caminando|explor(es|ing)|"
     r"travel stream|\bvlog|driving|dirigindo|bike ride|\bpov\b|cab ?view|webcams? tour|cams? tour|around the world|"
-    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|"
+    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|\balerts?\b|middle east|"
     # "Programa - 28/12/2026": episódio de programa, não câmera (24/7 tem uma barra só e passa)
     r"\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 
@@ -318,7 +318,8 @@ class YouTubeLive:
 
     async def _search(self, target: Target) -> dict:
         _not_cooling()
-        await asyncio.to_thread(store.spend, self.name, 1, SEARCHES_PER_DAY, _youtube_day())
+        # "youtube-busca": o contador "youtube" de 29/12/2026 misturou o dia UTC com o do Pacífico
+        await asyncio.to_thread(store.spend, "youtube-busca", 1, SEARCHES_PER_DAY, _youtube_day())
         r = await self.client.get(f"{settings.youtube_url}/search", params={**target.params(), "key": settings.youtube_api_key})
         search = _slim_search(_check(r))
         ids = [it["id"]["videoId"] for it in search["items"]]
