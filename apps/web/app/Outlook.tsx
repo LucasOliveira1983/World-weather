@@ -7,7 +7,7 @@ import type { Day } from "@/lib/consensus";
 import { dayNum, dayShort, deg, num, weekdayLong } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import {
-  compass, daySky, frostRisk, rainWord, seaState, snowRisk,
+  compass, daySky, frostRisk, isUncertain, rainWord, seaState, snowRisk,
   type Level, type Period, type SeaDay, type SeaNow,
 } from "@/lib/outlook";
 import { SectionTitle } from "./ui";
@@ -110,6 +110,9 @@ export function cluster(items: Item[], tol: number) {
     above: s.filter((d) => d.v - med > tol), below: s.filter((d) => med - d.v > tol) };
 }
 
+/** Selo "incerto": igual na lista de dias e no placar. */
+export const UncertainTag = ({ t }: { t: Dict }) => <span className="inline-block rounded bg-warning-bg px-1.5 align-[1px] text-[11px] font-semibold leading-[18px] text-warning">{t.s.uncertain}</span>;
+
 /* ---------- Próximos dias ---------- */
 
 export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick, nowHour }: {
@@ -123,7 +126,6 @@ export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick,
       <ol className="mt-3 divide-y divide-line border-y border-line">
         {days.map((d, i) => {
           const rw = rainWord(d.rain), sky = daySky(d), on = selected === d.date, snowy = sky === "snow";
-          const ag = d.tmax && d.tmin ? Math.round((d.tmax.agreement + d.tmin.agreement) / 2) : null;
           const tmin = d.tmin?.value, tmax = d.tmax?.value, night = i === 0 && nowHour >= 18;
           const name = i === 0 ? t.today : dayShort(d.date, lang).split(" ")[0];
           return (
@@ -133,7 +135,7 @@ export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick,
                 className={`relative grid min-h-14 w-full grid-cols-[minmax(0,1fr)_28px_30px_34px_18px] items-center gap-x-2.5 py-2.5 text-left min-[360px]:grid-cols-[minmax(84px,120px)_28px_30px_minmax(0,1fr)_34px_18px] sm:grid-cols-[170px_30px_36px_minmax(0,1fr)_38px_20px] sm:gap-x-3 ${on ? "bg-primary/10" : "hover:bg-surface-2/60"}`}>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{name} <span className="font-normal text-muted">{dayNum(d.date)}</span>{" "}
-                    {groupsOn > 1 && ag != null && ag < 50 && <span className="ml-0.5 rounded bg-warning-bg px-1 text-[11px] font-semibold text-warning">{t.s.uncertain}</span>}</span>
+                    {groupsOn > 1 && isUncertain(d) && <UncertainTag t={t} />}</span>
                   <span className={`flex items-center gap-1 truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
                 </span>
                 <WxIcon sky={sky} night={night} size={28} label={(night ? t.s.skyNight : t.s.sky)[sky]} />

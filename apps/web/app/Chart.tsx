@@ -35,7 +35,7 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     const perDay = Math.round(24 / data.step_hours), nDays = data.times.length / perDay;
     const every = Math.max(1, Math.ceil(nDays / Math.max(1, Math.floor((el.current.clientWidth - 54) / 52))));
     const c = { main: css("--ww-chart-main"), band: css("--ww-chart-band"), grid: css("--ww-chart-grid"), muted: css("--ww-muted"),
-      line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now") };
+      line: css("--ww-line"), surface: css("--ww-surface"), ink: css("--ww-ink"), now: css("--ww-now"), rain: css("--ww-rain") };
     const on = each ? data.models.filter((m) => enabled(m.id)) : [];
     // Modelos como linhas finas (chuva em degraus), a combinação em destaque por cima.
     const series: SeriesOption[] = on.map((m) => ({
@@ -52,7 +52,7 @@ export default function Chart({ data, variable, label, nowIndex, cons, enabled, 
     series.push({
       name: label, type: isRain ? "bar" : "line", data: cons.map((c) => (c ? +c.value.toFixed(1) : null)),
       showSymbol: false, smooth: true, barWidth: "60%", z: 5,
-      lineStyle: { width: 4, color: c.main }, itemStyle: { color: c.main, opacity: isRain ? 0.8 : 1 },
+      lineStyle: { width: 4, color: c.main }, itemStyle: { color: isRain ? c.rain : c.main }, // chuva é azul no site todo
       markLine: { silent: true, symbol: "none", lineStyle: { color: c.now, type: "dashed", width: 1.5 },
         label: { show: true, formatter: lang === "pt" ? "agora" : "now", color: c.now, position: "end", rotate: 0, distance: 4, fontFamily: "Roboto", fontWeight: 500 }, data: [{ xAxis: nowIndex }] },
     });

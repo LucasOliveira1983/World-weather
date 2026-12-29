@@ -22,6 +22,7 @@ export const dict = {
     daysTitle: "Próximos dias",
     chartTitle: { temp: "Temperatura hora a hora (°C)", rain: "Chuva a cada 3 h (mm)", wind: "Vento médio (km/h)" },
     chartHelp: "Linha grossa: previsão combinada dos institutos escolhidos. Faixa sombreada: onde fica a maioria deles. Linha tracejada: agora.",
+    chartHelpRain: "Barras: previsão combinada dos institutos escolhidos. Linhas finas: cada instituto. Linha tracejada: agora.",
     tableHelp: "De onde vem cada previsão e quando cada modelo foi atualizado.",
     institute: "Instituto", model: "Modelo", resolution: "Resolução", updated: "Atualizado", todayMax: "Máx. hoje", use: "Usar",
     fresh: "em dia", stale: "atrasado", noRun: "sem horário",
@@ -132,10 +133,13 @@ export const dict = {
       // "previsões", não "institutos": o ECMWF tem duas (a tradicional e a de IA)
       scoreLine: (k: number, n: number, a: string, b: string) => k === n && n > 1 ? `As ${n} previsões ficam ${a === b ? `em ${a}°` : `entre ${a}° e ${b}°`}.`
         : `${k} de ${n} previsões ${k === 1 ? "fica" : "ficam"} ${a === b ? `em ${a}°` : `entre ${a}° e ${b}°`}.`,
+      // dia incerto: a frase dá a distância entre a menor e a maior, senão o número grande parece mais certo do que é
+      scoreWide: (min: string, max: string, k: number, n: number, a: string, b: string) => `As previsões vão de ${min}° a ${max}°. ${k} de ${n} ${k === 1 ? "fica" : "ficam"} ${a === b ? `em ${a}°` : `entre ${a}° e ${b}°`}.`,
       scoreHot: (k: number) => (k === 1 ? "1 espera mais calor." : `${k} esperam mais calor.`),
       scoreCold: (k: number) => (k === 1 ? "1 espera menos calor." : `${k} esperam menos calor.`),
       promise: "Um site comum mostraria só um destes números. Aqui você vê todos e sabe quando confiar.",
       viewLabel: "Como ver o gráfico", viewCombined: "Combinada", viewEach: "Cada instituto", seeChart: "ver gráfico", alerts: "Avisos",
+      chartCalmRain: "Barras: chuva prevista a cada 3 horas, juntando os institutos. Tracejado: agora. Toque no gráfico para ver os números.",
       chartCalmHelp: "Linha: previsão combinada. Faixa: onde fica a maioria dos institutos. Tracejado: agora. Toque no gráfico para ver os números.",
       noModels: "Nenhum instituto escolhido, então não há previsão para mostrar.", useAll: "Usar todos os institutos",
       sea: "Mar", seaState: { calm: "calmo", slight: "pouco agitado", moderate: "agitado", rough: "muito agitado", veryRough: "perigoso" },
@@ -167,6 +171,7 @@ export const dict = {
     daysTitle: "Next days",
     chartTitle: { temp: "Temperature hour by hour (°C)", rain: "Rain every 3 h (mm)", wind: "Mean wind (km/h)" },
     chartHelp: "Thick line: the combined forecast of the selected institutes. Shaded band: where most of them sit. Dashed line: now.",
+    chartHelpRain: "Bars: the combined forecast of the selected institutes. Thin lines: each institute. Dashed line: now.",
     tableHelp: "Where each forecast comes from and when each model was last updated.",
     institute: "Institute", model: "Model", resolution: "Resolution", updated: "Updated", todayMax: "Today's high", use: "Use",
     fresh: "up to date", stale: "late", noRun: "no time",
@@ -276,10 +281,12 @@ export const dict = {
       howLink: "How it works", closeWelcome: "Close welcome", tomorrow: "Tomorrow", pickDay: "Pick the day",
       scoreLine: (k: number, n: number, a: string, b: string) => k === n && n > 1 ? `All ${n} forecasts are ${a === b ? `at ${a}°` : `between ${a}° and ${b}°`}.`
         : `${k} of ${n} forecasts ${k === 1 ? "is" : "are"} ${a === b ? `at ${a}°` : `between ${a}° and ${b}°`}.`,
+      scoreWide: (min: string, max: string, k: number, n: number, a: string, b: string) => `Forecasts range from ${min}° to ${max}°. ${k} of ${n} ${k === 1 ? "is" : "are"} ${a === b ? `at ${a}°` : `between ${a}° and ${b}°`}.`,
       scoreHot: (k: number) => (k === 1 ? "1 expects it hotter." : `${k} expect it hotter.`),
       scoreCold: (k: number) => (k === 1 ? "1 expects it cooler." : `${k} expect it cooler.`),
       promise: "A regular site would show only one of these numbers. Here you see them all and know when to trust them.",
       viewLabel: "How to see the chart", viewCombined: "Combined", viewEach: "Each institute", seeChart: "see chart", alerts: "Alerts",
+      chartCalmRain: "Bars: rain forecast every 3 hours, combining the institutes. Dashed: now. Tap the chart to see the numbers.",
       chartCalmHelp: "Line: combined forecast. Band: where most institutes sit. Dashed: now. Tap the chart to see the numbers.",
       noModels: "No institute is selected, so there is no forecast to show.", useAll: "Use all institutes",
       sea: "Sea", seaState: { calm: "calm", slight: "slight", moderate: "moderate", rough: "rough", veryRough: "dangerous" },

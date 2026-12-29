@@ -271,7 +271,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
                   {inmetOn ? t.inmetOnly : t.pickOne}
                 </div>
               )}
-              {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{showEach ? t.chartHelp : t.s.chartCalmHelp}</p>}
+              {view && modelsOn > 0 && <p className="mt-2 text-xs text-muted">{variable === "rain" ? (showEach ? t.chartHelpRain : t.s.chartCalmRain) : showEach ? t.chartHelp : t.s.chartCalmHelp}</p>}
             </section>
           )}
         </div>

@@ -141,6 +141,9 @@ export function daySky(d: Day): Sky {
   return skyOf({ rain: d.rain, cloud: d.cloud, snow: d.snow });
 }
 
+/** Dia em que os institutos discordam muito da máxima e da mínima. */
+export const isUncertain = (d: Day) => !!d.tmax && !!d.tmin && (d.tmax.agreement + d.tmin.agreement) / 2 < 50;
+
 /** Quanto os institutos concordam hoje e amanhã (temperatura e chuva). */
 export function confidence(days: Day[], periods: Period[]): Level | null {
   const xs = [days[0]?.tmax, days[0]?.tmin, days[1]?.tmax, days[1]?.tmin, ...periods.map((p) => p.rain)]

@@ -7,13 +7,13 @@ import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
 import { dayShort, deg, num } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
-import { SKY_WORD, SKY_WORD_NIGHT, daySky, perModelDay, rainWord } from "@/lib/outlook";
-import { cluster } from "./Outlook";
+import { SKY_WORD, SKY_WORD_NIGHT, daySky, isUncertain, perModelDay, rainWord } from "@/lib/outlook";
+import { UncertainTag, cluster } from "./Outlook";
 
 const FLAG: Record<string, string> = { ECMWF: "eu", NOAA: "us", DWD: "de", "Météo-France": "fr", JMA: "jp", ECCC: "ca", "UK Met Office": "gb", INMET: "br" };
 const COUNTRY: Record<Lang, Record<string, string>> = {
   pt: { eu: "Europa", us: "EUA", de: "Alemanha", fr: "França", jp: "Japão", ca: "Canadá", gb: "Reino Unido", br: "Brasil" },
-  en: { eu: "Europe", us: "USA", de: "Germany", fr: "France", jp: "Japan", ca: "Canada", gb: "United Kingdom", br: "Brazil" },
+  en: { eu: "Europe", us: "USA", de: "Germany", fr: "France", jp: "Japan", ca: "Canada", gb: "UK", br: "Brazil" },
 };
 
 /**
@@ -56,7 +56,8 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
   const inm = inmet?.days.find((x) => x.date === d.date);
   if (inm?.tmax != null) items.push({ label: "INMET", flag: "br", v: inm.tmax });
   const c = cluster(items, 1.5);
-  const inside = items.length - c.above.length - c.below.length;
+  const inside = items.length - c.above.length - c.below.length, vs = items.map((i) => i.v);
+  const uncertain = items.length > 1 && isUncertain(d); // o mesmo selo da lista de dias
   const name = (o: Day) => { const k = days.indexOf(o); return k === 0 ? t.today : k === 1 ? t.s.tomorrow : dayShort(o.date, lang); };
   const sky = daySky(d), dry = rainWord(d.rain) === "none" && (sky === "clear" || sky === "partly" || sky === "cloudy");
   // hoje, depois das 18h, já não há sol para prometer
@@ -67,11 +68,17 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
       {/* trocar o dia muda o título e a frase: leitores de tela avisam sozinhos */}
       <div aria-live="polite">
         <h2 id="placar" data-focus className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{name(d)}: {deg(d.tmax.value, lang)}, {skyText}</h2>
-        <p className="mt-1 text-base text-muted">
-          {t.s.scoreLine(inside, items.length, num(c.lo, lang), num(c.hi, lang))}
-          {c.above.length > 0 && <> {t.s.scoreHot(c.above.length)}</>}
-          {c.below.length > 0 && <> {t.s.scoreCold(c.below.length)}</>}
-        </p>
+        {uncertain ? (
+          <p className="mt-1 text-base text-muted">
+            <UncertainTag t={t} /> {t.s.scoreWide(num(Math.min(...vs), lang), num(Math.max(...vs), lang), inside, items.length, num(c.lo, lang), num(c.hi, lang))}
+          </p>
+        ) : (
+          <p className="mt-1 text-base text-muted">
+            {t.s.scoreLine(inside, items.length, num(c.lo, lang), num(c.hi, lang))}
+            {c.above.length > 0 && <> {t.s.scoreHot(c.above.length)}</>}
+            {c.below.length > 0 && <> {t.s.scoreCold(c.below.length)}</>}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t.s.pickDay}>
