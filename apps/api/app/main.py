@@ -11,6 +11,7 @@ Endpoints do MVP:
   GET /v1/webcams              câmeras públicas perto de um ponto (Windy)
   GET /v1/skill                ranking de modelos (precisa do banco)
   GET /v1/alerts?lat&lon       alertas oficiais (EUA nesta versão)
+  GET /v1/marine?lat&lon       ondas (4 institutos) e temperatura da água, só perto do mar
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from .connectors import AviationWeather, NWSAlerts, OpenMeteo, WindyWebcams
 from .connectors.windy import map_url
 from .connectors.youtube import YouTubeLive
 from .connectors.inmet import INMET
+from .connectors.marine import Marine
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
@@ -39,8 +41,10 @@ awc = AviationWeather()
 windy = WindyWebcams()
 youtube = YouTubeLive()
 inmet = INMET()
+marine = Marine()
 
-KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure"}
+# neve conta como chuva: o que importa é quantos institutos preveem acima do limiar
+KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure", "cloud": "cloud", "snow": "rain"}
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
 
 
@@ -233,7 +237,7 @@ async def compare(
     lat: float = Query(ge=-90, le=90),
     lon: float = Query(ge=-180, le=180),
     models: str | None = None,
-    variables: str = "temp,rain,wind",
+    variables: str = "temp,rain,wind,cloud,snow",
     mode: Literal["mean", "weighted", "median", "consensus"] = "consensus",
     days: int = Query(5, ge=1, le=16),
     step_hours: Literal[1, 3] = 3,
@@ -269,6 +273,18 @@ async def compare(
         "consolidated": consolidated,
         "attribution": [SOURCES["open-meteo"]["attribution"]],
     }
+
+
+@app.get("/v1/marine")
+async def marine_forecast(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+                          days: int = Query(8, ge=1, le=8)):
+    """Ondas por instituto e temperatura da água; no interior responde available=false."""
+    try:
+        return await marine.forecast(lat, lon, days)
+    except BudgetExceeded as e:
+        raise HTTPException(503, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"provedor do mar indisponível: {type(e).__name__}")
 
 
 @app.get("/v1/map")

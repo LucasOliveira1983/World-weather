@@ -15,7 +15,7 @@ export const MODELS = [
 ];
 
 // Escala usada para converter dispersão em índice de concordância (0–100).
-export const SCALE = { temp: 4, wind: 15 };
+export const SCALE = { temp: 4, wind: 15, cloud: 30, wave: 0.5 };
 export const RAIN_THRESHOLD = { step: 0.2, day: 1 }; // mm
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;

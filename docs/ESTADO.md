@@ -1,5 +1,14 @@
 # Estado do projeto
 
+## 29/12/2026 — Previsão em linguagem simples, mar, neve e geada
+
+- A página de previsão abre com uma frase-resumo (`headline` em `apps/web/lib/outlook.ts`), o selo de concordância, avisos e as próximas horas em 4 períodos (madrugada, manhã, tarde, noite), com ícones próprios (`app/WxIcon.tsx`).
+- Próximos dias: barra de mínima e máxima, chuva em palavras e, ao tocar no dia, os pontinhos com a máxima e a chuva de cada instituto (`app/Outlook.tsx`). O gráfico de linhas e a escolha de institutos ficaram em "Comparar os institutos em detalhe", fechado por padrão.
+- API: `/v1/forecast/compare` passa a trazer `cloud` (cloud_cover, %) e `snow` (snowfall, cm). Consenso: nuvens com escala 30; neve como a chuva (parte dos grupos acima do limiar). Espelhos atualizados (`lib/consensus.ts`, `prototype/consensus.js`).
+- Mar: `GET /v1/marine` (`app/connectors/marine.py`), ondas de ECMWF WAM, Météo-France MFWAM, NOAA GFS Wave e DWD GWAM, mais temperatura da água (best match). O serviço acha a célula de mar mais próxima; acima de 40 km, ou sem dados, responde `available=false`. Célula com zero o tempo todo é descartada (máscara de terra). Estado do mar pela escala de Douglas simplificada.
+- Geada: não há dado pronto. Regra em `frostRisk`: mínima até 3 °C com céu limpo (≤ 50%) e vento fraco (≤ 15 km/h) na madrugada, ou até 1 °C com qualquer céu; fraca até 3 °C, moderada até 1 °C, forte até −2 °C. Os dias com risco viram um aviso só. Neve: aviso quando ≥ 25% dos grupos preveem ≥ 0,5 cm no dia.
+- Nada novo no banco; custo zero (ver `docs/CUSTOS.md`).
+
 ## 29/12/2026 — Medição de acessos
 
 - Vercel Web Analytics ligado no projeto `world-weather`, opção grátis do plano Hobby (50 mil eventos por mês, histórico de 30 dias, sem cookies). Componente `<Analytics />` em `apps/web/app/layout.tsx`; o service worker ignora `/_vercel/` (versão ww-v8).

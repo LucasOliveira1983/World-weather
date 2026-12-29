@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     # Chaves e URLs ficam só no servidor (nunca no navegador).
     open_meteo_url: str = "https://api.open-meteo.com"
     open_meteo_geocoding_url: str = "https://geocoding-api.open-meteo.com"
+    open_meteo_marine_url: str = "https://marine-api.open-meteo.com"
     open_meteo_api_key: str | None = None  # plano comercial ou instância própria
     windy_url: str = "https://api.windy.com/webcams/api/v3/webcams"
     windy_api_key: str | None = None  # plano gratuito em api.windy.com

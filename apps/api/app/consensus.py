@@ -5,7 +5,7 @@ Mesmo algoritmo de prototype/consensus.js:
 2. Consolida entre grupos no modo pedido (mean, weighted, median, consensus).
 3. Mede dispersão (desvio-padrão, p10–p90, min–max) e concordância (0–100).
 
-Para chuva, a concordância mede quantos grupos preveem chuva acima do limiar.
+Para chuva (e neve), a concordância mede quantos grupos preveem acima do limiar.
 """
 from __future__ import annotations
 
@@ -16,9 +16,9 @@ from typing import Iterable, Literal, Mapping
 from .registry import MODELS
 
 Mode = Literal["mean", "weighted", "median", "consensus"]
-Kind = Literal["temp", "wind", "rain", "pressure"]
+Kind = Literal["temp", "wind", "rain", "pressure", "cloud", "wave"]
 
-SCALE: dict[str, float] = {"temp": 4.0, "wind": 15.0, "pressure": 4.0}
+SCALE: dict[str, float] = {"temp": 4.0, "wind": 15.0, "pressure": 4.0, "cloud": 30.0, "wave": 0.5}
 RAIN_THRESHOLD_STEP = 0.2  # mm por intervalo
 RAIN_THRESHOLD_DAY = 1.0   # mm por dia
 

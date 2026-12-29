@@ -41,6 +41,13 @@
   --ww-live: #c8102e;
 
   /* Gráfico */
+  --ww-sun: #f0a31a;
+  --ww-moon: #8a9bb0;
+  --ww-cloud: #b9c7d4;
+  --ww-cloud-2: #8fa2b4;
+  --ww-rain: #1769c4;
+  --ww-snow: #6fa8dc;
+  --ww-frost: #3d7fb8;
   --ww-chart-main: #0b1b2a;
   --ww-chart-band: rgba(11, 27, 42, 0.1);
   --ww-chart-grid: #e3eaf0;
@@ -73,6 +80,13 @@
   --ww-now: #f5a524;
   --ww-star: #f5b94a;
 
+  --ww-sun: #f5b942;
+  --ww-moon: #c9d6e3;
+  --ww-cloud: #9fb3c6;
+  --ww-cloud-2: #6f88a0;
+  --ww-rain: #6cb6ff;
+  --ww-snow: #b9dcff;
+  --ww-frost: #8cc4f2;
   --ww-chart-main: #ffffff;
   --ww-chart-band: rgba(255, 255, 255, 0.14);
   --ww-chart-grid: #1a3348;
@@ -102,6 +116,8 @@
   --color-warning-solid: var(--ww-warning-solid);
   --color-star: var(--ww-star);
   --color-live: var(--ww-live);
+  --color-rain: var(--ww-rain);
+  --color-frost: var(--ww-frost);
 
   /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. */
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;

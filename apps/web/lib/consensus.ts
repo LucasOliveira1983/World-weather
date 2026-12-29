@@ -1,14 +1,15 @@
 // Espelho de apps/api/app/consensus.py, usado só para os resumos diários na tela.
 // A fonte da verdade do algoritmo continua sendo o Python.
-import type { Consolidated, ModelSeries, Mode, Variable } from "./api";
+import type { Consolidated, ModelSeries, Mode, Series, Variable } from "./api";
 
-const SCALE = { temp: 4, wind: 15 } as const;
+const SCALE = { temp: 4, wind: 15, cloud: 30, wave: 0.5 } as const;
+export type Kind = keyof typeof SCALE | "rain";
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const std = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
 const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); if (s.length === 1) return s[0]; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
 
-export function consolidate(values: { group: string; v: number | null }[], mode: Mode, kind: Variable, rainThreshold = 1): Consolidated | null {
+export function consolidate(values: { group: string; v: number | null }[], mode: Mode, kind: Kind, rainThreshold = 1): Consolidated | null {
   const groups = new Map<string, number[]>();
   const all: number[] = [];
   for (const { group, v } of values) {
@@ -29,7 +30,13 @@ export function consolidate(values: { group: string; v: number | null }[], mode:
   return { value, agreement, spread, p10: q(vals, 0.1), p90: q(vals, 0.9), min: Math.min(...all), max: Math.max(...all), n_models: all.length, n_groups: vals.length, rain_prob };
 }
 
-export interface Day { date: string; tmax: Consolidated | null; tmin: Consolidated | null; rain: Consolidated | null; wind: Consolidated | null }
+export interface Day {
+  date: string; tmax: Consolidated | null; tmin: Consolidated | null; rain: Consolidated | null; wind: Consolidated | null;
+  cloud?: Consolidated | null;      // céu das 6h às 18h (% coberto)
+  snow?: Consolidated | null;       // neve do dia (cm); rain_prob = parte dos institutos que prevê neve
+  nightCloud?: Consolidated | null; // madrugada (até 9h): céu e vento decidem se forma geada
+  nightWind?: Consolidated | null;
+}
 
 /** Agrega cada modelo por dia local e só então consolida (não é média das médias). */
 // extra: fontes que só publicam máxima e mínima do dia (INMET), por data ISO.
@@ -41,10 +48,13 @@ export function dailySummary(times: string[], models: ModelSeries[], mode: Mode,
   for (const d of days) {
     const idx = times.flatMap((t, i) => (t.startsWith(d) ? [i] : []));
     if (idx.length < Math.max(2, Math.round(times.length / days.length * 0.75))) continue; // dia incompleto
-    const per = (v: Variable, f: (xs: number[]) => number) => models.filter((m) => enabled(m.id)).map((m) => {
-      const xs = idx.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
-      return { group: m.group, v: xs.length >= idx.length * 0.75 ? f(xs) : null };
+    const per = (v: Series, f: (xs: number[]) => number, ids = idx) => models.filter((m) => enabled(m.id)).map((m) => {
+      const xs = ids.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
+      return { group: m.group, v: ids.length && xs.length >= ids.length * 0.75 ? f(xs) : null };
     });
+    const hourOf = (i: number) => Number(times[i].slice(11, 13));
+    const day = idx.filter((i) => hourOf(i) >= 6 && hourOf(i) < 18), night = idx.filter((i) => hourOf(i) < 9);
+    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     const ex = (k: "tmax" | "tmin") => extra.map((e) => ({ group: e.group, v: e.days[d]?.[k] ?? null }));
     out.push({
       date: d,
@@ -52,6 +62,10 @@ export function dailySummary(times: string[], models: ModelSeries[], mode: Mode,
       tmin: consolidate([...per("temp", (xs) => Math.min(...xs)), ...ex("tmin")], mode, "temp"),
       rain: consolidate(per("rain", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 1),
       wind: consolidate(per("wind", (xs) => Math.max(...xs)), mode, "wind"),
+      cloud: consolidate(per("cloud", avg, day), mode, "cloud"),
+      snow: consolidate(per("snow", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 0.5),
+      nightCloud: consolidate(per("cloud", avg, night), mode, "cloud"),
+      nightWind: consolidate(per("wind", avg, night), mode, "wind"),
     });
   }
   return out;

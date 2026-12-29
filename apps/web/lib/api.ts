@@ -3,6 +3,8 @@
 
 export type Mode = "mean" | "weighted" | "median" | "consensus";
 export type Variable = "temp" | "rain" | "wind";
+/** Séries que a API devolve por modelo: as do gráfico mais céu (nuvens, %) e neve (cm). */
+export type Series = Variable | "cloud" | "snow";
 
 export type PlaceKind = "city" | "airport" | "coordinate" | "gps";
 
@@ -24,14 +26,14 @@ export interface Consolidated {
 
 export interface ModelSeries {
   id: string; institute: string; name: string; group: string; resolution: string; kind: string;
-  run_time: string | null; source: string; values: Record<Variable, (number | null)[]>;
+  run_time: string | null; source: string; values: Partial<Record<Series, (number | null)[]>>;
 }
 
 export interface Compare {
   location: { lat: number; lon: number; timezone: string; elevation: number | null };
   step_hours: number; times: string[]; now_index: number; mode: Mode;
   models: ModelSeries[]; unavailable: Record<string, string>;
-  consolidated: Record<Variable, (Consolidated | null)[]>;
+  consolidated: Partial<Record<Series, (Consolidated | null)[]>>;
   attribution: string[];
 }
 
@@ -45,6 +47,15 @@ export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=
 
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
   get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}&days=15${models ? `&models=${models.join(",")}` : ""}`);
+
+export interface MarineModel { id: string; institute: string; name: string; group: string;
+  values: { wave: (number | null)[]; period: (number | null)[]; dir: (number | null)[]; swell: (number | null)[] } }
+export interface Marine {
+  available: boolean; reason?: string; location?: { lat: number; lon: number; distance_km: number | null; timezone: string };
+  step_hours?: number; times?: string[]; now_index?: number; models?: MarineModel[]; sst?: (number | null)[] | null;
+  attribution?: string[]; note?: string;
+}
+export const marine = (lat: number, lon: number) => get<Marine>(`/v1/marine?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
 
 export const nearby = (lat: number, lon: number, lang = "pt") => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
 

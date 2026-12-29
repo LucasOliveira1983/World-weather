@@ -16,6 +16,8 @@ VARIABLES = {
     "gust": "wind_gusts_10m",        # km/h
     "pressure": "pressure_msl",      # hPa
     "humidity": "relative_humidity_2m",  # %
+    "cloud": "cloud_cover",          # % do céu coberto
+    "snow": "snowfall",              # cm no intervalo
 }
 
 
