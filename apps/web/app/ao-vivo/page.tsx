@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "../Header";
+import SiteFooter from "../SiteFooter";
 import { Player, useTheme, type PlayerItem } from "../Extras";
 import { capitalsLive, type CapitalLive, type CapitalsLive, type Place } from "@/lib/api";
 import { dict, type Dict, type Lang } from "@/lib/i18n";
@@ -135,6 +136,7 @@ export default function LivePage() {
 
         <p className="mt-10 max-w-3xl text-xs text-muted">{t.capsAuto} {t.liveCredit}</p>
       </main>
+      <SiteFooter lang={lang} />
       {open && <Player t={t} open={open} onClose={() => setOpen(null)} />}
     </div>
   );

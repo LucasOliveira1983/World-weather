@@ -1,5 +1,9 @@
 # Estado do projeto
 
+## 29/12/2026 — Rodapé
+
+- Rodapé novo em todas as páginas, exceto o mapa de tela cheia (`apps/web/app/SiteFooter.tsx`): marca e proposta, Explorar, Cidades mais buscadas (links para as páginas de cidade), De onde vêm os dados (institutos e créditos com licenças) e a faixa final "© <ano> WW Studio. Todos os direitos reservados." com o aviso de que previsão é estimativa e, em risco, valem os avisos do INMET e da Defesa Civil.
+
 ## 29/12/2026 — Páginas de previsão por cidade (SEO)
 
 - 174 páginas `/previsao/<cidade>`: as 114 cidades do Brasil do mapa (`santos-sp`, `rio-de-janeiro-rj`…) e as 60 capitais do mundo (`londres-reino-unido`…). Lista em `apps/web/lib/cities.json`, gerada por `apps/api/scripts/build_city_pages.py`.

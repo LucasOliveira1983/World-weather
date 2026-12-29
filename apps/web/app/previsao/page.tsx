@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CITIES, REGION_LABEL, cityHref, type City } from "@/lib/cities";
 import IndexHeader from "./IndexHeader";
+import SiteFooter from "../SiteFooter";
 
 export const metadata: Metadata = {
   title: "Previsão do tempo por cidade",
@@ -57,6 +58,7 @@ export default function CitiesIndex() {
           </div>
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

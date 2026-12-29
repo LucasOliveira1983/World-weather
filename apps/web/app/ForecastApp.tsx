@@ -12,6 +12,7 @@ import { dict, type Dict, type Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
 import { askPosition, placeFromCoords } from "@/lib/geo";
 import { cityForPlace, cityHref } from "@/lib/cities";
+import SiteFooter from "./SiteFooter";
 
 // Cidade inicial enquanto o navegador não informa onde a pessoa está.
 const BRASILIA: Place = { name: "Brasília", lat: -15.79, lon: -47.88, country_code: "BR", kind: "city", admin1: "Distrito Federal", country: "Brasil" };
@@ -265,12 +266,7 @@ export default function ForecastApp({ initialPlace, below }: { initialPlace?: Pl
       </section>
 
       {below}
-      <footer className="border-t border-line">
-        <p className="mx-auto max-w-[1240px] px-4 pt-6 text-sm sm:px-5">
-          <a href="/previsao" className="text-primary underline underline-offset-4">{t.byCity}</a>
-        </p>
-        <p className="mx-auto max-w-[1240px] px-4 py-6 text-xs text-muted sm:px-5">{t.sources}{inmet && " · previsão oficial: INMET"}</p>
-      </footer>
+      <SiteFooter lang={lang} note={inmet ? (lang === "pt" ? "Previsão oficial desta cidade: INMET." : "Official forecast for this city: INMET.") : undefined} />
     </main>
   );
 }
