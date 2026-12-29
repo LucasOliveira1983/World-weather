@@ -408,7 +408,8 @@ class YouTubeLive:
             if debug and s:
                 row["debug"] = _debug(s, tg)
             items.append(row)
-        out = {"capitals": items, "pending": sum(1 for i in items if i["pending"]), "budget_exhausted": info["budget"]}
+        out = {"capitals": items, "pending": sum(1 for i in items if i["pending"]), "budget_exhausted": info["budget"],
+               "paused": info["budget"] or bool(info["errors"])}  # não deu para buscar agora: o site para de pedir
         if debug:
             out["diag"] = {"store": store.status(), "searched": info["searched"], "errors": info["errors"][:5]}
         return out

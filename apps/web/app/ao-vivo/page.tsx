@@ -44,7 +44,7 @@ export default function LivePage() {
     const load = () => capitalsLive().then((r) => {
       if (!on) return;
       setData(r);
-      if (r.available && r.pending > 0 && !r.budget_exhausted && ++polls < MAX_POLLS) setTimeout(load, 1200);
+      if (r.available && r.pending > 0 && !r.paused && !r.budget_exhausted && ++polls < MAX_POLLS) setTimeout(load, 1200);
     }).catch(() => on && setFailed(true));
     load();
     return () => { on = false; };
@@ -102,16 +102,19 @@ export default function LivePage() {
         <p className="mt-4 text-sm text-muted" aria-live="polite">
           {loading ? t.capsLoading
             : failed || !data?.available ? t.capsOff
-            : data.pending > 0 ? `${t.capsCount(liveN(caps), caps.length)} · ${t.capsLoading}`
+            : data.pending > 0 ? `${t.capsCount(liveN(caps), caps.length)} · ${data.paused ? t.capsSoon : t.capsLoading}`
             : t.capsCount(liveN(caps), caps.length)}
         </p>
-        {data?.budget_exhausted && <p className="mt-1 text-sm">{t.capsBudget}</p>}
+
 
         {loading && <Skeleton n={8} />}
 
         {data?.available && shown.map((r) => {
           const list = byRegion.get(r) ?? [];
-          const live = list.filter((c) => c.cam), wait = list.filter((c) => c.pending), none = list.filter((c) => !c.cam && !c.pending);
+          // Em pausa (limite do YouTube), as que faltam não ficam "carregando" para sempre: vão para "Ainda sem resultado".
+          const paused = !!data.paused;
+          const live = list.filter((c) => c.cam), wait = paused ? [] : list.filter((c) => c.pending);
+          const later = paused ? list.filter((c) => c.pending) : [], none = list.filter((c) => !c.cam && !c.pending);
           return (
             <section key={r} aria-labelledby={`r-${r}`} className="mt-8">
               <h2 id={`r-${r}`} className="font-display text-xl font-extrabold">{t.capsRegions[r]}</h2>
@@ -121,19 +124,8 @@ export default function LivePage() {
                   {wait.map((c) => <li key={c.id} aria-hidden="true"><div className="aspect-video animate-pulse rounded-xl bg-surface-2" /><div className="mt-2 h-4 w-2/3 animate-pulse rounded bg-surface-2" /></li>)}
                 </ul>
               )}
-              {none.length > 0 && (
-                <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
-                  <p className="font-semibold">{t.capsNone}</p>
-                  <p className="mt-1 text-muted">{t.capsNoneHelp}</p>
-                  <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                    {none.map((c) => (
-                      <a key={c.id} href={forecastHref(c, nameOf(c), countryOf(c))} className="inline-flex min-h-8 items-center text-primary underline underline-offset-4">
-                        {nameOf(c)}
-                      </a>
-                    ))}
-                  </p>
-                </div>
-              )}
+              {later.length > 0 && <Others t={t} title={t.capsLater} help={t.capsLaterHelp} list={later} nameOf={nameOf} countryOf={countryOf} />}
+              {none.length > 0 && <Others t={t} title={t.capsNone} help={t.capsNoneHelp} list={none} nameOf={nameOf} countryOf={countryOf} />}
             </section>
           );
         })}
@@ -168,6 +160,24 @@ function Card({ t, c, name, country, onOpen }: { t: Dict; c: CapitalLive; name: 
         </a>
       </div>
     </li>
+  );
+}
+
+function Others({ t, title, help, list, nameOf, countryOf }: {
+  t: Dict; title: string; help: string; list: CapitalLive[]; nameOf: (c: CapitalLive) => string; countryOf: (c: CapitalLive) => string;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm">
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 text-muted">{help}</p>
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+        {list.map((c) => (
+          <a key={c.id} href={forecastHref(c, nameOf(c), countryOf(c))} className="inline-flex min-h-8 items-center text-primary underline underline-offset-4">
+            {nameOf(c)}
+          </a>
+        ))}
+      </p>
+    </div>
   );
 }
 

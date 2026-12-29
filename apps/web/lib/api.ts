@@ -79,7 +79,7 @@ export interface CapitalLive {
   id: string; name_pt: string; name_en: string; country_code: string; lat: number; lon: number;
   region: "americas" | "europe" | "asia" | "africa_me"; cam: LiveCam | null; pending: boolean;
 }
-export interface CapitalsLive { available: boolean; reason?: string; capitals: CapitalLive[]; pending: number; budget_exhausted?: boolean; attribution: string }
+export interface CapitalsLive { available: boolean; reason?: string; capitals: CapitalLive[]; pending: number; budget_exhausted?: boolean; paused?: boolean; attribution: string }
 export const capitalsLive = () => get<CapitalsLive>("/v1/livecams/capitals");
 
 export interface InmetDay { date: string; tmax: number | null; tmin: number | null; summary: string | null; periods: { period: string; summary: string | null }[] | null; humidity: (number | null)[]; wind: string | null }
