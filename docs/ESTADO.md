@@ -5,6 +5,7 @@
 - Registrado no Registro.br em nome do Lucas (R$ 40/ano, até 29/12/2027), DNS do próprio Registro.br em modo avançado.
 - Vercel (projeto `world-weather`): `www.worldweather.com.br` é o endereço principal (Production); `worldweather.com.br` redireciona (308) para o www, como a Vercel recomenda.
 - Zona DNS: `A worldweather.com.br → 216.198.79.1` e `CNAME www → 8867456d898577d8.vercel-dns-017.com` (valores dados pela Vercel para este projeto). O certificado HTTPS a Vercel gera sozinha quando o DNS publica.
+- No ar em 29/12/2026, por volta das 10h15: o Registro.br só publicou a zona quando terminou a transição para o modo avançado (~2 h depois de salvar); em seguida a Vercel gerou o certificado em ~2 min.
 - O endereço antigo world-weather-livid.vercel.app continua funcionando.
 
 ## 29/12/2026 — Mais cidades do Brasil no mapa
