@@ -286,7 +286,7 @@ def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None 
             q, region = sig.split("\t")[:2]
             if state.get("q") != q or region:
                 return True
-        elif old != sig:
+        elif old != sig and old != sig.replace("\t", "|"):  # assinaturas antigas usavam "|" como separador
             return True
     age = now - state.get("searched_at", 0)
     if parse(state["search"], state["videos"], names, avoid):

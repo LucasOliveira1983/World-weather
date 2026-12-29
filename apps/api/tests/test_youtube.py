@@ -250,3 +250,10 @@ def test_refusal_pauses_calls_instead_of_hammering(monkeypatch):
     asyncio.run(api.capitals())
     assert len(calls) == first                     # em pausa: nenhuma chamada nova
     monkeypatch.setattr(yt, "_cool_until", 0.0)
+
+
+def test_old_pipe_signatures_still_match():
+    tg = yt.Target.for_capital(BY_ID["paris"])
+    st = {"search": {"items": []}, "videos": {"items": []}, "searched_at": 1e9, "checked_at": 1e9,
+          "sig": tg.signature().replace("\t", "|")}
+    assert not yt._needs_search(st, tg.names, tg.avoid, 1e9 + 60, tg.signature(), 2 * yt.EMPTY_TTL)
