@@ -1,5 +1,10 @@
 # Estado do projeto
 
+## 29/12/2026 — Medição de acessos
+
+- Vercel Web Analytics ligado no projeto `world-weather`, opção grátis do plano Hobby (50 mil eventos por mês, histórico de 30 dias, sem cookies). Componente `<Analytics />` em `apps/web/app/layout.tsx`; o service worker ignora `/_vercel/` (versão ww-v8).
+- Painel: Vercel → world-weather → Analytics.
+
 ## 29/12/2026 — Rodapé
 
 - Rodapé novo em todas as páginas, exceto o mapa de tela cheia (`apps/web/app/SiteFooter.tsx`): marca e proposta, Explorar, Cidades mais buscadas (links para as páginas de cidade), De onde vêm os dados (institutos e créditos com licenças) e a faixa final "© <ano> WW Studio. Todos os direitos reservados." com o aviso de que previsão é estimativa e, em risco, valem os avisos do INMET e da Defesa Civil.

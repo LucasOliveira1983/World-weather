@@ -13,6 +13,7 @@ Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 | Open-Meteo (previsões) | Grátis, uso não comercial | Recusa consultas até o dia virar |
 | YouTube Data API (câmeras) | Cota gratuita, sem plano pago | O próprio site para de buscar no teto diário |
 | Windy Webcams | Free | Recusa |
+| Vercel Web Analytics (acessos) | Hobby, grátis, 50 mil eventos/mês, histórico de 30 dias | Conta por mais 3 dias e pausa; não cobra |
 | GitHub (código e coletas) | Repositório público | Grátis |
 | INMET, METAR, GeoNames, OpenFreeMap | Dados abertos | Grátis |
 

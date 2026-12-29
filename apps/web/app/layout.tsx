@@ -5,6 +5,7 @@ import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
+import { Analytics } from "@vercel/analytics/next";
 
 const DESCRIPTION =
   "Compare a previsão do tempo de 8 institutos do mundo (ECMWF, NOAA, INMET, Météo-France, DWD, JMA e outros) " +
@@ -58,6 +59,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="bg-bg font-sans text-ink">
         {children}
+        {/* Contagem de acessos sem cookies (Vercel Web Analytics, plano grátis) */}
+        <Analytics />
         {/* Dados estruturados: ajudam o Google a entender que é um site e quem o publica */}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
           "@context": "https://schema.org", "@type": "WebSite", name: "WORLD WEATHER", url: SITE_URL,

@@ -1,5 +1,5 @@
 // WORLD WEATHER — service worker: abre como app e mostra a última previsão sem internet.
-const VERSION = "ww-v7";
+const VERSION = "ww-v8";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -27,6 +27,8 @@ self.addEventListener("fetch", (e) => {
   // Páginas e previsões: rede primeiro; sem internet, a última resposta salva.
   // Câmeras não entram no cache: os links das imagens expiram em 10 minutos.
   if (url.pathname.startsWith("/api/v1/webcams")) return;
+  // Contagem de acessos: nunca do cache.
+  if (url.pathname.startsWith("/_vercel/")) return;
   e.respondWith(fetch(req).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return res;
