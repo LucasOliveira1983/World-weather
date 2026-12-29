@@ -319,7 +319,7 @@ class YouTubeLive:
             s["checked_at"] = now
         return set(due)
 
-    async def _resolve(self, targets: dict[str, Target], max_new: int) -> tuple[dict[str, dict], dict]:
+    async def _resolve(self, targets: dict[str, Target], max_new: int, strict: bool = True) -> tuple[dict[str, dict], dict]:
         """Estado de cada alvo: do banco, conferido de hora em hora e buscado de novo quando venceu."""
         now = time.time()
         states = await asyncio.to_thread(store.get_many, list(targets))
@@ -350,7 +350,7 @@ class YouTubeLive:
         errors = [r for r in results if isinstance(r, Exception)]
         if changed:
             await asyncio.to_thread(store.set_many, {k: states[k] for k in changed}, KEEP_FOR)
-        if errors and len(errors) == len(todo) and not any(states.get(k) for k in targets):
+        if strict and errors and len(errors) == len(todo) and not any(states.get(k) for k in targets):
             raise errors[0]
         return states, info
 
@@ -371,7 +371,7 @@ class YouTubeLive:
 
     async def capitals(self, debug: bool = False) -> dict:
         targets = {c.key: Target.for_capital(c) for c in CAPITALS}
-        states, info = await self._resolve(targets, max_new=NEW_SEARCHES_PER_CALL)
+        states, info = await self._resolve(targets, max_new=NEW_SEARCHES_PER_CALL, strict=False)
         items = []
         for c in CAPITALS:
             tg, s = targets[c.key], states.get(c.key)
