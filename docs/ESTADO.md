@@ -1,5 +1,12 @@
 # Estado do projeto
 
+## 29/12/2026 — Domínio worldweather.com.br
+
+- Registrado no Registro.br em nome do Lucas (R$ 40/ano, até 29/12/2027), DNS do próprio Registro.br em modo avançado.
+- Vercel (projeto `world-weather`): `www.worldweather.com.br` é o endereço principal (Production); `worldweather.com.br` redireciona (308) para o www, como a Vercel recomenda.
+- Zona DNS: `A worldweather.com.br → 216.198.79.1` e `CNAME www → 8867456d898577d8.vercel-dns-017.com` (valores dados pela Vercel para este projeto). O certificado HTTPS a Vercel gera sozinha quando o DNS publica.
+- O endereço antigo world-weather-livid.vercel.app continua funcionando.
+
 ## 29/12/2026 — Mais cidades do Brasil no mapa
 
 - Os pontos do mapa vinham dos grandes aeroportos, no máximo 3 por país: o Brasil tinha 3. Agora entram as 27 capitais e as principais cidades de cada região (114 na lista `apps/api/app/data/cidades_br.json`, coordenadas e fuso da GeoNames), por `scripts/seed_cities.py`, que pula o que já existe. Roda no workflow **Banco** (passo "Cidades do Brasil").
