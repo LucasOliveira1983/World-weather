@@ -27,3 +27,5 @@ jobs:
           n=$(psql "$WW_DATABASE_URL" -Atc "select count(*) from watch_points" 2>/dev/null || echo 0)
           if [ "$n" = "0" ]; then python scripts/seed_watchpoints.py --limit "${{ inputs.pontos }}" --per-country 3;
           else echo "Já existem $n pontos; nada a fazer."; fi
+      - name: Cidades do Brasil (capitais e principais cidades; pula as que já existem)
+        run: python scripts/seed_cities.py app/data/cidades_br.json

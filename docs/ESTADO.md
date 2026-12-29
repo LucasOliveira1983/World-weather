@@ -1,5 +1,11 @@
 # Estado do projeto
 
+## 29/12/2026 — Mais cidades do Brasil no mapa
+
+- Os pontos do mapa vinham dos grandes aeroportos, no máximo 3 por país: o Brasil tinha 3. Agora entram as 27 capitais e as principais cidades de cada região (114 na lista `apps/api/app/data/cidades_br.json`, coordenadas e fuso da GeoNames), por `scripts/seed_cities.py`, que pula o que já existe. Roda no workflow **Banco** (passo "Cidades do Brasil").
+- Custo: a coleta pede 25 pontos por chamada ao Open-Meteo, uma vez por dia; as previsões antigas são apagadas depois da verificação.
+- O mapa escuro é o tema escuro do site (estilo "dark" do OpenFreeMap); no tema claro, "positron".
+
 ## 29/12/2026 — Ao vivo nas principais capitais do mundo
 
 - **Aba "Ao vivo"** (`/ao-vivo`): uma câmera do YouTube para cada uma de 61 capitais (`apps/api/app/capitals.py`), agrupadas por região com filtro (Américas, Europa, Ásia e Oceania, África e Oriente Médio). Toque na imagem abre o player; "Previsão" leva à cidade. Capitais sem transmissão ficam listadas com link para a previsão. Duas colunas no celular.
