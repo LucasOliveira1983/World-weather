@@ -46,7 +46,8 @@ def fold(s: str) -> str:
 
 
 CAM = re.compile(r"c[aâ]mera|\bcam\b|webcam|live ?cam|ao vivo|\b24 ?h|24/7|24 horas|\blive\b|en vivo|en direct|in diretta|"
-                 r"livestream|ライブ|라이브|实时|直播|онлайн|veb-?kamera|kamera", re.I)
+                 r"livestream|ライブ|라이브|实时|直播|онлайн|veb-?kamera|kamera|canl[ıi] yay[ıi]n|"
+                 r"earthcam|earthtv|skylinewebcams|webcamtaxi|ipcamlive|medview|camview", re.I)
 NOT_CAM = re.compile(
     r"missa|culto|igreja|louvor|ora[cç][aã]o|ter[cç]o|not[ií]cia|jornal|\bnews\b|telejornal|podcast|futebol|\bjogo\b|"
     r"gameplay|minecraft|roblox|free ?fire|r[aá]dio|\bshow\b|entrevista|debate|pol[ií]tic|novela|filme|\bdj\b|karaok|"
@@ -60,10 +61,23 @@ NOT_CAM = re.compile(
     r"breaking|noticias|nachrichten|\bmass\b|church|sermon|worship|prayer|\bpray|lo-?fi|\bmusic\b|m[uú]sica|\bsongs?\b|"
     r"\bbeats\b|playlist|concert|\bgame\b|gaming|\bmatch\b|football|soccer|\bnba\b|\bnfl\b|f[oó]rmula ?1|\bf1\b|"
     r"\bwar\b|guerra|\bmissile|m[ií]ssil|attack|ataque|airstrike|bombing|explos|protest|riot|election|elei[cç]|"
-    r"tiktok|asmr|\bchat ?with\b|q ?& ?a|giveaway|crypto|bitcoin|forex|trading|stock market", re.I)
+    r"tiktok|asmr|\bchat ?with\b|q ?& ?a|giveaway|crypto|bitcoin|forex|trading|stock market|"
+    # vistos em 29/12 nas capitais: relógios em espanhol/inglês, igreja, música, guerra, desfiles, bichos, painéis de voos
+    r"reloj|hora actual|qu[eé] hora|hora exacta|\bclock\b|current time|time ?zones?|what time|\buhr\b|countdown|"
+    r"contagem regressiva|cuenta regresiva|iglesia|cristian|crist[aã]|\bmisa\b|adoraci[oó]n|rosario de|predica|sermón|"
+    r"\bholy\b|\bpope\b|vatican|christ the king|sacred heart|deep house|house mix|\bmood\b|\bchill\b|jazz|lounge|bossa|"
+    r"\bsalsa\b|cumbia|reggaeton|remix|\bvibes?\b|🎶|🎵|🎺|🎷|🎹|🎧|guitar|piano|lullaby|sleep music|\bsports?\b|deportes|"
+    r"esportes|\bmma\b|\bufc\b|knockout|strikes?\b|military|militar|crisis|crise|aftermath|\btrump\b|conflict|conflito|"
+    r"frontline|war room|reacts?\b|parade|desfile|turmfalke|falke|falcon|kestrel|\bnest\b|ninho|\bbirds?\b|v[oö]gel|eagle|"
+    r"\bowls?\b|storch|stork|aquarium|aqu[aá]rio|\bzoo\b|[aá]llatkert|panda|wildlife|feeder|\bcats?\b|kitten|puppy|"
+    r"departures|arrivals|flight info|flight tracker|ads-b|\bradar\b|walking|\bwalk\b|caminhada|caminando|explor(es|ing)|"
+    r"travel stream|\bvlog|driving|dirigindo|bike ride|\bpov\b|cab ?view|webcams? tour|cams? tour|around the world|"
+    r"worldwide|random cams|journey|\b\d{2,} (top )?live (web)?cams|cities across|"
+    # "Programa - 28/12/2026": episódio de programa, não câmera (24/7 tem uma barra só e passa)
+    r"\b\d{1,2}/\d{1,2}/\d{2,4}\b", re.I)
 
 # Para escolher a melhor câmera da cidade: pistas fortes de câmera e de paisagem.
-STRONG = re.compile(r"c[aâ]mera|webcam|\bcam\b|live ?cam|24 ?h|24/7|24 horas|kamera", re.I)
+STRONG = re.compile(r"c[aâ]mera|webcam|\bcam\b|live ?cam|24 ?h|24/7|24 horas|kamera|earthcam|earthtv|medview|camview", re.I)
 SCENE = re.compile(r"praia|orla|porto|beach|avenida|centro|skyline|vista|copacabana|baía|baia|lagoa|ponte|aeroporto|mar\b|"
                    r"square|street|crossing|harbou?r|port\b|river|bridge|tower|plaza|pra[cç]a|downtown|panorama|city ?view|"
                    r"scramble|piazza|platz|plein|avenue|boulevard|waterfront|bay\b", re.I)
@@ -217,14 +231,28 @@ class Target:
         words = 'câmera|webcam|"ao vivo"|"live cam"' if self.pt else 'webcam|"live cam"|"live camera"|"en vivo"'
         p = {"part": "snippet", "type": "video", "eventType": "live", "maxResults": 25, "safeSearch": "moderate",
              "q": f"{self.query} {words}", "relevanceLanguage": "pt" if self.pt else "en"}
-        if self.pt and self.capital is None:
-            p["regionCode"] = "BR"
+        if self.pt:
+            p["regionCode"] = self.capital.cc if self.capital else "BR"
         return p
 
+    def signature(self) -> str:
+        """Muda quando a busca muda: aí vale buscar de novo, mesmo com o resultado guardado ainda na validade."""
+        p = self.params()
+        return f'{p["q"]}|{p.get("regionCode", "")}|{p["relevanceLanguage"]}'
 
-def _needs_search(state: dict | None, names, avoid, now: float) -> bool:
+
+
+def _needs_search(state: dict | None, names, avoid, now: float, sig: str | None = None) -> bool:
     if not state:
         return True
+    if sig:
+        old = state.get("sig")
+        if old is None:  # guardado antes de existir a assinatura: compara o texto; com região definida, busca de novo
+            q, region = sig.split("|")[:2]
+            if state.get("q") != q or region:
+                return True
+        elif old != sig:
+            return True
     age = now - state.get("searched_at", 0)
     if parse(state["search"], state["videos"], names, avoid):
         return age > FOUND_TTL
@@ -261,7 +289,7 @@ class YouTubeLive:
         ids = [it["id"]["videoId"] for it in search["items"]]
         videos = await self._videos(ids) if ids else {"items": []}
         now = time.time()
-        return {"names": target.names, "q": target.params()["q"], "search": search, "videos": videos,
+        return {"names": target.names, "q": target.params()["q"], "sig": target.signature(), "search": search, "videos": videos,
                 "searched_at": now, "checked_at": now}
 
     async def _recheck(self, states: dict[str, dict], targets: dict[str, Target], now: float) -> set[str]:
@@ -291,7 +319,7 @@ class YouTubeLive:
             info["budget"] = True
         except httpx.HTTPError:
             pass
-        need = [k for k, tg in targets.items() if _needs_search(states.get(k), tg.names, tg.avoid, now)]
+        need = [k for k, tg in targets.items() if _needs_search(states.get(k), tg.names, tg.avoid, now, tg.signature())]
         todo, info["pending"] = need[:max_new], max(0, len(need) - max_new)
 
         async def one(k: str):

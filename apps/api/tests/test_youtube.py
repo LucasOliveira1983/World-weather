@@ -164,3 +164,52 @@ def test_capitals_gallery_fills_in_batches(monkeypatch):
         if not asyncio.run(api.capitals())["pending"]:
             break
     assert fake.searches == len(CAPITALS)
+
+
+def test_real_capital_titles_from_29_12():
+    """Títulos reais da busca de 29/12/2026: o que não é câmera da capital fica de fora."""
+    out = {
+        "montevideo": "EN VIVO 🔴 Reloj 🇺🇾 Hora Actual en Uruguay / Qué Hora Es en Montevideo Ahora",
+        "mexico-city": "🕒 LIVE: Central Standard Time (CST) Clock | Chicago, Mexico City, Winnipeg",
+        "bogota": "IGLESIA CRISTIANA MMM VISTA HERMOSA BOGOTA ZONA 108",
+        "la-paz": "Que No Me Pierda La Paz - 28/12/2026",
+        "washington": "🔴 LIVE: 🇺🇸 Washington DC Christmas Boat Parade 2027 🎄 Spectacular Boats",
+        "havana": "CUBA AFTERMATH LIVE: First Views Of Havana After US Hits Military Targets",
+        "paris": "Cigarette in Paris | Deep House Mood | LIVE 24/7 French Chill",
+        "berlin": "Live - Turmfalken - Webcam - Corbusierhaus - Berlin (innen II)",
+        "amsterdam": "IJmuiden Port Live Webcam - the gateway to Amsterdam",
+        "brussels": "🔴 Brussels Airport LIVE · Departures & Arrivals Board + Runway Radar 24/7",
+        "athens": "Hudson-Athens Lighthouse Livestream",
+        "moscow": "🕹 LIVE CAMERA Russia Saint Petersburg interactive PTZ control real sound Moscow",
+        "kyiv": "LIVE: Ukraine real-time skyline cameras from Kharkiv, Donetsk, Kyiv, Sumy and more",
+        "manila": "Xmandre Explores Manila Live 🇵🇭 Family-Friendly Travel Stream",
+        "buenos-aires": "🔴 MAR DEL SUD EN VIVO 24/7 | Playa, Mar y Clima | Buenos Aires, Argentina",
+        "jakarta": "🔴 INDONESIA LIVE 24/7 | Jakarta, Bali, Surabaya | CCTV Indonesia",
+        "vienna": "CITY VOYAGE ☕ Paris, New York, London, Vienna & Kyoto | Relaxing Café Jazz",
+    }
+    for cid, title in out.items():
+        assert not _cap(cid)(title), (cid, title)
+    ok = {
+        "washington": "EarthCam Live:  Washington Monument (Washington, D.C.)",
+        "mexico-city": "En vivo Zócalo de la Ciudad de México",
+        "paris": "Sacré-Cœur de Montmartre - Live Webcam 24/7 | PARIS TV",
+        "berlin": "🔴 LIVE: Berlin Alexanderplatz – Panorama-Webcam mit Blick über die Hauptstadt",
+        "moscow": "Камера Новокосино, Москва, Россия / Live camera Novokosino, Moscow, Russia",
+        "athens": "🟢Live Παράθυρο στην Αθήνα / Window in Athens | 4K-UHD",
+        "stockholm": "MEDview: DN-Skrapan, Stockholm",
+        "ankara": "Ali Özütemiz (Kıvırcık Ali) Parkı - Yenimahalle / Ankara - Canlı Yayın",
+        "tokyo": "【ライブ】いまの渋谷・スクランブル交差点　ライブカメラ　Shibuya Scramble Crossing - Tokyo, Japan",
+        "seoul": "🔴 LIVE 4K Hongdae Seoul Street Cam 24/7 | Relaxing View for Work & Study",
+        "lisbon": "🔴 LIVE 24/7 Lisbon Airport Live Cam 28.12.2026 • Plane Spotting",
+    }
+    for cid, title in ok.items():
+        assert _cap(cid)(title), (cid, title)
+
+
+def test_changing_the_search_triggers_a_new_search():
+    tg = yt.Target.for_capital(BY_ID["brasilia"])
+    assert tg.params()["regionCode"] == "BR"
+    state = {"search": {"items": []}, "videos": {"items": []}, "searched_at": 1e9, "checked_at": 1e9, "sig": "antiga"}
+    assert yt._needs_search(state, tg.names, tg.avoid, 1e9 + 60, tg.signature())
+    state["sig"] = tg.signature()
+    assert not yt._needs_search(state, tg.names, tg.avoid, 1e9 + 60, tg.signature())
