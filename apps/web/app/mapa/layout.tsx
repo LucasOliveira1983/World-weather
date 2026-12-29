@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Mapa · WORLD WEATHER",
+  title: "Mapa",
+  alternates: { canonical: "/mapa" },
   description: "Mapa do mundo com a previsão combinada dos institutos de meteorologia para as cidades acompanhadas.",
 };
 

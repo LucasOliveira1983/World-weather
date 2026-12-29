@@ -4,10 +4,24 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
+
+const DESCRIPTION =
+  "Compare a previsão do tempo de 8 institutos do mundo (ECMWF, NOAA, INMET, Météo-France, DWD, JMA e outros) " +
+  "para qualquer cidade, com previsão de até 15 dias, mapa e câmeras ao vivo. Grátis.";
 
 export const metadata: Metadata = {
-  title: "WORLD WEATHER",
-  description: "Global Weather Intelligence Platform — compare os modelos de previsão do mundo inteiro.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "WORLD WEATHER — previsão do tempo comparada", template: "%s · WORLD WEATHER" },
+  description: DESCRIPTION,
+  keywords: ["previsão do tempo", "tempo", "clima", "meteorologia", "previsão 15 dias", "INMET", "ECMWF", "GFS", "chuva", "temperatura"],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website", locale: "pt_BR", siteName: "WORLD WEATHER", url: "/",
+    title: "WORLD WEATHER — previsão do tempo comparada", description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: "WORLD WEATHER — previsão do tempo comparada", description: DESCRIPTION },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   manifest: "/manifest.webmanifest",
   applicationName: "World Weather",
   appleWebApp: { capable: true, title: "World Weather", statusBarStyle: "default" },
@@ -42,7 +56,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="bg-bg font-sans text-ink">{children}</body>
+      <body className="bg-bg font-sans text-ink">
+        {children}
+        {/* Dados estruturados: ajudam o Google a entender que é um site e quem o publica */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          "@context": "https://schema.org", "@type": "WebSite", name: "WORLD WEATHER", url: SITE_URL,
+          inLanguage: "pt-BR", description: DESCRIPTION,
+          publisher: { "@type": "Organization", name: "WORLD WEATHER", logo: `${SITE_URL}/icon-512.png` },
+        }) }} />
+      </body>
     </html>
   );
 }
