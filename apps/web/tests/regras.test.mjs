@@ -45,6 +45,17 @@ test("à noite, a linha de hoje não promete a chuva da manhã", () => {
   assert.match(o.headline(rest, o.nextPeriods(data, "consensus", on), "pt", false), /Sem chuva nas próximas horas/);
 });
 
+test("a frase do placar conta os mesmos números que os cartões mostram", () => {
+  const items = (xs) => xs.map((v, i) => ({ label: String(i), v: f.whole(v) }));
+  const c1 = o.cluster(items([30.6, 32.1, 28.2, 32.2, 28.8, 30.5, 34.9, 36.7, 38])); // Santos, 30/12/2026
+  assert.deepEqual([c1.lo, c1.hi, c1.above.length, c1.below.length], [31, 32, 3, 2]);
+  const c2 = o.cluster(items([29.4, 31, 31.2, 30.7, 31.4]));                         // 29° está a 2° de 31°
+  assert.deepEqual([c2.lo, c2.hi, c2.above.length, c2.below.length], [31, 31, 0, 1]);
+  assert.equal(f.whole(-2.5), -3); // o mesmo que a tela escreve
+  assert.equal(f.deg(-2.5, "pt"), "−3°");
+  assert.ok(Object.is(f.whole(-0.3), 0));
+});
+
 test("números e datas nos dois idiomas", () => {
   assert.equal(f.deg(-3.2, "pt"), "−3°");
   assert.equal(f.deg(-0.3, "pt"), "0°");

@@ -41,6 +41,9 @@ export const num = (v: number | null | undefined, lang: Lang, digits = 0) => {
   return /^-[0.,]+$/.test(s) ? s.slice(1) : s.replace("-", "−");
 };
 
+/** O número inteiro que aparece na tela (mesmo arredondamento de num): para comparar o que a pessoa vê, não os decimais. */
+export const whole = (v: number) => Math.sign(v) * Math.round(Math.abs(v)) || 0;
+
 /** Temperatura arredondada: "33°", "−1°". */
 export const deg = (v: number | null | undefined, lang: Lang) => (v == null ? "–" : `${num(v, lang)}°`);
 

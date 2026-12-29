@@ -5,10 +5,10 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Globe, Info, X } from "lucide-react";
 import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
-import { dayShort, deg, num } from "@/lib/format";
+import { dayShort, deg, num, whole } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
-import { SKY_WORD, SKY_WORD_NIGHT, daySky, isUncertain, perModelDay, rainWord } from "@/lib/outlook";
-import { UncertainTag, cluster } from "./Outlook";
+import { SKY_WORD, SKY_WORD_NIGHT, cluster, daySky, isUncertain, perModelDay, rainWord } from "@/lib/outlook";
+import { UncertainTag } from "./Outlook";
 
 const FLAG: Record<string, string> = { ECMWF: "eu", NOAA: "us", DWD: "de", "Météo-France": "fr", JMA: "jp", ECCC: "ca", "UK Met Office": "gb", INMET: "br" };
 const COUNTRY: Record<Lang, Record<string, string>> = {
@@ -52,10 +52,10 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
   if (!d?.tmax) return null;
   const inst = new Map(view.models.map((m) => [m.id, m.institute]));
   const items = perModelDay(view, d.date, enabled, lang).flatMap((m) =>
-    m.tmax == null ? [] : [{ label: m.label, flag: FLAG[inst.get(m.id) ?? ""] ?? "eu", v: m.tmax }]);
+    m.tmax == null ? [] : [{ label: m.label, flag: FLAG[inst.get(m.id) ?? ""] ?? "eu", v: whole(m.tmax) }]);
   const inm = inmet?.days.find((x) => x.date === d.date);
-  if (inm?.tmax != null) items.push({ label: "INMET", flag: "br", v: inm.tmax });
-  const c = cluster(items, 1.5);
+  if (inm?.tmax != null) items.push({ label: "INMET", flag: "br", v: whole(inm.tmax) });
+  const c = cluster(items);
   const inside = items.length - c.above.length - c.below.length, vs = items.map((i) => i.v);
   const uncertain = items.length > 1 && isUncertain(d); // o mesmo selo da lista de dias
   const name = (o: Day) => { const k = days.indexOf(o); return k === 0 ? t.today : k === 1 ? t.s.tomorrow : dayShort(o.date, lang); };

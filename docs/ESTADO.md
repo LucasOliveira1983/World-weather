@@ -25,6 +25,7 @@ Lucas: "Quero que a cor padrão do site seja a versão clara. Reveja todo o desi
 - À noite, "Hoje: pode chover" por causa da chuva da manhã. A linha de hoje conta só o que falta do dia (`withRestOfToday`); geada de hoje só até as 9h.
 - "Agora" com lua antes do pôr do sol. O ícone segue a altura do sol no lugar (`isNight`) e o horário atual, não o período inteiro.
 - Dia incerto: o placar mostra o selo "incerto" (o mesmo da lista) e a distância ("As previsões vão de 28° a 38°"), senão 33° parecia mais certo do que é.
+- A frase do placar não batia com os cartões ("2 de 9 ficam em 32°" ao lado de quatro cartões com 31° e 32°): a conta usava decimais que ninguém vê. Agora usa os números inteiros da tela: até 1° do valor do meio é maioria, 2° ou mais destoa (`cluster` em `lib/outlook.ts`). Acontecia em 29 de 144 dias medidos em 36 cidades.
 - "4 de 9 institutos": são 9 previsões de 8 institutos (o ECMWF tem duas). O texto diz "previsões".
 - Temperatura da água **removida**: vinha de um modelo só e dizia 31° em Santos; outra fonte indicava perto de 26°.
 - Cartão "Mar" em cidade sem mar (Petrópolis, Porto Alegre, Belém, Blumenau, Buenos Aires…). Agora exige 2 institutos, um deles ECMWF ou Météo-France, e exclui rios, lagos e lagunas (`NOT_SEA` em `connectors/marine.py`). Medido em 80 cidades.

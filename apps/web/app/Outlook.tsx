@@ -97,19 +97,6 @@ export function Alerts({ t, items }: { t: Dict; items: AlertItem[] }) {
   );
 }
 
-/* ---------- Quem está com a maioria e quem destoa ---------- */
-
-type Item = { label: string; v: number };
-
-/** Separa os números perto do valor do meio (até `tol` graus) dos que ficam acima e abaixo dele. */
-export function cluster(items: Item[], tol: number) {
-  const s = [...items].sort((a, b) => a.v - b.v);
-  const med = s[Math.floor(s.length / 2)]?.v ?? 0;
-  const inside = s.filter((d) => Math.abs(d.v - med) <= tol);
-  return { lo: inside[0]?.v ?? med, hi: inside[inside.length - 1]?.v ?? med,
-    above: s.filter((d) => d.v - med > tol), below: s.filter((d) => med - d.v > tol) };
-}
-
 /** Selo "incerto": igual na lista de dias e no placar. */
 export const UncertainTag = ({ t }: { t: Dict }) => <span className="inline-block rounded bg-warning-bg px-1.5 align-[1px] text-[11px] font-semibold leading-[18px] text-warning">{t.s.uncertain}</span>;
 

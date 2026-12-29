@@ -10,7 +10,7 @@ O placar dos institutos: o número de cada um, com a bandeira do país, e se ele
 5. **O resumo do INMET**, no Brasil, e a promessa: "Um site comum mostraria só um destes números. Aqui você vê todos e sabe quando confiar."
 
 ## Regras
-- Quem destoa mais de 1,5° do valor do meio ganha borda, número e seta: `hot` ↑ (mais calor) ou `frost` ↓ (menos calor). A seta diz o mesmo que a cor.
+- Quem fica a 2° ou mais do valor do meio ganha borda, número e seta: `hot` ↑ (mais calor) ou `frost` ↓ (menos calor). A seta diz o mesmo que a cor. A conta usa os números inteiros dos cartões, para a frase bater com o que a pessoa vê.
 - Diga "previsões", não "institutos", na contagem: o ECMWF tem duas (a tradicional e a de IA).
 - No celular, duas colunas, com o número à direita. Do tablet para cima, quantos couberem na linha (todos, no computador), com o número embaixo.
 - Bandeiras em `assets/Bandeiras`, 18 × 13px, cantos de 2px, sempre com o nome do país ao lado.

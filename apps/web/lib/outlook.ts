@@ -166,6 +166,17 @@ export function perModelDay(data: Compare, date: string, enabled: (id: string) =
   });
 }
 
+/**
+ * Quem está com a maioria e quem destoa, sempre pelos números inteiros que aparecem nos cartões.
+ * Com a maioria: até 1° do valor do meio. Destoa: 2° ou mais.
+ * (Com os decimais, a frase dizia "2 de 9 ficam em 32°" ao lado de quatro cartões com 31° e 32°.)
+ */
+export function cluster<T extends { v: number }>(items: T[]) {
+  const s = [...items].sort((a, b) => a.v - b.v), med = s[Math.floor(s.length / 2)]?.v ?? 0;
+  const inside = s.filter((d) => Math.abs(d.v - med) <= 1);
+  return { lo: inside[0]?.v ?? med, hi: inside[inside.length - 1]?.v ?? med, above: s.filter((d) => d.v - med > 1), below: s.filter((d) => med - d.v > 1) };
+}
+
 /* ---------------- Frase-resumo ---------------- */
 
 const FEEL = {
