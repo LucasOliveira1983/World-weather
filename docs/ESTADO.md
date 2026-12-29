@@ -1,5 +1,13 @@
 # Estado do projeto
 
+## Onde paramos (29/12/2026, 19h30)
+
+- **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Google Search Console verificado, sitemap com 178 endereços. Vercel Web Analytics ligado (grátis).
+- **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico calmo ("Ver cada instituto") · próximos dias (tocar leva ao placar) · mar (litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como funciona" · resumo do servidor (páginas de cidade) · rodapé.
+- **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura.
+- **Para decidir:** temperatura da água perto da costa parece alta (Santos ~31°); manter, rotular melhor ou tirar.
+- **Próximos passos sugeridos:** "quem acertou ontem" (comparar previsões com o METAR que já coletamos); resumo diário de acessos; neve e geada conferidas na primeira frente fria real.
+
 ## 29/12/2026 — Placar dos institutos e boas-vindas
 
 - Lucas: "não precisamos ser um Climatempo, podemos ser melhores". A peça central do topo agora é o placar (`apps/web/app/Scoreboard.tsx`): veredito do dia ("Amanhã: 33°, sol e sem chuva"), linha de concordância ("6 de 9 institutos preveem entre 32° e 34°…"), botões Hoje/Amanhã/Qui/Sex e um cartão por instituto com bandeira e país (EUA, Europa, Alemanha, França, Japão, Canadá, Reino Unido, Brasil), número e seta em quem destoa. Fecha com a promessa: "Um site comum mostraria só um destes números…".

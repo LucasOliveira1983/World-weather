@@ -25,6 +25,8 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 
 **Diferencial:** o comparador mundial de modelos e o motor de consenso, sustentados por um histórico próprio de previsões verificadas.
 
+**Assinatura na tela (29/12/2026):** o placar dos institutos. No topo de cada previsão, o veredito do dia em uma frase e um cartão por instituto, com a bandeira e o país, o número de cada um e quem destoa da maioria. "Um site comum mostraria só um destes números." Não somos mais um site de tempo genérico: tudo o que um portal comum já faz (horas, dias, gráfico) vem depois do placar.
+
 ## 3. Princípios inegociáveis
 
 1. **Origem visível.** Todo número mostra instituto, modelo, horário da execução (run), horizonte e fonte.
@@ -39,6 +41,10 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 10. **Custo sob controle.** Cache por fonte e local, orçamento diário de chamadas por provedor, coleta no ritmo do ciclo de cada modelo. Nunca consulte todos os provedores a cada abertura de página.
 11. **Resiliência.** Se uma fonte cair, o portal continua com as outras e informa o que está faltando.
 12. **Acessibilidade e idiomas.** Contraste AA, alvos de toque de 44 px, foco visível, PT e EN completos. Em `select`, a seta nunca encosta na borda do campo.
+13. **Custo zero.** Tudo roda em planos gratuitos. Antes de adicionar qualquer serviço, plano ou recurso que possa gerar cobrança, avise o responsável, diga quanto custa e espere o "sim". Mapa de custos em `docs/CUSTOS.md`.
+14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras. Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
+15. **Don Norman e "Não me faça pensar" (Steve Krug) em todo o design.** Ícone sempre junto de texto, o que é clicável parece clicável, retorno imediato, convenções conhecidas (lupa, alfinete, estrela), palavras desnecessárias fora. Detalhes em `docs/design-system/project/README.md`.
+16. **Contexto para quem chega.** Primeira visita mostra o que o site faz e por que ele é diferente, com "Como funciona" a um toque.
 
 ## 4. Arquitetura
 
@@ -161,6 +167,8 @@ Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como e
 - Tratar redistribuições do mesmo modelo como previsões independentes.
 - Esconder falhas de fonte ou dados velhos.
 - Prometer precisão que os modelos não têm.
+- Mostrar oito linhas sobrepostas (o "eletrocardiograma") ou gráfico de pontos como primeira leitura para o público geral.
+- Ligar qualquer coisa que possa cobrar sem o "sim" do responsável.
 
 ## 13. Formato da sua resposta ao fim de cada etapa
 
