@@ -28,7 +28,7 @@ No repositório: **Settings → Secrets and variables → Actions → New reposi
 Aba **Actions → Banco → Run workflow** (deixe 120 pontos) → **Run workflow**.
 Isso cria as tabelas e os 120 pontos monitorados (grandes aeroportos, até 3 por país).
 
-A partir daí a coleta roda sozinha (**Actions → Coleta**): METAR de hora em hora, previsões uma vez por dia (05:40 em Brasília) e verificação diária (04:15).
+A partir daí a coleta roda sozinha (**Actions → Coleta**): METAR de hora em hora, previsões uma vez por dia (05:40 em Brasília, com três rodadas de reforço às 08:40, 12:40 e 17:40 que só completam o que faltou) e verificação diária (04:15).
 Para testar na hora: **Coleta → Run workflow → metars**.
 
 ## 4. API — Vercel
@@ -47,6 +47,7 @@ Para testar na hora: **Coleta → Run workflow → metars**.
 4. **Deploy.** Esse é o endereço público do WORLD WEATHER.
 
 Cada `git push` na branch `main` publica as duas partes automaticamente.
+Para conferir de fora: **Actions → No ar → Run workflow** (situação, tempo de resposta e se as previsões estão guardadas na rede da Vercel).
 
 ## 6. Câmeras (Windy) — opcional, gratuito
 
@@ -67,7 +68,7 @@ Cota gratuita: 10.000 unidades/dia; cada cidade nova gasta ~101 e fica 6 h em ca
 
 ## Limites a acompanhar
 
-- **Open-Meteo gratuito:** uso não comercial e até 10.000 chamadas/dia **por IP**. A coleta agrupa 25 pontos por requisição, mas o GitHub Actions e o Vercel usam IPs compartilhados com outros usuários: se aparecer "Daily API request limit exceeded" em `ingestion_logs`, é hora do plano comercial (chave em `WW_OPEN_METEO_API_KEY`) ou de uma instância própria.
-- **Supabase gratuito:** 500 MB por projeto. A coleta foi dimensionada para isso: uma rodada por modelo por dia, 5 dias a cada 3 h (~38 mil linhas/dia), previsões apagadas após a verificação e verificação guardada em totais diários (~1 MB/dia). Acompanhe em *Settings → Usage → Database Size*.
+- **Open-Meteo gratuito:** uso não comercial e até 10.000 chamadas/dia **por IP**. A coleta pede 10 pontos por vez, com pausa, e para quando é recusada, mas o GitHub Actions e o Vercel usam IPs compartilhados com outros usuários: se aparecer "Daily API request limit exceeded" em `ingestion_logs`, é hora do plano comercial (chave em `WW_OPEN_METEO_API_KEY`) ou de uma instância própria.
+- **Supabase gratuito:** 500 MB por projeto. A coleta foi dimensionada para isso: uma rodada por modelo por dia, 5 dias a cada 3 h (~38 mil linhas/dia), previsões apagadas após a verificação e verificação guardada em totais diários (~2,5 MB/dia, medido em 30/12/2026: os dias antigos precisam ser resumidos até abril de 2027). Acompanhe em *Settings → Usage → Database Size*.
 - **GitHub Actions:** em repositório público, agendamentos são desligados após 60 dias sem commits. Qualquer commit reativa.
 - **Projetos gratuitos do Supabase pausam** após 7 dias com pouca atividade; a coleta horária mantém o banco ativo.

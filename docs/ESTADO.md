@@ -1,17 +1,58 @@
 # Estado do projeto
 
-## Onde paramos (29/12/2026, 21h)
+## Onde paramos (30/12/2026, madrugada)
 
-- **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Google Search Console verificado, sitemap com 178 endereços. Vercel Web Analytics ligado (grátis).
+- **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
 - **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com quatro peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
   - [Alinhamentos gerais](https://claude.ai/artifact/BpgkGdVKQQQpR21N6FAidP): resumo, linha do tempo, decisões, fontes, contas, custos e próximos passos (vem deste arquivo e de `docs/CUSTOS.md`).
   - [Prompt Mestre](https://claude.ai/artifact/R9oZpnAw1CUgPoKiuSSQyJ): `docs/PROMPT_MESTRE.md` + `docs/REVISAO_CRITICA.md`.
   - [Design system](https://claude.ai/artifact/PaUVpjGHUrh3rF8JSAvDs6): `docs/design-system/project`.
   - [Protótipo](https://claude.ai/artifact/1Pm8hpZ5bgcFpRwxSzwUHc) de 27/12: `prototype/`, guardado como registro.
 - **Tema:** claro para todo mundo, mesmo com o aparelho no escuro. O escuro é só para quem toca na lua (a escolha fica no aparelho).
+- **Idiomas:** português na raiz; `/en`, `/es`, `/fr` e `/zh` com endereços traduzidos (`/es/pronostico/madrid-espana`). Na primeira visita a página inicial abre no idioma do aparelho; a escolha no menu vale mais e fica guardada.
+- **Réveillon:** https://www.worldweather.com.br/reveillon, "Vai chover na virada?" em 50 cidades. O endereço serve para todos os anos: fora de 17 a 31 de dezembro ele diz quando a previsão volta. A faixa azul que leva até ela aparece de 26/12 às 3h de 1º/1, na página inicial e nas cidades do Brasil, só em português.
 - **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase + ações · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico (Combinada / Cada instituto) · próximos dias (tocar leva ao placar) · convite para instalar (celular) · mar (só litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como ler esta página" · resumo escrito (páginas de cidade) · rodapé.
 - **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura; o mesmo dia nunca aparece com dois números.
-- **Próximos passos sugeridos:** "quem acertou ontem" (comparar previsões com o METAR que já coletamos); resumo diário de acessos; neve e geada conferidas na primeira frente fria real; temperatura da água só se aparecer uma segunda fonte para comparar.
+- **Plano proposto para ter mais visitantes** (30/12): 1) Réveillon, feito; 2) botão de compartilhar no WhatsApp, com a imagem do link mostrando a previsão da cidade; 3) "quem acertou ontem", em janeiro, e depois um ranking para oferecer à imprensa; 4) Google: mais cidades pequenas e praias; 5) Reddit e Hacker News por último. Sem anúncio pago.
+- **Pendências técnicas:** publicar qualquer mudança depois de 1º/1 (a página inicial é montada na publicação e ainda traz a faixa do Réveillon, que o navegador esconde); resumir por mês as verificações antigas até abril de 2027 (ver `docs/CUSTOS.md`); lista no lugar do mapa quando o aparelho não consegue desenhá-lo; cidades do mundo no mapa.
+- **Outros próximos passos:** resumo diário de acessos; neve e geada conferidas na primeira frente fria real; temperatura da água só se aparecer uma segunda fonte para comparar.
+
+## 30/12/2026 (madrugada) — "Vai chover na virada?", chuva no horário certo e preparo para mais gente
+
+Lucas: "Como fazer termos mais visitantes?" O primeiro passo do plano foi a página do Réveillon.
+
+**Página `/reveillon`** (`app/Virada.tsx`, `lib/virada.ts`, só em português)
+- 50 cidades em 6 grupos (litoral de São Paulo primeiro). Cada linha tem a resposta em palavras, quantos dos 7 institutos preveem chuva das 21h às 3h e a temperatura da meia-noite. Tocar abre o número de cada instituto.
+- Conta como chuva a partir de 0,5 mm no período, com os mesmos limites do resto do site. "Pouca chance" é quando só 1 dos 7 prevê: "sem chuva" ali pareceria contradição.
+- Buscar outra cidade, copiar o link e enviar no WhatsApp com a frase pronta. `/reveillon#santos-sp` abre direto na cidade. Imagem própria no link.
+- Depois da meia-noite, a página mostra só o que falta (da meia-noite às 3h). Para que o Acre apareça, a consulta pede um dia a mais: lá ainda é a véspera.
+- `GET /v1/forecast/many`: temperatura, chuva e nuvens de até 60 lugares numa consulta, guardadas no banco por 1 h 30. Se o provedor falhar, vale a última resposta de até 12 h.
+- Arte para story e feed feita com os números da página, em 30/12 à 1h20. A previsão muda: refazer a arte antes de postar de novo.
+
+**Chuva até 3 horas atrasada (corrigido)**
+- O Open-Meteo escreve às 18h a chuva das 15h às 18h. O site lia "18h às 21h", então toda chuva e neve aparecia até 3 horas depois do certo, desde o começo do projeto. Conferido com dados reais: 23 de 24 pares de modelo e lugar (no outro não choveu).
+- Agora a API entrega cada passo com o que cai dele até o próximo ("18h" é das 18h às 21h), no site, no mapa e no Réveillon (`SUMS` em `connectors/openmeteo.py`, com teste).
+
+**Coleta diária do mapa**
+- A de 29/12 foi interrompida aos 20 minutos, e o modelo alemão (DWD) nunca tinha entrado: o horário da rodada dele vem por um desvio que não seguíamos.
+- Agora ela retoma de onde parou, para quando o provedor recusa (limite por hora ou por dia) e tem três rodadas de reforço (11h40, 15h40 e 20h40 UTC) que só completam o que faltou.
+
+**Preparo para muita gente ao mesmo tempo**
+- A rede da Vercel passou a guardar as respostas da API: previsão por 10 min, mar por 30 min, busca por 1 dia. Quem abre a mesma cidade recebe a mesma cópia, sem rodar a API nem gastar a cota do Open-Meteo. Se o provedor recusar, a última cópia vale por mais 6 h. Erros e câmeras do Windy (links que vencem em 10 min) nunca são guardados (`share` em `app/main.py`).
+- Como a cópia pode ter alguns minutos, o "agora" e o "hoje" são conferidos no aparelho (`lib/clock.ts`).
+- **Conferir o site no ar:** GitHub → Actions → **No ar** → Run workflow (`scripts/no_ar.sh`). Mostra situação, tempo e se a resposta veio guardada (HIT).
+
+## 30/12/2026 (madrugada) — Site em cinco idiomas
+
+Lucas: "vamos fazer com as linguagens em português, inglês, francês e espanhol" e "chinês tb".
+
+- **Um endereço por idioma**, para o Google mostrar cada um a quem fala aquela língua (hreflang, título, descrição, imagem do link e manifesto do aplicativo em cada idioma). Caminhos em `lib/paths.json`, textos em `lib/text/<idioma>.ts`. O navegador só baixa os textos do idioma da página.
+- **Menu de idioma** no cabeçalho (`app/LangMenu.tsx`): cada opção escrita na própria língua, e a troca leva junto o lugar que está na tela.
+- **Nomes de lugares** pelo número da GeoNames (`gid`): o mesmo lugar em qualquer idioma, na busca, nos favoritos e nas 174 páginas de cidade. A busca aceita chinês em qualquer idioma do site; o chinês é sempre o simplificado.
+- **Câmeras e INMET** continuam procurando pelo nome em português, senão a mesma cidade gastaria uma busca da cota por idioma.
+- **Sem pulo na tela:** enquanto a fonte do site não chega, entra uma substituta do mesmo tamanho ("WW Texto Provisorio" e "WW Titulo Provisorio" em `globals.css`). Em chinês, as letras são as do próprio aparelho.
+- **Para acrescentar um idioma:** siga a lista no topo de `lib/lang.ts`.
+- **Conferido:** 6 páginas × 5 idiomas × celular e computador × claro e escuro, 120 combinações sem problema; favoritos, busca em chinês, troca de idioma e uso sem internet nos cinco. No ar, ainda não vimos o mapa em espanhol, francês e chinês.
 
 ## 29/12/2026 (noite) — Site claro por padrão e revisão do design inteiro
 

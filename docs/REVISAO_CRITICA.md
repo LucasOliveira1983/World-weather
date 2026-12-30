@@ -8,7 +8,7 @@ A especificação é sólida: acerta ao priorizar o comparador e o motor de cons
 - Um portal mundial ultrapassa isso rápido. Se um dia houver anúncio ou patrocínio, passa a ser uso comercial.
 - Achado prático: ao coletar dados para o protótipo hoje, um IP de nuvem compartilhado recebeu "Daily API request limit exceeded". Limites são por IP: servidores compartilhados podem chegar bloqueados.
 
-**Situação em 29/12/2026:** o site segue gratuito e sem anúncios, dentro do uso não comercial. Os custos de mudar isso estão em `docs/CUSTOS.md`.
+**Situação em 30/12/2026:** o site segue gratuito e sem anúncios, dentro do uso não comercial. Os custos de mudar isso estão em `docs/CUSTOS.md`. A rede da Vercel guarda cada previsão por 10 minutos para todo mundo e, se o Open-Meteo recusar, entrega a última por até 6 horas. O limite passa a pesar pelo número de cidades diferentes abertas no dia, não pelo de visitantes.
 
 **Decisão recomendada:** chamadas só pelo backend, com cache e orçamento diário (já implementado, com margem em 8.000). Antes do lançamento, escolher entre o plano comercial do Open-Meteo ou uma instância própria (código AGPLv3: se o código for modificado e oferecido como serviço, o código modificado precisa ser publicado). No médio prazo, ingerir o ECMWF direto da fonte.
 
@@ -71,7 +71,15 @@ Para o MVP, manter o checklist de 12 itens e adiar radar, satélite e câmeras p
 
 O protótipo já gera essa explicação por regras: onde a divergência é maior, se cresce com o horizonte, quais modelos puxam para cima ou para baixo, onde a chuva está dividida e quais modelos não cobrem o período. Um assistente de IA pode vir depois, sempre ancorado nesses números calculados, nunca inventando a explicação.
 
-## Status do MVP 1.0 (atualizado em 29/12/2026)
+## 13. O banco grátis enche em cerca de seis meses (medido em 30/12/2026)
+
+As verificações diárias, que vão alimentar o ranking dos institutos, ocupam perto de 2,5 MB por dia. Nesse ritmo, os 500 MB do Supabase grátis acabam por volta de junho de 2027. Nada seria cobrado, mas o banco deixaria de aceitar dados novos. **Decisão recomendada:** até abril, guardar o detalhe dos últimos 100 dias (o ranking usa 90) e resumir o resto em totais por mês, para não perder o histórico.
+
+## 14. A hora da chuva depende de como cada fonte conta (corrigido em 30/12/2026)
+
+O Open-Meteo escreve em cada horário a chuva das horas **anteriores**. Lida como "a partir daquele horário", ela aparecia até 3 horas atrasada no site inteiro. A API agora corrige isso, com teste. Vale para toda fonte nova: confira se a soma é do período anterior ou do seguinte antes de integrar.
+
+## Status do MVP 1.0 (atualizado em 30/12/2026)
 
 | # | Critério | Status |
 | --- | --- | --- |
@@ -84,6 +92,6 @@ O protótipo já gera essa explicação por regras: onde a divergência é maior
 | 7 | Origem e atualização dos dados | Feito, com alerta de desatualização |
 | 8 | Mapa meteorológico interativo | Feito: `/mapa`, com temperatura e chuva de mais de 200 cidades |
 | 9 | Diretório de câmeras | Feito: ao vivo (YouTube) nas capitais e por cidade; imagens do Windy |
-| 10 | Português e inglês | Feito |
+| 10 | Idiomas | Feito: português, inglês, espanhol, francês e chinês, com um endereço por idioma |
 | 11 | Mobile e desktop | Feito: 320 a 1920 px, claro e escuro, app instalável |
-| 12 | Documentação, testes e publicação | Feito: no ar em www.worldweather.com.br, mais de 70 testes automáticos a cada mudança |
+| 12 | Documentação, testes e publicação | Feito: no ar em www.worldweather.com.br, mais de 120 testes automáticos a cada mudança |

@@ -2,15 +2,15 @@
 
 Regra: o projeto roda em custo zero. Antes de adicionar qualquer serviço, plano, recurso ou mudança que possa gerar cobrança, avise o Lucas, diga quanto custa e espere o "sim" dele.
 
-## Situação atual (29/12/2026)
+## Situação atual (30/12/2026)
 
 Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 
 | Serviço | Plano | Ao passar do limite |
 |---|---|---|
 | Vercel (site e API) | Hobby, grátis, uso não comercial | Fica fora do ar até o mês virar |
-| Supabase (banco) | Free | Pausa; a coleta diária evita a pausa por inatividade |
-| Open-Meteo (previsões) | Grátis, uso não comercial | Recusa consultas até o dia virar |
+| Supabase (banco) | Free, 500 MB | Para de aceitar dados novos; a coleta diária evita a pausa por inatividade |
+| Open-Meteo (previsões) | Grátis, uso não comercial, 10 mil consultas/dia | Recusa consultas até o dia virar; o site mostra a última previsão por até 6 h |
 | Open-Meteo Marine (ondas) | Grátis, uso não comercial | Recusa consultas até o dia virar |
 | YouTube Data API (câmeras) | Cota gratuita, sem plano pago | O próprio site para de buscar no teto diário |
 | Windy Webcams | Free | Recusa |
@@ -20,7 +20,12 @@ Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 
 Único gasto: o domínio worldweather.com.br no Registro.br, cerca de R$ 40 por ano. A renovação não é automática: se não for paga, o domínio expira e o site sai do endereço.
 
-Previsão, nebulosidade, neve e mar são buscados na hora em que alguém abre a página e ficam só na memória da API (30 a 60 minutos). Nada disso é gravado no banco, então o banco não cresce com essas novidades.
+Previsão, nebulosidade, neve e mar são buscados quando alguém abre a página e ficam guardados por alguns minutos na rede da Vercel (incluído no plano grátis): quem abre a mesma cidade recebe a mesma cópia, sem nova consulta. Nada disso vai para o banco. A página do Réveillon guarda uma resposta só.
+
+## O que acompanhar
+
+- **Banco:** as verificações diárias somam perto de 2,5 MB por dia. Os 500 MB grátis duram até junho de 2027, mais ou menos. Não há cobrança, mas é preciso resumir os dias antigos até abril.
+- **Open-Meteo:** cada cidade diferente aberta no dia gasta algumas das 10 mil consultas. Muita gente na mesma cidade quase não pesa. Antes de divulgar para o mundo todo (Reddit, Hacker News), rever esse limite.
 
 ## O que geraria cobrança
 

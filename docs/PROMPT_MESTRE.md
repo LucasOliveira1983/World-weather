@@ -21,7 +21,7 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 
 **Público:** população em geral; aviação; surfe e esportes aquáticos; agronegócio; navegação e portos; transporte e logística; pesquisa e ensino; turismo, eventos e construção; proteção civil.
 
-**Definições fixas:** abrangência global · idiomas PT e EN · web responsiva + PWA · acesso gratuito, sem cadastro nem cartão para as funções públicas · arquitetura modular.
+**Definições fixas:** abrangência global · português, inglês, espanhol, francês e chinês, com um endereço por idioma (português na raiz) · web responsiva + PWA · acesso gratuito, sem cadastro nem cartão para as funções públicas · arquitetura modular.
 
 **Diferencial:** o comparador mundial de modelos e o motor de consenso, sustentados por um histórico próprio de previsões verificadas.
 
@@ -38,9 +38,9 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 7. **Alertas oficiais intactos.** Preserve classificação, severidade, validade e autoridade emissora como publicadas. Não traduza escalas de severidade para uma escala própria.
 8. **Câmera ao vivo ≠ imagem periódica.** Rotule cada câmera pelo que ela realmente é.
 9. **Chaves só no servidor.** O navegador fala apenas com a nossa API.
-10. **Custo sob controle.** Cache por fonte e local, orçamento diário de chamadas por provedor, coleta no ritmo do ciclo de cada modelo. Nunca consulte todos os provedores a cada abertura de página.
+10. **Custo sob controle.** Cache por fonte e local, orçamento diário de chamadas por provedor, coleta no ritmo do ciclo de cada modelo. Nunca consulte todos os provedores a cada abertura de página: a rede da Vercel guarda a mesma previsão por alguns minutos para todo mundo. Resposta com erro nunca é guardada.
 11. **Resiliência.** Se uma fonte cair, o portal continua com as outras e informa o que está faltando.
-12. **Acessibilidade e idiomas.** Contraste AA, alvos de toque de 44 px, foco visível, PT e EN completos. Em `select`, a seta nunca encosta na borda do campo.
+12. **Acessibilidade e idiomas.** Contraste AA, alvos de toque de 44 px, foco visível, os cinco idiomas completos. Em `select`, a seta nunca encosta na borda do campo.
 13. **Custo zero.** Tudo roda em planos gratuitos. Antes de adicionar qualquer serviço, plano ou recurso que possa gerar cobrança, avise o responsável, diga quanto custa e espere o "sim". Mapa de custos em `docs/CUSTOS.md`.
 14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras (1 em cada 4 institutos: "pode chover"; metade ou mais: "chuva provável"). Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
 15. **Don Norman e "Não me faça pensar" (Steve Krug) em todo o design.** Ícone sempre junto de texto, o que é clicável parece clicável, retorno imediato, convenções conhecidas (lupa, alfinete, estrela), palavras desnecessárias fora. Detalhes em `docs/design-system/project/README.md`.
@@ -98,7 +98,8 @@ Para cada instante (ou dia) e variável:
 4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); nuvens e ondas, a mesma conta (escalas 30% e 0,5 m); chuva e neve, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar (chuva: 0,2 mm/3 h; 1 mm/dia). Na tela, o índice vira palavras.
 5. Valores diários são consolidados a partir dos valores diários de cada modelo, não da média das médias.
 6. Observação só vale para um local se a estação for representativa: até 25 km e até 150 m de diferença de altitude.
-7. Modelos com resolução temporal maior (ex.: JMA e AIFS a cada 6 h) não devem ter a chuva comparada a cada 3 h; consolide chuva em janelas ≥ 6 h ou diárias.
+7. Chuva e neve são a soma do que cai de um horário até o próximo: "18h", em passos de 3 h, é das 18h às 21h. O Open-Meteo entrega o contrário (a soma das horas anteriores); a API corrige antes de qualquer conta.
+8. Modelos com resolução temporal maior (ex.: JMA e AIFS a cada 6 h) não devem ter a chuva comparada a cada 3 h; consolide chuva em janelas ≥ 6 h ou diárias.
 
 Qualquer mudança no algoritmo começa em `app/consensus.py` com teste, e só depois é espelhada no frontend.
 
@@ -126,17 +127,17 @@ Cada conector: um arquivo, contrato comum (`connectors/base.py`), testes sem red
 1. Leia `docs/PROMPT_MESTRE.md`, `docs/REVISAO_CRITICA.md` e `docs/ESTADO.md`.
 2. Escreva um plano curto (o que muda, arquivos, riscos) e aguarde aprovação se houver decisão irreversível, custo ou dúvida de licença.
 3. Implemente com testes. Rode `pytest`, `npm run typecheck`, `npm test` e `npm run build`.
-4. Verifique na tela: computador, tablet e celular, claro e escuro, PT e EN, e também esperando, com erro e sem internet.
+4. Verifique na tela: computador, tablet e celular, claro e escuro, nos cinco idiomas, e também esperando, com erro e sem internet.
 5. Atualize `docs/ESTADO.md` (o que foi feito, o que falta, decisões).
-6. Faça commit com mensagem descritiva.
+6. Faça commit com mensagem descritiva. Depois de publicar, confira de fora: GitHub → Actions → **No ar**.
 
 ## 9. Definição de pronto
 
-Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como exemplo); mostra origem e atualização; tem testes; funciona sem a fonte principal (degradação elegante); passa no CI; está em PT e EN; funciona no celular; está documentada em `docs/ESTADO.md`.
+Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como exemplo); mostra origem e atualização; tem testes; funciona sem a fonte principal (degradação elegante); passa no CI; está nos cinco idiomas (página de uma data brasileira, como a do Réveillon, pode ser só em português); funciona no celular; está documentada em `docs/ESTADO.md`.
 
 ## 10. Etapas
 
-| # | Etapa | Resultado | Situação em 29/12/2026 |
+| # | Etapa | Resultado | Situação em 30/12/2026 |
 | --- | --- | --- | --- |
 | 01 | Arquitetura e banco | Fundação técnica | Feita |
 | 02 | Busca global e geolocalização | Consulta de qualquer lugar | Feita |
@@ -160,7 +161,7 @@ Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como e
 7. Identificação da origem e atualização dos dados
 8. Mapa meteorológico interativo
 9. Diretório inicial de câmeras autorizadas
-10. Português e inglês
+10. Português, inglês, espanhol, francês e chinês
 11. Interface mobile e desktop
 12. Documentação, testes e publicação
 
@@ -176,6 +177,7 @@ Uma funcionalidade só está pronta quando: usa dados reais (ou rotulados como e
 - Ligar qualquer coisa que possa cobrar sem o "sim" do responsável.
 - Prender a rolagem da página dentro de um gráfico ou de um mapa que não ocupe a tela toda.
 - Seguir o modo escuro do aparelho: o padrão é claro.
+- Publicar texto novo em um idioma só, ou traduzir marca, sigla de instituto e nome de modelo.
 
 ## 13. Formato da sua resposta ao fim de cada etapa
 

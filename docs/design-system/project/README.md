@@ -100,7 +100,9 @@ A barra do dia e os pontos do mapa são as únicas cores fora dos tokens: valem 
 - **Plus Jakarta Sans** (títulos, números e o nome da marca). É a alternativa gratuita escolhida para a **Gilroy**, que é paga: geométrica, "O" redondo, "a" de dois andares e algarismos que ficam bem em tamanho grande. Se a Gilroy for licenciada, troca-se só a família `display` (no site, `--font-display` em `globals.css`).
 - **Roboto** (texto, controles, tabelas, gráfico).
 
-As duas fontes são servidas pelo próprio site, sem chamar o Google Fonts.
+As duas fontes são servidas pelo próprio site, sem chamar o Google Fonts. Enquanto não chegam, entra uma substituta com as mesmas medidas, para o texto não pular.
+
+**Chinês:** as letras são as do próprio aparelho (PingFang, Microsoft YaHei ou Noto Sans SC), porque uma fonte chinesa completa pesa megabytes. Números e letras latinas continuam em Plus Jakarta Sans e Roboto. Sem espaçamento apertado entre as letras.
 
 | Estilo | Fonte | Tamanho / entrelinha / peso | Uso |
 | --- | --- | --- | --- |
@@ -133,6 +135,21 @@ Números que mudam ou se comparam usam algarismos tabulares (`font-variant-numer
 - As cores da interface e do gráfico vêm dos tokens. A linha combinada do gráfico é `chart-main` (escura no claro, branca no escuro).
 - O mapa é cinza nos dois temas (claro no claro, médio no escuro, nunca preto). Só os pontos com os números têm cor.
 
+## Menu de idioma
+
+- Botão no cabeçalho com o idioma de agora: nome por extenso no computador, sigla no celular (PT, EN, ES, FR, 中文), sempre com a seta.
+- A lista mostra cada idioma escrito na própria língua (Português, English, Español, Français, 中文), sem bandeiras: bandeira é de país, não de língua. O atual tem um visto.
+- Cada opção é um link para a mesma página no outro idioma. O lugar que está na tela vai junto.
+- No celular, a lista alinha com a margem da tela.
+
+## Página de data (Réveillon)
+
+- Uma pergunta no título ("Vai chover na virada do ano?") e a resposta logo abaixo, em uma frase com a contagem das cidades.
+- Lista por região. Cada linha: desenho do tempo, cidade, resposta em palavras, quantos institutos preveem e a temperatura. Tocar abre o número de cada instituto.
+- Chuva em `rain`; sem chuva em `ink`. A palavra vem sempre com a contagem ("6 de 7 preveem").
+- Uma faixa em `primary`, logo abaixo do cabeçalho, leva até ela só nos dias em volta da data.
+- Arte para redes sociais: fundo azul-marinho em degradê, fogos feitos de pontos como os círculos do logo, no máximo 9 cidades, a hora da previsão e o endereço da página.
+
 ## A página de previsão, de cima para baixo
 
 Boas-vindas (na primeira visita) · agora, com a frase e as ações · avisos · placar dos institutos · próximas horas · gráfico · próximos dias · mar (só litoral) · câmeras · explicações recolhidas · rodapé. No celular, a temperatura vem antes dos botões, e o convite para instalar o app fica depois dos dias.
@@ -151,11 +168,12 @@ Cada um tem guia de uso e prévia viva nos dois temas.
 
 ## Conteúdo e voz
 
-- Português do dia a dia, frases curtas, voz ativa. Inglês completo como segunda língua (PT | EN no cabeçalho).
+- Linguagem do dia a dia, frases curtas, voz ativa, nos cinco idiomas: português, inglês, espanhol, francês e chinês. Nenhum é tradução ao pé da letra: "eles concordam" vira a frase que alguém daquele país diria.
+- Marca, siglas dos institutos e nomes dos modelos não se traduzem. "WORLD WEATHER" é igual em todos.
 - Mostrar com números de hoje sempre que possível: "Hoje em Santos, o UK Met Office prevê 32° e o NOAA, 29°. Um app comum mostraria só um desses números."
 - Na contagem, "previsões": são 9 previsões de 8 institutos, porque o ECMWF tem duas.
 - Dias por extenso curto ("Qui 31"); períodos com nome (madrugada, manhã, tarde, noite). Tempo relativo para atualizações ("há 9 h", "imagem de há 5 min"); horários locais do lugar pesquisado.
-- Unidades sempre junto ao número (°, mm, km/h, %, m). Decimais com vírgula em português.
+- Unidades sempre junto ao número (°, mm, km/h, %, m). Decimais, datas e dias da semana no formato de cada idioma (3,5 mm em português; 3.5 mm em inglês).
 - Erros em linguagem comum: o que aconteceu e o que fazer. Sem código nem nome de sistema.
 - Câmeras: transmissão ao vivo do YouTube leva o selo AO VIVO. As do Windy são imagens atualizadas de tempos em tempos, e o texto diz isso, com crédito.
 - Previsão é estimativa: o rodapé lembra de seguir os avisos do INMET e da Defesa Civil em situação de risco.

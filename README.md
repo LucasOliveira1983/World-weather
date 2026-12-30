@@ -6,7 +6,7 @@
 
 Portal mundial e gratuito que mostra lado a lado as previsões dos principais institutos (ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office…) e calcula uma previsão consolidada que respeita a independência entre modelos.
 
-Na tela: o **placar dos institutos** (o número de cada um, com a bandeira do país, e se concordam), a previsão em linguagem simples, gráfico calmo, próximos dias, **mar** (ondas) no litoral, avisos de **geada e neve**, câmeras ao vivo, mapa do mundo e 174 páginas de cidade para o Google. Sem anúncios e com custo zero (`docs/CUSTOS.md`).
+Na tela: o **placar dos institutos** (o número de cada um, com a bandeira do país, e se concordam), a previsão em linguagem simples, gráfico calmo, próximos dias, **mar** (ondas) no litoral, avisos de **geada e neve**, câmeras ao vivo, mapa do mundo e 174 páginas de cidade para o Google. Em **português, inglês, espanhol, francês e chinês**. Em dezembro, [`/reveillon`](https://www.worldweather.com.br/reveillon) responde se vai chover na virada em 50 cidades. Sem anúncios e com custo zero (`docs/CUSTOS.md`).
 
 ## Estrutura
 
@@ -16,6 +16,7 @@ apps/web/        Next.js · React · TypeScript · Tailwind · ECharts
 db/migrations/   PostgreSQL 16 + PostGIS
 prototype/       protótipo estático com dados reais (abre sem backend)
 docs/            Prompt Mestre, revisão crítica, estado do projeto, custos, design system
+scripts/         no_ar.sh confere o site publicado (GitHub → Actions → No ar)
 ```
 
 ## Publicar
