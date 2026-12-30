@@ -65,7 +65,8 @@ class OpenMeteo:
             for _ in range(2):  # uma nova tentativa: falhas desse arquivo costumam ser passageiras
                 try:
                     cache.spend(self.name)
-                    r = await self.client.get(f"{settings.open_meteo_url}/data/{MODELS[m].meta_path}/static/meta.json")
+                    # alguns modelos (o ICON, do DWD) respondem com um desvio para outro servidor do Open-Meteo
+                    r = await self.client.get(f"{settings.open_meteo_url}/data/{MODELS[m].meta_path}/static/meta.json", follow_redirects=True)
                     r.raise_for_status()
                     ts = r.json().get("last_run_initialisation_time")
                     break

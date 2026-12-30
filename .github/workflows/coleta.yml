@@ -7,26 +7,27 @@ on:
   schedule:
     - cron: "12 * * * *"     # METARs, de hora em hora
     - cron: "40 8 * * *"     # previsões: uma rodada por dia (execuções das 00 UTC já disponíveis)
+    - cron: "40 11,15,20 * * *"  # previsões: só completa os pontos que a rodada das 8h40 não conseguiu (se não falta nada, termina em segundos)
     - cron: "15 7 * * *"     # verificação de ontem (04:15 em Brasília)
   workflow_dispatch:
     inputs:
       tarefa:
         description: "Tarefa"
         type: choice
-        options: [metars, forecasts, verify, models]
+        options: [metars, forecasts, verify, models, steps]
         default: metars
       extra:
-        description: "Só para models: outros caminhos a testar, separados por espaço"
+        description: "forecasts: escreva todos para coletar de novo quem já tem a previsão de hoje · models: outros caminhos a testar"
         default: ""
 
 concurrency:
-  group: coleta-${{ github.event.schedule || inputs.tarefa }}
+  group: coleta-${{ startsWith(github.event.schedule, '40 ') && 'forecasts' || github.event.schedule || inputs.tarefa }}  # duas coletas de previsão nunca correm juntas
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults: { run: { working-directory: apps/api } }
     env:
       PYTHONUNBUFFERED: "1"   # o log sai na hora: se a tarefa for interrompida, dá para ver onde parou
@@ -44,7 +45,7 @@ jobs:
         run: |
           case "${{ github.event.schedule }}" in
             "12 * * * *")   echo "task=metars" >> "$GITHUB_OUTPUT" ;;
-            "40 8 * * *")   echo "task=forecasts" >> "$GITHUB_OUTPUT" ;;
+            "40 8 * * *"|"40 11,15,20 * * *") echo "task=forecasts" >> "$GITHUB_OUTPUT" ;;
             "15 7 * * *")   echo "task=verify" >> "$GITHUB_OUTPUT" ;;
             *)              echo "task=${{ inputs.tarefa }}" >> "$GITHUB_OUTPUT" ;;
           esac
