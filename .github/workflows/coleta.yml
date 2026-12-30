@@ -13,8 +13,11 @@ on:
       tarefa:
         description: "Tarefa"
         type: choice
-        options: [metars, forecasts, verify]
+        options: [metars, forecasts, verify, models]
         default: metars
+      extra:
+        description: "Só para models: outros caminhos a testar, separados por espaço"
+        default: ""
 
 concurrency:
   group: coleta-${{ github.event.schedule || inputs.tarefa }}
@@ -26,6 +29,8 @@ jobs:
     timeout-minutes: 20
     defaults: { run: { working-directory: apps/api } }
     env:
+      PYTHONUNBUFFERED: "1"   # o log sai na hora: se a tarefa for interrompida, dá para ver onde parou
+      EXTRA: ${{ inputs.extra }}
       WW_DATABASE_URL: ${{ secrets.WW_DATABASE_URL }}
       WW_OPEN_METEO_API_KEY: ${{ secrets.WW_OPEN_METEO_API_KEY }}
       WW_NWS_USER_AGENT: "WORLD WEATHER (github.com/${{ github.repository }})"
@@ -43,4 +48,4 @@ jobs:
             "15 7 * * *")   echo "task=verify" >> "$GITHUB_OUTPUT" ;;
             *)              echo "task=${{ inputs.tarefa }}" >> "$GITHUB_OUTPUT" ;;
           esac
-      - run: python -m workers.run ${{ steps.t.outputs.task }}
+      - run: python -m workers.run ${{ steps.t.outputs.task }} $EXTRA

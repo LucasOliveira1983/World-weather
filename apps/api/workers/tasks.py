@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import psycopg
 from celery import Celery
@@ -24,7 +24,7 @@ from celery.schedules import crontab
 
 from app.connectors import AviationWeather, OpenMeteo
 from app.connectors.awc import hour_slot
-from app.registry import DEFAULT_MODELS
+from app.registry import DEFAULT_MODELS, MODELS
 from app.settings import settings
 
 celery = Celery("worldweather", broker=settings.redis_url or "redis://localhost:6379/0")
@@ -81,6 +81,20 @@ async def _ingest(batch: int = 10, pause: float = 6, retry_after: float = 65) ->
             db.commit()
         db.execute("insert into ingestion_logs(source_id, status, rows, calls) values ('open-meteo','ok',%s,%s)", (n, calls))
     print(f"{len(points) - failed} de {len(points)} pontos coletados")
+    return n
+
+
+def check_models(*paths: str) -> int:
+    """Mostra a resposta do Open-Meteo para o horário da última rodada de cada modelo (e de outros caminhos pedidos)."""
+    n = 0
+    for path in [*(m.meta_path for m in MODELS.values()), *paths]:
+        try:
+            r = httpx.get(f"{settings.open_meteo_url}/data/{path}/static/meta.json", timeout=20)
+            ts = r.json().get("last_run_initialisation_time") if r.status_code == 200 else None
+            print(f"{path}: {r.status_code} {datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else r.text[:160]!r}")
+            n += bool(ts)
+        except Exception as e:
+            print(f"{path}: {type(e).__name__} {str(e)[:160]}")
     return n
 
 
