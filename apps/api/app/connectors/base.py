@@ -8,6 +8,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol
 
+import httpx
+
+
+def http_client(read: float, connect: float = 4, tries: int = 3) -> httpx.AsyncClient:
+    """Cliente que desiste logo de uma conexão que não abre e tenta de novo. O Open-Meteo às vezes não atende na primeira
+    (30/12/2026: 11 de 24 lotes da coleta); esperar 45 segundos não adiantava, a tentativa seguinte abria na hora."""
+    return httpx.AsyncClient(timeout=httpx.Timeout(read, connect=connect), transport=httpx.AsyncHTTPTransport(retries=tries - 1))
+
 
 VARIABLES = {
     "temp": "temperature_2m",        # °C

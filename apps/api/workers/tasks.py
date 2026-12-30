@@ -24,6 +24,7 @@ from celery.schedules import crontab
 
 from app.connectors import AviationWeather, OpenMeteo
 from app.connectors.awc import hour_slot
+from app.connectors.base import http_client
 from app.registry import DEFAULT_MODELS, MODELS
 from app.settings import settings
 
@@ -70,7 +71,7 @@ async def _ingest(batch: int = 10, pause: float = 6, everything: bool = False, b
     se três lotes seguidos ficarem sem resposta ou se o tempo acabar, para aqui: a próxima execução do dia
     (outra máquina, outro endereço) continua de onde esta parou.
     """
-    om = OpenMeteo(httpx.AsyncClient(timeout=45))
+    om = OpenMeteo(http_client(45, connect=8))
     start, rows, calls, done, silent, stop = monotonic(), 0, 0, 0, 0, ""
     with psycopg.connect(settings.database_url) as db:
         points = db.execute(PENDING, (everything, len(DEFAULT_MODELS) // 2)).fetchall()

@@ -18,6 +18,7 @@ import httpx
 from ..cache import cache, round_coord
 from ..search import now_index
 from ..settings import settings
+from .base import http_client
 
 # id no Open-Meteo -> (instituto, nome, grupo de independência)
 WAVE_MODELS: dict[str, tuple[str, str, str]] = {
@@ -85,7 +86,7 @@ class Marine:
     name = "open-meteo-marine"
 
     def __init__(self, client: httpx.AsyncClient | None = None):
-        self.client = client or httpx.AsyncClient(timeout=15)
+        self.client = client or http_client(15)
 
     async def forecast(self, lat: float, lon: float, days: int = 8) -> dict:
         rlat, rlon = round_coord(lat), round_coord(lon)

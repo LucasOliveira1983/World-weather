@@ -14,7 +14,7 @@ from ..cache import cache, round_coord
 from ..langs import simplified
 from ..registry import MODELS
 from ..settings import settings
-from .base import VARIABLES, ForecastBundle, ModelForecast
+from .base import VARIABLES, ForecastBundle, ModelForecast, http_client
 
 
 def _params(extra: dict) -> dict:
@@ -62,7 +62,7 @@ class OpenMeteo:
     name = "open-meteo"
 
     def __init__(self, client: httpx.AsyncClient | None = None):
-        self.client = client or httpx.AsyncClient(timeout=15)
+        self.client = client or http_client(15)
 
     async def run_times(self, models: list[str]) -> dict[str, str | None]:
         out: dict[str, str | None] = {}
