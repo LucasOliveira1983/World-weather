@@ -120,14 +120,39 @@
   --color-frost: var(--ww-frost);
   --color-hot: var(--ww-hot);
 
-  /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. */
-  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Títulos e números: alternativa gratuita à Gilroy. Texto e interface: Roboto. (As listas estão logo abaixo.) */
+  --font-display: var(--ww-font-display);
+  --font-sans: var(--ww-font-sans);
   --shadow-card: var(--ww-shadow-card);
 }
 
+:root {
+  --ww-font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "WW Titulo Provisorio", system-ui, sans-serif;
+  --ww-font-sans: "Roboto", "WW Texto Provisorio", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* Letras provisórias: a Arial do aparelho, esticada para ocupar o mesmo espaço da letra definitiva.
+   Aparecem só enquanto a definitiva não chega; assim as linhas quebram no mesmo lugar e a página não pula. */
+@font-face { font-family: "WW Texto Provisorio"; font-weight: 400; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 99.8%; ascent-override: 93%; descent-override: 24.5%; line-gap-override: 0%; }
+@font-face { font-family: "WW Texto Provisorio"; font-weight: 500; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 100.8%; ascent-override: 92.1%; descent-override: 24.2%; line-gap-override: 0%; }
+@font-face { font-family: "WW Texto Provisorio"; font-weight: 600 700; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); size-adjust: 94.2%; ascent-override: 98.5%; descent-override: 25.9%; line-gap-override: 0%; }
+@font-face { font-family: "WW Titulo Provisorio"; font-weight: 600 800; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); size-adjust: 101.5%; ascent-override: 102.3%; descent-override: 21.9%; line-gap-override: 0%; }
+/* Chinês: números e letras latinas continuam na letra da marca; os ideogramas usam a do aparelho (uma letra chinesa
+   para baixar pesa vários MB). As aspas, o travessão e as reticências também: na letra latina ficam estreitas demais. */
+@font-face {
+  font-family: "WW Zh Pontos";
+  src: local("PingFangSC-Regular"), local("PingFang SC"), local("Microsoft YaHei"), local("NotoSansSC-Regular"), local("Noto Sans SC"), local("NotoSansCJKsc-Regular"), local("Noto Sans CJK SC");
+  unicode-range: U+2014, U+2018-201D, U+2026;
+}
+:root:lang(zh) {
+  --ww-zh: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --ww-font-display: "WW Zh Pontos", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", var(--ww-zh);
+  --ww-font-sans: "WW Zh Pontos", "Roboto", var(--ww-zh);
+}
+/* Letras chinesas não se apertam; o nome do site (lang="en") continua igual em todos os idiomas */
+.tracking-tight:lang(zh) { letter-spacing: normal; }
+
 html { background: var(--ww-bg); }
-body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { font-family: var(--ww-font-sans); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--ww-primary); outline-offset: 2px; }
 /* Mãozinha em tudo o que se clica */
 button:not(:disabled), summary, select, label:has(input) { cursor: pointer; }

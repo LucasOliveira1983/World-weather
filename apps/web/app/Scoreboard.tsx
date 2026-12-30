@@ -7,14 +7,11 @@ import type { Compare, Inmet } from "@/lib/api";
 import type { Day } from "@/lib/consensus";
 import { dayShort, deg, num, whole } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
-import { SKY_WORD, SKY_WORD_NIGHT, cluster, daySky, isUncertain, perModelDay, rainWord } from "@/lib/outlook";
+import { cluster, daySky, isUncertain, perModelDay, rainWord } from "@/lib/outlook";
+import { say, scoreLine, scoreWide } from "@/lib/say";
 import { UncertainTag } from "./Outlook";
 
 const FLAG: Record<string, string> = { ECMWF: "eu", NOAA: "us", DWD: "de", "Météo-France": "fr", JMA: "jp", ECCC: "ca", "UK Met Office": "gb", INMET: "br" };
-const COUNTRY: Record<Lang, Record<string, string>> = {
-  pt: { eu: "Europa", us: "EUA", de: "Alemanha", fr: "França", jp: "Japão", ca: "Canadá", gb: "Reino Unido", br: "Brasil" },
-  en: { eu: "Europe", us: "USA", de: "Germany", fr: "France", jp: "Japan", ca: "Canada", gb: "UK", br: "Brazil" },
-};
 
 /**
  * Faixa de boas-vindas: só na primeira visita; fechada, não volta.
@@ -29,7 +26,7 @@ export function Welcome({ t, onHow }: { t: Dict; onHow: () => void }) {
     <div role="note" className="welcome mb-5 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-ink">
       <Globe size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
       <p className="text-sm leading-relaxed sm:text-base">
-        {t.s.welcome}{" "}
+        {t.s.welcome}{t.gap}
         <button type="button" onClick={onHow} className="-my-1 inline-flex min-h-8 items-center whitespace-nowrap font-semibold text-primary underline underline-offset-4">{t.s.howLink}</button>
       </p>
       <button type="button" onClick={close} aria-label={t.s.closeWelcome} className="-mr-2 -mt-1 ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink">
@@ -51,7 +48,7 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
   if (d && !opts.includes(d)) opts.push(d); // dia escolhido lá embaixo, além dos 4 primeiros
   if (!d?.tmax) return null;
   const inst = new Map(view.models.map((m) => [m.id, m.institute]));
-  const items = perModelDay(view, d.date, enabled, lang).flatMap((m) =>
+  const items = perModelDay(view, d.date, enabled, t).flatMap((m) =>
     m.tmax == null ? [] : [{ label: m.label, flag: FLAG[inst.get(m.id) ?? ""] ?? "eu", v: whole(m.tmax) }]);
   const inm = inmet?.days.find((x) => x.date === d.date);
   if (inm?.tmax != null) items.push({ label: "INMET", flag: "br", v: whole(inm.tmax) });
@@ -61,22 +58,21 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
   const name = (o: Day) => { const k = days.indexOf(o); return k === 0 ? t.today : k === 1 ? t.s.tomorrow : dayShort(o.date, lang); };
   const sky = daySky(d), dry = rainWord(d.rain) === "none" && (sky === "clear" || sky === "partly" || sky === "cloudy");
   // hoje, depois das 18h, já não há sol para prometer
-  const words = d === days[0] && hour >= 18 ? SKY_WORD_NIGHT[lang] : SKY_WORD[lang];
-  const skyText = `${words[sky]}${dry ? (lang === "pt" ? " e sem chuva" : ", no rain") : ""}`;
+  const words = d === days[0] && hour >= 18 ? t.s.skyWordNight : t.s.skyWord;
   return (
     <section id="placar-dia" className="mt-6 scroll-mt-4" aria-labelledby="placar">
       {/* trocar o dia muda o título e a frase: leitores de tela avisam sozinhos */}
       <div aria-live="polite">
-        <h2 id="placar" data-focus className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{name(d)}: {deg(d.tmax.value, lang)}, {skyText}</h2>
+        <h2 id="placar" data-focus className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{say(t, t.s.verdict[dry ? 1 : 0], { day: name(d), max: deg(d.tmax.value, lang), sky: words[sky] })}</h2>
         {uncertain ? (
           <p className="mt-1 text-base text-muted">
-            <UncertainTag t={t} /> {t.s.scoreWide(num(Math.min(...vs), lang), num(Math.max(...vs), lang), inside, items.length, num(c.lo, lang), num(c.hi, lang))}
+            <UncertainTag t={t} />{" "}{scoreWide(t, num(Math.min(...vs), lang), num(Math.max(...vs), lang), inside, items.length, num(c.lo, lang), num(c.hi, lang))}
           </p>
         ) : (
           <p className="mt-1 text-base text-muted">
-            {t.s.scoreLine(inside, items.length, num(c.lo, lang), num(c.hi, lang))}
-            {c.above.length > 0 && <> {t.s.scoreHot(c.above.length)}</>}
-            {c.below.length > 0 && <> {t.s.scoreCold(c.below.length)}</>}
+            {scoreLine(t, inside, items.length, num(c.lo, lang), num(c.hi, lang))}
+            {c.above.length > 0 && t.gap + say(t, t.s.scoreHot, { k: c.above.length })}
+            {c.below.length > 0 && t.gap + say(t, t.s.scoreCold, { k: c.below.length })}
           </p>
         )}
       </div>
@@ -97,7 +93,7 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
                 <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/flags/${it.flag}.svg`} alt="" width={18} height={13} className="h-[13px] w-[18px] rounded-[2px] object-cover shadow-[0_0_0_0.5px_rgba(0,0,0,0.2)]" />
-                  {COUNTRY[lang][it.flag]}
+                  {t.s.country[it.flag]}
                 </p>
                 <p className="mt-0.5 text-sm font-semibold leading-tight sm:mt-1 sm:truncate">{it.label}</p>
               </div>
@@ -110,7 +106,8 @@ export function Scoreboard({ t, lang, view, days, enabled, inmet, selected, onPi
           );
         })}
       </ul>
-      {inm?.summary && <p className="mt-3 text-sm"><span className="font-semibold">{t.inmetName}:</span> <span lang="pt-BR">{inm.summary}</span></p>}
+      {/* o texto do INMET só existe em português: nos outros idiomas ficam os números dele, no cartão */}
+      {lang === "pt" && inm?.summary && <p className="mt-3 text-sm"><span className="font-semibold">{t.inmetName}:</span> {inm.summary}</p>}
       <p className="mt-3 flex items-start gap-1.5 text-sm text-muted"><Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{t.s.promise}</p>
     </section>
   );

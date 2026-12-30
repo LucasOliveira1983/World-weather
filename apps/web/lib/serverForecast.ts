@@ -1,25 +1,47 @@
 // Previsão buscada no servidor para as páginas de cidade (o Google lê o texto já pronto, sem JavaScript).
-import type { Compare } from "./api";
-import { dailySummary, type Day } from "./consensus";
+import { unstable_cache } from "next/cache";
+import type { Compare, Consolidated } from "./api";
+import { dailySummary } from "./consensus";
+import type { Lang } from "./lang";
 
-const API = process.env.API_URL ?? "http://localhost:8000";
-/** As páginas de cidade são refeitas a cada 6 h: suficiente para o Google e leve para a cota do Open-Meteo. */
-export const CITY_REVALIDATE = 21600;
+const API = process.env.API_URL ?? "http://localhost:8000", HOUR = 3600;
 
-export interface CityForecast { days: Day[]; timezone: string; models: number; groups: number }
+/** Só o que o resumo escreve: cada página guardada conta na cota grátis da Vercel (200 mil gravações de 8 KB por mês). */
+export interface SummaryDay {
+  date: string;
+  tmax: Pick<Consolidated, "value" | "agreement"> | null; tmin: Pick<Consolidated, "value" | "agreement"> | null;
+  rain: Pick<Consolidated, "value" | "rain_prob"> | null; wind: Pick<Consolidated, "value"> | null;
+}
+export interface CityForecast { days: SummaryDay[]; groups: number }
 
-export async function cityForecast(lat: number, lon: number): Promise<CityForecast | null> {
+async function compute(lat: number, lon: number): Promise<CityForecast> {
+  // Mesma chamada que o navegador faz para esta cidade: aproveita o cache da API.
+  const r = await fetch(`${API}/v1/forecast/compare?lat=${lat}&lon=${lon}&mode=consensus&days=15`, { cache: "no-store" });
+  if (!r.ok) throw new Error(`previsão indisponível (${r.status})`);
+  const d = (await r.json()) as Compare, n = (x: number) => +x.toFixed(2);
+  return {
+    days: dailySummary(d.times, d.models, "consensus", () => true).slice(0, 7).map((x) => ({
+      date: x.date,
+      tmax: x.tmax && { value: n(x.tmax.value), agreement: n(x.tmax.agreement) }, tmin: x.tmin && { value: n(x.tmin.value), agreement: n(x.tmin.agreement) },
+      rain: x.rain && { value: n(x.rain.value), rain_prob: x.rain.rain_prob }, wind: x.wind && { value: n(x.wind.value) },
+    })),
+    groups: new Set(d.models.map((m) => m.group)).size,
+  };
+}
+
+// Os cinco idiomas dividem a mesma previsão guardada. A página em português é refeita no máximo a cada 12 h e as outras
+// a cada 24 h (os números ao vivo substituem estes assim que a página abre). Mesmo com as 870 páginas visitadas todo dia,
+// são cerca de 157 mil gravações por mês: cabe na cota grátis.
+const every12h = unstable_cache(compute, ["city-forecast"], { revalidate: 12 * HOUR });
+const every24h = unstable_cache(compute, ["city-forecast"], { revalidate: 24 * HOUR });
+/** Sem previsão agora, a página sai só com o texto e os links, e tenta de novo em 10 minutos (sem isto ficaria assim até a próxima publicação). */
+const retrySoon = unstable_cache(async () => Date.now(), ["city-retry"], { revalidate: 600 });
+
+export async function cityForecast(lat: number, lon: number, lang: Lang): Promise<CityForecast | null> {
   try {
-    // Mesma chamada que o navegador faz para esta cidade: aproveita o cache da API.
-    const r = await fetch(`${API}/v1/forecast/compare?lat=${lat}&lon=${lon}&mode=consensus&days=15`,
-      { next: { revalidate: CITY_REVALIDATE } });
-    if (!r.ok) return null;
-    const d = (await r.json()) as Compare;
-    return {
-      days: dailySummary(d.times, d.models, "consensus", () => true).slice(0, 7),
-      timezone: d.location.timezone, models: d.models.length, groups: new Set(d.models.map((m) => m.group)).size,
-    };
+    return await (lang === "pt" ? every12h : every24h)(lat, lon);
   } catch {
-    return null; // sem previsão agora: a página sai só com o texto e os links, e o app carrega no navegador
+    await retrySoon().catch(() => null);
+    return null;
   }
 }

@@ -3,7 +3,9 @@
 import type { Compare, Consolidated, Marine, ModelSeries, Mode, Series } from "./api";
 import { consolidate, type Day } from "./consensus";
 import { num } from "./format";
-import type { Lang } from "./i18n";
+import type { Dict } from "./i18n";
+import type { Lang } from "./lang";
+import { say } from "./say";
 
 export type Sky = "clear" | "partly" | "cloudy" | "showers" | "rain" | "snow";
 export type PeriodKey = "dawn" | "morning" | "afternoon" | "evening";
@@ -155,14 +157,14 @@ export function confidence(days: Day[], periods: Period[]): Level | null {
 
 export interface ModelDay { id: string; label: string; tmax: number | null; tmin: number | null; rain: number | null }
 /** Máxima, mínima e chuva do dia em cada modelo ligado: os números do placar. */
-export function perModelDay(data: Compare, date: string, enabled: (id: string) => boolean, lang: Lang): ModelDay[] {
+export function perModelDay(data: Compare, date: string, enabled: (id: string) => boolean, t: Dict): ModelDay[] {
   const idx = data.times.flatMap((t, i) => (t.startsWith(date) ? [i] : []));
   return data.models.filter((m) => enabled(m.id)).map((m) => {
-    const t = idx.map((i) => m.values.temp?.[i]).filter((x): x is number => x != null);
+    const temps = idx.map((i) => m.values.temp?.[i]).filter((x): x is number => x != null);
     const r = idx.map((i) => m.values.rain?.[i]).filter((x): x is number => x != null);
     const ok = (xs: number[]) => xs.length >= idx.length * 0.75;
-    return { id: m.id, label: m.kind === "ai" ? `${m.institute} ${lang === "pt" ? "IA" : "AI"}` : m.institute,
-      tmax: ok(t) ? Math.max(...t) : null, tmin: ok(t) ? Math.min(...t) : null, rain: ok(r) ? sum(r) : null };
+    return { id: m.id, label: m.kind === "ai" ? `${m.institute} ${t.aiTag}` : m.institute,
+      tmax: ok(temps) ? Math.max(...temps) : null, tmin: ok(temps) ? Math.min(...temps) : null, rain: ok(r) ? sum(r) : null };
   });
 }
 
@@ -179,41 +181,21 @@ export function cluster<T extends { v: number }>(items: T[]) {
 
 /* ---------------- Frase-resumo ---------------- */
 
-const FEEL = {
-  pt: (t: number) => (t >= 32 ? "Dia muito quente" : t >= 27 ? "Dia quente" : t >= 20 ? "Temperatura agradável" : t >= 13 ? "Dia fresco" : t >= 5 ? "Dia frio" : "Muito frio"),
-  en: (t: number) => (t >= 32 ? "A very hot day" : t >= 27 ? "A hot day" : t >= 20 ? "Pleasant temperatures" : t >= 13 ? "A cool day" : t >= 5 ? "A cold day" : "Very cold"),
-};
-export const WHEN = {
-  pt: { dawn: "de madrugada", morning: "pela manhã", afternoon: "à tarde", evening: "à noite" },
-  en: { dawn: "overnight", morning: "in the morning", afternoon: "in the afternoon", evening: "in the evening" },
-};
-export const SKY_WORD = {
-  pt: { clear: "sol", partly: "sol entre nuvens", cloudy: "céu nublado", showers: "pode chover", rain: "chuva", snow: "neve" },
-  en: { clear: "sunny", partly: "sun and clouds", cloudy: "cloudy", showers: "chance of showers", rain: "rain", snow: "snow" },
-};
-/** À noite não há sol: usado para o resto de hoje depois das 18h. */
-export const SKY_WORD_NIGHT = {
-  pt: { ...SKY_WORD.pt, clear: "céu limpo", partly: "algumas nuvens" },
-  en: { ...SKY_WORD.en, clear: "clear skies", partly: "some clouds" },
-};
+/** A palavra do dia pela máxima: "Dia quente", "Dia fresco"… */
+const feelOf = (max: number): keyof Dict["head"]["feel"] => (max >= 32 ? "veryHot" : max >= 27 ? "hot" : max >= 20 ? "mild" : max >= 13 ? "cool" : max >= 5 ? "cold" : "veryCold");
 
-export function headline(days: Day[], periods: Period[], lang: Lang, tomorrow = true): string {
-  const n = (x: number | undefined) => num(x, lang);
-  const parts: string[] = [];
-  const d0 = days[0], d1 = days[1];
-  if (d0?.tmax) parts.push(lang === "pt" ? `${FEEL.pt(d0.tmax.value)}, máxima de ${n(d0.tmax.value)}°.` : `${FEEL.en(d0.tmax.value)}, high of ${n(d0.tmax.value)}°.`);
-  const wet = periods.find((p) => (p.rain?.rain_prob ?? 0) >= LIKELY), maybe = periods.find((p) => (p.rain?.rain_prob ?? 0) >= MAYBE);
-  const snowy = periods.find((p) => (p.snow?.rain_prob ?? 0) >= LIKELY);
-  const when = (p: Period) => `${!p.today ? (lang === "pt" ? "amanhã " : "tomorrow ") : ""}${WHEN[lang][p.key]}`;
-  if (snowy) parts.push(lang === "pt" ? `Neve provável ${when(snowy)}.` : `Snow likely ${when(snowy)}.`);
-  else if (wet) parts.push(lang === "pt" ? `Chuva provável ${when(wet)}.` : `Rain likely ${when(wet)}.`);
-  else if (maybe) parts.push(lang === "pt" ? `Pode chover um pouco ${when(maybe)}.` : `A little rain is possible ${when(maybe)}.`);
-  else if (periods.length) parts.push(lang === "pt" ? "Sem chuva nas próximas horas." : "No rain in the next few hours.");
-  if (tomorrow && d1?.tmax && d1.tmin) {  // sem repetir o que o placar já diz
-    const s = SKY_WORD[lang][daySky(d1)];
-    parts.push(lang === "pt" ? `Amanhã: ${s}, de ${n(d1.tmin.value)}° a ${n(d1.tmax.value)}°.` : `Tomorrow: ${s}, ${n(d1.tmin.value)}° to ${n(d1.tmax.value)}°.`);
-  }
-  return parts.join(" ");
+/** Duas frases: como será o dia e o que esperar de chuva ou neve nas próximas horas. O amanhã quem diz é o placar. */
+export function headline(days: Day[], periods: Period[], t: Dict, lang: Lang): string {
+  const h = t.head, parts: string[] = [], max = days[0]?.tmax?.value;
+  if (max != null) parts.push(say(t, h.day, { feel: h.feel[feelOf(max)], max: `${num(max, lang)}°` }));
+  const first = (f: (p: Period) => number | null | undefined, limit: number) => periods.find((p) => (f(p) ?? 0) >= limit);
+  const when = (p: Period) => (p.today ? h.when : h.whenTomorrow)[p.key];
+  const snowy = first((p) => p.snow?.rain_prob, LIKELY), wet = first((p) => p.rain?.rain_prob, LIKELY), maybe = first((p) => p.rain?.rain_prob, MAYBE);
+  if (snowy) parts.push(say(t, h.snow, { when: when(snowy) }));
+  else if (wet) parts.push(say(t, h.rain, { when: when(wet) }));
+  else if (maybe) parts.push(say(t, h.maybe, { when: when(maybe) }));
+  else if (periods.length) parts.push(h.dry);
+  return parts.join(t.gap);
 }
 
 /* ---------------- Mar ---------------- */
@@ -226,11 +208,8 @@ function circMean(ds: number[]) {
   const x = avg(ds.map((d) => Math.cos((d * Math.PI) / 180))), y = avg(ds.map((d) => Math.sin((d * Math.PI) / 180)));
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
-const COMPASS = {
-  pt: ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"],
-  en: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"],
-};
-export const compass = (deg: number, lang: Lang) => COMPASS[lang][Math.round(deg / 45) % 8];
+/** De onde vêm as ondas, em palavras: "do sudeste", "del sureste". */
+export const compass = (deg: number, t: Dict) => t.s.from[Math.round(deg / 45) % 8];
 
 export interface SeaNow { wave: Consolidated; period: number | null; dir: number | null }
 export interface SeaDay { date: string; wave: Consolidated; perModel: { label: string; v: number }[] }

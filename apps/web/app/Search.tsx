@@ -3,9 +3,10 @@
 import { Crosshair, LocateFixed, MapPin, Plane, Search as SearchIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { geocode, type Place } from "@/lib/api";
-import { countryName } from "@/lib/format";
+import { localize } from "@/lib/cities";
 import { placeFromCoords } from "@/lib/geo";
 import type { Dict, Lang } from "@/lib/i18n";
+import { subtitle } from "@/lib/place";
 
 const RECENT_KEY = "ww-recent";
 
@@ -19,14 +20,6 @@ function saveRecent(p: Place) {
   } catch { /* navegador sem armazenamento: segue sem recentes */ }
 }
 
-export function subtitle(p: Place, t: Dict, lang: Lang = "pt"): string {
-  // Nas páginas de cidade o país vem em português; em inglês, sai da sigla.
-  if (lang === "en" && p.kind === "city" && p.country_code && (p.country || p.sub)) return [p.admin1, countryName(p.country_code, lang)].filter(Boolean).join(", ");
-  if (p.kind === "airport") return [p.iata ?? p.icao, p.admin1, countryName(p.country_code, lang)].filter(Boolean).join(" · ");
-  if (p.sub) return p.sub;
-  return [p.admin1, p.country].filter(Boolean).join(", ");
-}
-
 const KIND_ICON = { city: MapPin, airport: Plane, coordinate: Crosshair, gps: LocateFixed } as const;
 
 export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPick: (p: Place) => void }) {
@@ -36,13 +29,15 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
   const [active, setActive] = useState(-1);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [composing, setComposing] = useState(false); // chinês: letras ainda virando ideograma no teclado
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
   const showingRecent = q.trim().length < 2;
   const showList = open && (items.length > 0 || !!status);
 
   useEffect(() => {
-    if (showingRecent) { setItems(loadRecent()); setActive(-1); setStatus(null); return; }
+    if (composing) return;
+    if (showingRecent) { setItems(loadRecent().map((p) => localize(p, lang))); setActive(-1); setStatus(null); return; }
     let live = true;
     const id = setTimeout(() => {
       geocode(q, lang)
@@ -50,7 +45,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
         .catch(() => { if (live) { setItems([]); setStatus(t.searchFail); } });
     }, 250);
     return () => { live = false; clearTimeout(id); };
-  }, [q, lang, showingRecent, t.noResults, t.searchFail]);
+  }, [q, lang, showingRecent, composing, t.noResults, t.searchFail]);
 
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -82,6 +77,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
   }
 
   function onKey(e: React.KeyboardEvent) {
+    if (e.nativeEvent.isComposing) return; // o Enter que confirma o ideograma não escolhe a cidade
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, items.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     else if (e.key === "Enter" && open && items.length) { e.preventDefault(); pick(items[Math.max(active, 0)]); }
@@ -94,6 +90,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
       <SearchIcon size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
       <input
         value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
+        onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
         placeholder={t.search} aria-label={t.search} role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list" autoComplete="off" enterKeyHint="search"
         aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
         className="h-11 w-full min-w-0 text-ellipsis rounded-lg border border-line-strong bg-surface pl-10 pr-4 text-base text-ink placeholder:text-muted"
@@ -119,7 +116,7 @@ export default function Search({ t, lang, onPick }: { t: Dict; lang: Lang; onPic
                     </span>); })()}
                   <span className="min-w-0">
                     <span className="block truncate">{p.name}</span>
-                    <small className="block truncate text-muted">{subtitle(p, t, lang)}</small>
+                    <small className="block truncate text-muted">{subtitle(p, lang)}</small>
                   </span>
               </li>
             ))}

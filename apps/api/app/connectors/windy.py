@@ -88,10 +88,15 @@ class WindyWebcams:
         if hit is not None:
             return hit
         cache.spend(self.name, budget=5000)
-        r = await self.client.get(settings.windy_url, headers={"x-windy-api-key": settings.windy_api_key or ""}, params={
-            "nearby": f"{lat},{lon},{radius_km}", "limit": limit, "lang": lang,
-            "include": "images,location,player,urls",
-        })
+        async def ask(lang: str) -> httpx.Response:
+            return await self.client.get(settings.windy_url, headers={"x-windy-api-key": settings.windy_api_key or ""}, params={
+                "nearby": f"{lat},{lon},{radius_km}", "limit": limit, "lang": lang,
+                "include": "images,location,player,urls",
+            })
+
+        r = await ask(lang)
+        if r.status_code in (400, 422) and lang != "en":  # idioma que o Windy não conhece: os nomes vêm em inglês
+            r = await ask("en")
         r.raise_for_status()
         cams = parse_webcams(r.json(), lat, lon)
         cache.set(key, cams, 300)  # 5 min: os tokens das imagens valem 10

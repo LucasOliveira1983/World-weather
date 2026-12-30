@@ -1,7 +1,10 @@
-"""Gera apps/web/lib/cities.json: as cidades que ganham página própria de previsão (SEO).
+"""Gera apps/web/lib/cities.json (as cidades que ganham página própria de previsão) e apps/web/lib/places.json
+(nomes de países em cinco idiomas e dos estados do Brasil em chinês).
 
-Fonte: as cidades brasileiras do mapa (app/data/cidades_br.json) e as capitais das câmeras
-(app/capitals.py). Endereço de cada página: /previsao/<slug>, por exemplo santos-sp ou londres-reino-unido.
+Fonte: as cidades brasileiras do mapa (app/data/cidades_br.json), as capitais das câmeras (app/capitals.py) e os
+nomes em inglês, espanhol, francês e chinês (app/data/nomes.json). Endereço de cada página em português:
+/previsao/<slug>, por exemplo santos-sp ou londres-reino-unido; nos outros idiomas o site monta o slug com o nome
+traduzido (/en/forecast/london-united-kingdom).
 Rodar de novo quando uma das listas mudar:  python scripts/build_city_pages.py
 """
 import json
@@ -46,21 +49,6 @@ STATES = {
     "RS": "Rio Grande do Sul", "RO": "Rondônia", "RR": "Roraima", "SC": "Santa Catarina", "SP": "São Paulo",
     "SE": "Sergipe", "TO": "Tocantins",
 }
-COUNTRY = {
-    "AR": "Argentina", "CL": "Chile", "PE": "Peru", "CO": "Colômbia", "UY": "Uruguai", "PY": "Paraguai",
-    "BO": "Bolívia", "EC": "Equador", "VE": "Venezuela", "MX": "México", "US": "Estados Unidos", "CA": "Canadá",
-    "CU": "Cuba", "PA": "Panamá", "GB": "Reino Unido", "FR": "França", "ES": "Espanha", "PT": "Portugal",
-    "IT": "Itália", "DE": "Alemanha", "NL": "Países Baixos", "BE": "Bélgica", "AT": "Áustria", "CZ": "Tchéquia",
-    "PL": "Polônia", "GR": "Grécia", "IE": "Irlanda", "SE": "Suécia", "NO": "Noruega", "DK": "Dinamarca",
-    "FI": "Finlândia", "CH": "Suíça", "HU": "Hungria", "RU": "Rússia", "UA": "Ucrânia", "IS": "Islândia",
-    "JP": "Japão", "KR": "Coreia do Sul", "CN": "China", "TW": "Taiwan", "IN": "Índia", "TH": "Tailândia",
-    "SG": "Singapura", "ID": "Indonésia", "PH": "Filipinas", "MY": "Malásia", "VN": "Vietnã", "AU": "Austrália",
-    "NZ": "Nova Zelândia", "EG": "Egito", "ZA": "África do Sul", "KE": "Quênia", "AO": "Angola", "MZ": "Moçambique",
-    "MA": "Marrocos", "SN": "Senegal", "SA": "Arábia Saudita", "AE": "Emirados Árabes Unidos", "QA": "Catar",
-    "TR": "Turquia",
-}
-
-
 def slugify(s: str) -> str:
     s = "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
@@ -68,25 +56,29 @@ def slugify(s: str) -> str:
 
 def main() -> None:
     br = json.loads((ROOT / "app" / "data" / "cidades_br.json").read_text(encoding="utf-8"))
+    names = json.loads((ROOT / "app" / "data" / "nomes.json").read_text(encoding="utf-8"))
     out = []
     for c in br["cities"]:
         uf = UF[c["name"]]
-        out.append({"slug": f"{slugify(c['name'])}-{uf.lower()}", "name": c["name"], "uf": uf, "admin1": STATES[uf],
-                    "country": "Brasil", "cc": "BR", "lat": c["lat"], "lon": c["lon"], "tz": c["tz"],
+        out.append({"slug": f"{slugify(c['name'])}-{uf.lower()}", "name": c["name"], **names["brasil"][c["name"]],
+                    "uf": uf, "admin1": STATES[uf], "cc": "BR", "lat": c["lat"], "lon": c["lon"],
                     "capital": c["reason"] == "capital", "region": "brasil"})
     for cap in CAPITALS:
         if cap.cc == "BR":
             next(o for o in out if o["name"] == cap.pt)["capital_id"] = cap.id
             continue
-        country = COUNTRY[cap.cc]
+        country = names["paises"][cap.cc][0]
         slug = slugify(cap.pt) if slugify(cap.pt) == slugify(country) else f"{slugify(cap.pt)}-{slugify(country)}"
-        out.append({"slug": slug, "name": cap.pt, **({"name_en": cap.en} if cap.en != cap.pt else {}), "uf": None, "admin1": None, "country": country, "cc": cap.cc,
-                    "lat": cap.lat, "lon": cap.lon, "tz": None, "capital": True, "region": cap.region, "capital_id": cap.id})
-    slugs = [o["slug"] for o in out]
-    assert len(slugs) == len(set(slugs)), "slug repetido"
-    dest = ROOT.parent / "web" / "lib" / "cities.json"
-    dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(len(out), "cidades →", dest)
+        out.append({"slug": slug, "name": cap.pt, **names["capitais"][cap.id], "uf": None, "admin1": None, "cc": cap.cc,
+                    "lat": cap.lat, "lon": cap.lon, "capital": True, "region": cap.region, "capital_id": cap.id})
+    for key in ("slug", "gid"):
+        vals = [o[key] for o in out]
+        assert len(vals) == len(set(vals)), f"{key} repetido"
+    lib = ROOT.parent / "web" / "lib"
+    save = lambda f, d: (lib / f).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")  # noqa: E731
+    save("cities.json", out)
+    save("places.json", {"countries": names["paises"], "states_zh": names["estados_zh"]})
+    print(len(out), "cidades e", len(names["paises"]), "países →", lib)
 
 
 if __name__ == "__main__":

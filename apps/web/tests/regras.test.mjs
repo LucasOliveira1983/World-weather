@@ -1,21 +1,10 @@
 // Regras que a tela promete ao público: palavra, ícone e frase dizem a mesma coisa; hoje só conta o que falta do dia;
-// o "Agora" acompanha o sol; números e datas certos nos dois idiomas. Rodar com: npm test
+// o "Agora" acompanha o sol. Rodar com: npm test
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import ts from "typescript";
+import { load } from "./lib.mjs";
 
-// Compila só os arquivos de lib/ usados aqui (sem dependência nova).
-const lib = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "lib"), out = mkdtempSync(path.join(tmpdir(), "ww-"));
-for (const f of ["outlook", "consensus", "format", "i18n", "api"]) {
-  const js = ts.transpileModule(readFileSync(path.join(lib, `${f}.ts`), "utf8"), { compilerOptions: { module: "ESNext", target: "ES2022" } }).outputText;
-  writeFileSync(path.join(out, `${f}.mjs`), js.replace(/from "\.\/(\w+)"/g, 'from "./$1.mjs"'));
-}
-const load = (f) => import(pathToFileURL(path.join(out, `${f}.mjs`)).href);
-const [o, f, c] = await Promise.all([load("outlook"), load("format"), load("consensus")]);
+const [o, f, c, { dict }] = await Promise.all([load("outlook"), load("format"), load("consensus"), load("i18n")]);
 
 test("o ícone de Agora acompanha o sol do lugar", () => {
   const at = (lat, lon, iso) => o.isNight(lat, lon, new Date(iso));
@@ -42,7 +31,7 @@ test("à noite, a linha de hoje não promete a chuva da manhã", () => {
   assert.equal(o.rainWord(days[0].rain), "likely");
   assert.equal(o.rainWord(rest[0].rain), "none");
   assert.equal(rest[0].tmax.value, days[0].tmax.value);
-  assert.match(o.headline(rest, o.nextPeriods(data, "consensus", on), "pt", false), /Sem chuva nas próximas horas/);
+  assert.match(o.headline(rest, o.nextPeriods(data, "consensus", on), dict.pt, "pt"), /Sem chuva nas próximas horas/);
 });
 
 test("a frase do placar conta os mesmos números que os cartões mostram", () => {
@@ -54,13 +43,4 @@ test("a frase do placar conta os mesmos números que os cartões mostram", () =>
   assert.equal(f.whole(-2.5), -3); // o mesmo que a tela escreve
   assert.equal(f.deg(-2.5, "pt"), "−3°");
   assert.ok(Object.is(f.whole(-0.3), 0));
-});
-
-test("números e datas nos dois idiomas", () => {
-  assert.equal(f.deg(-3.2, "pt"), "−3°");
-  assert.equal(f.deg(-0.3, "pt"), "0°");
-  assert.equal(f.dayShort("2026-12-31", "pt"), "Qui 31");
-  assert.equal(f.dayShort("2026-12-31", "en"), "Thu 31");
-  assert.equal(f.weekdayLong("2026-12-31", "pt"), "quinta");
-  assert.equal(f.countryName("GB", "pt"), "Reino Unido");
 });

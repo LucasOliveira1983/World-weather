@@ -5,6 +5,7 @@ Endpoints do MVP:
   GET /v1/models               catálogo de modelos com grupo de independência
   GET /v1/sources              fontes, licenças e condições de uso
   GET /v1/geocode?q=           busca global: cidade, aeroporto (ICAO/IATA) ou coordenada
+  GET /v1/place?id=            um lugar pelo número da GeoNames, com o nome no idioma pedido
   GET /v1/nearby?lat&lon       aeroporto mais próximo de uma posição de GPS
   GET /v1/forecast/compare     previsões por modelo + consolidado no mesmo payload
   GET /v1/observations/latest  METAR mais recente perto de um ponto
@@ -28,6 +29,7 @@ from .connectors.youtube import YouTubeLive
 from .connectors.inmet import INMET
 from .connectors.marine import Marine
 from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
+from .langs import Lang, search_lang
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
 from .settings import settings
@@ -64,7 +66,7 @@ def sources():
 
 
 @app.get("/v1/geocode")
-async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt", "en"] = "pt"):
+async def geocode(q: str = Query(min_length=2, max_length=80), lang: Lang = "pt"):
     """Busca unificada: coordenada, aeroporto (ICAO/IATA ou nome) e cidade."""
     coord = parse_coordinates(q)
     if coord:
@@ -74,7 +76,7 @@ async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt
         raise HTTPException(422, "coordenada fora do intervalo")
     airports = search_airports(q, limit=5 if looks_like_code(q) else 3)
     try:
-        cities = [{"kind": "city", **c} for c in await openmeteo.geocode(q, lang)]
+        cities = [{"kind": "city", **c} for c in await openmeteo.geocode(q, search_lang(q, lang))]
     except BudgetExceeded as e:
         if not airports:
             raise HTTPException(503, str(e))
@@ -92,7 +94,7 @@ async def geocode(q: str = Query(min_length=2, max_length=80), lang: Literal["pt
 
 @app.get("/v1/nearby")
 async def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-                 lang: Literal["pt", "en"] = "pt"):
+                 lang: Lang = "pt"):
     """Contexto para uma posição de GPS: cidade (até 40 km) e aeroporto (até 60 km) mais próximos.
 
     A cidade vem da GeoNames (nome sem acento) e é traduzida pelo geocodificador, que devolve
@@ -105,10 +107,36 @@ async def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, 
                     if c.get("country_code") == city["country_code"]]
             near = min(hits, key=lambda c: (c["lat"] - city["lat"]) ** 2 + (c["lon"] - city["lon"]) ** 2, default=None)
             if near and abs(near["lat"] - city["lat"]) < 0.3 and abs(near["lon"] - city["lon"]) < 0.3:
-                city.update(name=near["name"], admin1=near.get("admin1"), country=near.get("country"))
+                city.update(name=near["name"], admin1=near.get("admin1"), country=near.get("country"), gid=near.get("gid"))
         except Exception:
             pass  # geocodificador fora do ar: fica o nome da GeoNames
     return {"lat": round(lat, 4), "lon": round(lon, 4), "city": city, "airport": nearest_airport(lat, lon)}
+
+
+@app.get("/v1/place")
+async def place(id: int = Query(ge=1), lang: Lang = "pt"):
+    """Um lugar pelo número da GeoNames (`gid` na busca). O site usa para trocar o nome ao mudar de idioma."""
+    try:
+        p = await openmeteo.place(id, lang)
+    except BudgetExceeded as e:
+        raise HTTPException(503, str(e))
+    except Exception:
+        raise HTTPException(502, "geocodificador fora do ar")
+    if not p:
+        raise HTTPException(404, "lugar não encontrado")
+    return {"kind": "city", **p}
+
+
+async def local_name(id: int | None, name: str, admin1: str | None = None) -> tuple[str, str | None]:
+    """Nome e estado em português, pelo número da GeoNames. O INMET e a busca de câmeras no Brasil só conhecem
+    "São Paulo", e o site pode estar em chinês ("圣保罗"). Sem número, ou com o serviço fora do ar, fica o nome recebido."""
+    if not id:
+        return name, admin1
+    try:
+        p = await openmeteo.place(id, "pt")
+    except Exception:
+        p = None
+    return (p["name"], p.get("admin1") or admin1) if p else (name, admin1)
 
 
 # Representatividade: uma estação só "fala" por um lugar se estiver perto e na mesma altitude.
@@ -143,7 +171,7 @@ async def latest_observation(
 @app.get("/v1/webcams")
 async def webcams(
     lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
-    radius_km: int = Query(50, ge=5, le=250), lang: Literal["pt", "en"] = "pt",
+    radius_km: int = Query(50, ge=5, le=250), lang: Lang = "pt",
 ):
     """Câmeras públicas perto do ponto (Windy). Sem chave configurada, devolve só o link do mapa."""
     base = {"map_url": map_url(lat, lon), "attribution": "Webcams provided by windy.com",
@@ -161,13 +189,16 @@ async def webcams(
 
 @app.get("/v1/inmet")
 async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1: str | None = Query(None, max_length=60),
-                         country: str | None = Query(None, max_length=2)):
-    """Previsão oficial do INMET para um município brasileiro (5 dias: máx., mín., resumo em português)."""
+                         country: str | None = Query(None, max_length=2), id: int | None = Query(None, ge=1)):
+    """Previsão oficial do INMET para um município brasileiro (5 dias: máx., mín., resumo em português).
+
+    `id` (número da GeoNames): use quando o nome estiver em outro idioma; a API procura o nome em português.
+    """
     base = {"source": "INMET", "attribution": "Previsão: Instituto Nacional de Meteorologia (INMET)"}
     if country and country.upper() != "BR":
         return {**base, "available": False, "reason": "fora_do_brasil", "days": []}
     try:
-        res = await inmet.forecast(name, admin1)
+        res = await inmet.forecast(*await local_name(id, name, admin1))
     except Exception:
         return {**base, "available": False, "reason": "provider_error", "days": []}
     if not res or not res["days"]:
@@ -177,17 +208,19 @@ async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1:
 
 @app.get("/v1/livecams")
 async def livecams(city: str = Query(min_length=2, max_length=80), country: str | None = Query(None, max_length=2),
-                   lang: Literal["pt", "en"] = "pt", lat: float | None = Query(None, ge=-90, le=90),
-                   lon: float | None = Query(None, ge=-180, le=180), debug: bool = False):
+                   lang: Lang = "pt", lat: float | None = Query(None, ge=-90, le=90),
+                   lon: float | None = Query(None, ge=-180, le=180), id: int | None = Query(None, ge=1), debug: bool = False):
     """Câmera ao vivo da cidade no YouTube (vídeo em tempo real, player oficial incorporado).
 
     Curadoria automática: título com o nome da cidade (em qualquer grafia: Londres, London), cara de câmera,
     nada de noticiário ou culto. `names` traz as grafias aceitas (o site usa para reconhecer as câmeras do
-    Windy da mesma cidade). Sem chave (WW_YOUTUBE_API_KEY) devolve available: false e o site mostra só o Windy.
+    Windy da mesma cidade). `id` (número da GeoNames): com ele a busca é sempre pelo nome em português, senão a mesma
+    cidade gastaria uma busca da cota por idioma. Sem chave (WW_YOUTUBE_API_KEY) devolve available: false e o site mostra só o Windy.
     """
     base = {"attribution": "YouTube", "note": "Transmissões ao vivo de canais independentes no YouTube."}
     if not youtube.configured:
         return {**base, "available": False, "reason": "not_configured", "cams": [], "names": [city]}
+    city, _ = await local_name(id, city)
     try:
         res = await youtube.live_cams(city, country, lang, lat, lon, debug)
     except BudgetExceeded:

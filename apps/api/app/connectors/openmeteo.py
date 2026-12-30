@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import httpx
 
 from ..cache import cache, round_coord
+from ..langs import simplified
 from ..registry import MODELS
 from ..settings import settings
 from .base import VARIABLES, ForecastBundle, ModelForecast
@@ -130,10 +131,32 @@ class OpenMeteo:
         r = await self.client.get(f"{settings.open_meteo_geocoding_url}/v1/search",
                                   params={"name": q, "count": count, "language": lang})
         r.raise_for_status()
-        res = [{
-            "name": x["name"], "country_code": x.get("country_code"), "admin1": x.get("admin1"),
-            "country": x.get("country"), "lat": x["latitude"], "lon": x["longitude"],
-            "timezone": x.get("timezone"), "population": x.get("population"),
-        } for x in r.json().get("results", [])]
+        res = [_place(x, lang) for x in r.json().get("results", [])]
         cache.set(key, res, settings.geocode_cache_seconds)
         return res
+
+    async def place(self, gid: int, lang: str = "pt") -> dict | None:
+        """Um lugar pelo número da GeoNames, com nome, estado e país no idioma pedido."""
+        key = f"om:place:{lang}:{gid}"
+        hit = cache.get(key)
+        if hit is not None:
+            return hit or None
+        cache.spend(self.name)
+        r = await self.client.get(f"{settings.open_meteo_geocoding_url}/v1/get", params={"id": gid, "language": lang})
+        if 400 <= r.status_code < 500 and r.status_code != 429:  # número que não existe
+            cache.set(key, {}, settings.geocode_cache_seconds)
+            return None
+        r.raise_for_status()
+        res = _place(r.json(), lang)
+        cache.set(key, res, settings.geocode_cache_seconds)
+        return res
+
+
+def _place(x: dict, lang: str) -> dict:
+    """`gid`, o número da GeoNames, é o mesmo em todos os idiomas: é por ele que o site troca o nome ao mudar de idioma."""
+    text = simplified if lang == "zh" else (lambda s: s)
+    return {
+        "gid": x.get("id"), "name": text(x["name"]), "country_code": x.get("country_code"), "admin1": text(x.get("admin1")),
+        "country": text(x.get("country")), "lat": x["latitude"], "lon": x["longitude"],
+        "timezone": x.get("timezone"), "population": x.get("population"),
+    }

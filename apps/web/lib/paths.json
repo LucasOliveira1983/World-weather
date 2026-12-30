@@ -1,0 +1,5 @@
+{
+  "mapa": { "pt": "/mapa", "en": "/en/map", "es": "/es/mapa", "fr": "/fr/carte", "zh": "/zh/map" },
+  "ao-vivo": { "pt": "/ao-vivo", "en": "/en/live", "es": "/es/en-vivo", "fr": "/fr/en-direct", "zh": "/zh/live" },
+  "previsao": { "pt": "/previsao", "en": "/en/forecast", "es": "/es/pronostico", "fr": "/fr/previsions", "zh": "/zh/forecast" }
+}

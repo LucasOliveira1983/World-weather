@@ -4,8 +4,13 @@ import { Camera, Download, Images, Moon, Play, Radio, Star, Sun, X } from "lucid
 import { useEffect, useRef, useState } from "react";
 import { ExtLink, SectionTitle } from "./ui";
 import { livecams, webcams, type Compare, type LiveCams, type Place, type Webcams } from "@/lib/api";
+import { cityForPlace, localize } from "@/lib/cities";
 import { ago, num } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
+import { rememberLang } from "@/lib/lang";
+import { gidIfForeign, hasCityName } from "@/lib/place";
+import { say } from "@/lib/say";
+import { useLang } from "@/lib/useLang";
 
 const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const WINDY_ADD = "https://webcams-admin.windy.com";
@@ -19,13 +24,13 @@ export function WhyCompare({ t, lang, data, name }: { t: Dict; lang: Lang; data:
   const highs = data.models.map((m) => ({ m, v: Math.max(...idx.map((i) => m.values.temp?.[i]).filter((v): v is number => v != null)) }))
     .filter((x) => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
   const hot = highs[0], cold = highs.at(-1);
-  const who = (m: Compare["models"][number]) => `${m.institute}${m.kind === "ai" ? (lang === "pt" ? " (IA)" : " (AI)") : ""}`;
+  const who = (m: Compare["models"][number]) => `${m.institute}${m.kind === "ai" ? ` (${t.aiTag})` : ""}`;
   return (
     <div className="mt-3 max-w-3xl text-sm">
       <p className="text-base">{t.whyLead}</p>
       {hot && cold && hot.v - cold.v >= 1 && (
         <p className="mt-3 border-l-[3px] border-primary pl-3">
-          {t.whyExample(name, who(hot.m), `${num(hot.v, lang)}°`, who(cold.m), `${num(cold.v, lang)}°`)}
+          {say(t, t.whyExample, { place: name, hot: who(hot.m), hotV: `${num(hot.v, lang)}°`, cold: who(cold.m), coldV: `${num(cold.v, lang)}°` })}
         </p>
       )}
       <ol className="mt-4 space-y-3">
@@ -62,21 +67,24 @@ export function WebcamSection({ t, lang, place, name }: { t: Dict; lang: Lang; p
   const [live, setLive] = useState<LiveCams | null>(null);
   const [open, setOpen] = useState<PlayerItem | null>(null);
   // Só procura transmissões quando o lugar tem nome de cidade (não "Minha localização" nem coordenada).
-  const city = place.kind === "coordinate" || place.name === t.myLocation ? null : place.name;
+  // A busca é sempre pelo nome em português: a mesma cidade em cinco idiomas gasta uma busca só.
+  const known = cityForPlace(place), city = !hasCityName(place) ? null : known?.name ?? place.name;
   useEffect(() => {
     let on = true;
     setRes(null); setLive(null);
     webcams(place.lat, place.lon, lang).then((r) => on && setRes(r)).catch(() => on && setRes(null));
-    if (city) livecams(city, place.country_code, lang, place.lat, place.lon).then((r) => on && setLive(r)).catch(() => {});
+    if (city) livecams(city, place.country_code, lang, place.lat, place.lon, known ? undefined : gidIfForeign(place, lang)).then((r) => on && setLive(r)).catch(() => {});
     return () => { on = false; };
-  }, [place, lang, city]);
+    // o nome pode ser traduzido depois; o lugar é a coordenada
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place.lat, place.lon, lang, !city]);
 
   // Há câmera na própria cidade? Transmissões do YouTube só entram com o nome da cidade no título.
   // No Windy, pelo nome da cidade; só quando o Windy não informa, a até 3 km.
   const cams = res?.available ? res.webcams.slice(0, 8) : [];
   const lives = live?.available ? live.cams : [];
   // Grafias da cidade (Londres, London): a API devolve; o Windy costuma usar o nome em inglês.
-  const names = new Set([place.name, ...(live?.names ?? [])].map(fold));
+  const names = new Set([place.name, known?.name, known?.en, ...(live?.names ?? [])].filter((x): x is string => !!x).map(fold));
   const inCity = lives.length > 0 || cams.some((c) => (c.city && c.city !== "unknown" ? names.has(fold(c.city)) : c.distance_km != null && c.distance_km <= 3));
   const region = cams.length > 0 && !inCity;
   const addLink = <ExtLink href={WINDY_ADD} className="text-primary">{t.camsAdd}</ExtLink>;
@@ -85,9 +93,9 @@ export function WebcamSection({ t, lang, place, name }: { t: Dict; lang: Lang; p
 
   return (
     <section className="mx-auto max-w-[1240px] px-4 pt-12 sm:px-5" aria-labelledby="cams">
-      <SectionTitle id="cams" Icon={Camera}>{region ? t.camsTitleRegion(name) : t.camsTitle(name)}</SectionTitle>
+      <SectionTitle id="cams" Icon={Camera}>{say(t, region ? t.camsTitleRegion : t.camsTitle, { place: name })}</SectionTitle>
       <p className="mt-1 text-sm text-muted">{lives.length ? t.camsHelpLive : t.camsHelp}</p>
-      {region && <p className="mt-2 text-sm">{t.camsNoneInCity(name)}</p>}
+      {region && <p className="mt-2 text-sm">{say(t, t.camsNoneInCity, { place: name })}</p>}
 
       {lives.length > 0 && (
         <>
@@ -108,7 +116,7 @@ export function WebcamSection({ t, lang, place, name }: { t: Dict; lang: Lang; p
                 </button>
                 <div className="flex flex-1 flex-col px-3 pb-1.5 pt-3">
                   <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
-                  <p className="mt-1 text-xs text-muted">{[c.channel, c.viewers != null ? t.liveViewers(c.viewers) : null].filter(Boolean).join(" · ")}</p>
+                  <p className="mt-1 text-xs text-muted">{[c.channel, c.viewers != null ? say(t, t.liveViewers, { n: c.viewers }) : null].filter(Boolean).join(" · ")}</p>
                   <ExtLink href={c.url} className="mt-auto self-start text-xs text-primary">{t.liveOpen}<span className="sr-only">: {c.title}</span></ExtLink>
                 </div>
               </li>
@@ -146,7 +154,7 @@ export function WebcamSection({ t, lang, place, name }: { t: Dict; lang: Lang; p
                 <div className="flex flex-1 flex-col px-3 pb-1.5 pt-3">
                   <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {c.updated ? `${t.camsUpdated} ${ago(c.updated, lang)}` : ""}{c.distance_km != null ? ` · ${num(c.distance_km, lang)} ${t.camsKm}` : ""}
+                    {[c.updated && say(t, t.camsUpdated, { ago: ago(c.updated, lang) }), c.distance_km != null && say(t, t.camsKm, { n: num(c.distance_km, lang) })].filter(Boolean).join(" · ")}
                   </p>
                   <ExtLink href={c.page} className="mt-auto self-start text-xs text-primary">{t.camsOpen}<span className="sr-only">: {c.title}</span></ExtLink>
                 </div>
@@ -170,7 +178,7 @@ const same = (a: Place, b: Place) => {
   return d < 1e-3 || (d < 0.3 && fold(a.name) === fold(b.name));
 };
 
-export function useFavorites() {
+export function useFavorites(lang: Lang) {
   const [favs, setFavs] = useState<Place[]>([]);
   useEffect(() => { try { setFavs(JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]")); } catch {} }, []);
   const save = (list: Place[]) => {
@@ -179,7 +187,7 @@ export function useFavorites() {
     try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch {}
   };
   return {
-    favs,
+    favs: favs.map((f) => localize(f, lang)),
     isFav: (p: Place) => favs.some((f) => same(f, p)),
     toggle: (p: Place) => save(favs.some((f) => same(f, p)) ? favs.filter((f) => !same(f, p)) : [...favs, p].slice(-12)),
     remove: (p: Place) => save(favs.filter((f) => !same(f, p))),
@@ -228,6 +236,7 @@ const announce = (s: InstallState) => { install = s; listeners.forEach((f) => f(
 
 function useInstall() {
   const [s, setS] = useState<InstallState>(install);
+  const [lang] = useLang();
   useEffect(() => {
     listeners.add(setS); setS(install);
     if (!started) {
@@ -243,7 +252,8 @@ function useInstall() {
     }
     return () => { listeners.delete(setS); };
   }, []);
-  return { can: !!s.evt || s.ios, ios: s.ios && !s.evt, prompt: async () => { await s.evt?.prompt(); announce({ ...install, evt: null }); } };
+  return { can: !!s.evt || s.ios, ios: s.ios && !s.evt, // o app instalado abre no idioma em que a pessoa instalou
+    prompt: async () => { if (!document.cookie.includes("ww-lang=")) rememberLang(lang); await s.evt?.prompt(); announce({ ...install, evt: null }); } };
 }
 
 /** Botão no cabeçalho: só no computador. No celular ele tomava uma linha inteira antes da previsão. */

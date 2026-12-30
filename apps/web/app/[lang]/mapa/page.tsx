@@ -1,0 +1,13 @@
+import type { Metadata } from "next";
+import MapView from "../../MapView";
+import type { Lang } from "@/lib/lang";
+import { pageMeta } from "@/lib/seo";
+
+export const dynamicParams = false;
+type Props = { params: Promise<{ lang: Lang }> };
+
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => pageMeta("mapa", (await params).lang);
+
+export default function Page() {
+  return <MapView />;
+}

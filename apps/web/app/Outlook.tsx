@@ -4,12 +4,13 @@
 // selo de concordância, avisos (geada, neve, mar) e o cartão do mar.
 import { ChartLine, CircleAlert, CircleCheck, Clock, CloudSnow, Droplets, Navigation2, Snowflake, TriangleAlert, Users, Waves } from "lucide-react";
 import type { Day } from "@/lib/consensus";
-import { dayNum, dayShort, deg, num, weekdayLong } from "@/lib/format";
+import { dayNum, dayShort, dayWord, deg, num, weekdayLong } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import {
   compass, daySky, frostRisk, isUncertain, rainWord, seaState, snowRisk,
   type Level, type Period, type SeaDay, type SeaNow,
 } from "@/lib/outlook";
+import { listOf, say, whenDay } from "@/lib/say";
 import { SectionTitle } from "./ui";
 import WxIcon from "./WxIcon";
 
@@ -39,7 +40,7 @@ export function Periods({ t, lang, periods }: { t: Dict; lang: Lang; periods: Pe
           const rw = rainWord(p.rain), snowy = p.sky === "snow";
           return (
             <li key={`${p.date}-${p.key}`} className="rounded-xl bg-surface-2 px-3 py-3">
-              <p className="text-xs text-muted">{t.s.period[p.key]}{!p.today && <> · {t.s.tomorrowShort}</>}</p>
+              <p className="text-xs text-muted">{(p.today ? t.s.period : t.s.periodTomorrow)[p.key]}</p>
               <div className="mt-1 flex items-center gap-3">
                 <WxIcon sky={p.sky} night={p.night} size={36} label={(p.night ? t.s.skyNight : t.s.sky)[p.sky]} />
                 <div className="min-w-0">
@@ -62,23 +63,21 @@ export function alertsFor(t: Dict, lang: Lang, days: Day[], seaDays: SeaDay[], n
   const rank = { weak: 0, moderate: 1, strong: 2 } as const;
   const frost: { when: string; level: keyof typeof rank; tmin: number }[] = [];
   days.slice(0, 3).forEach((d, i) => {
-    const when = t.s.whenDay(i, weekdayLong(d.date, lang));
+    const when = whenDay(t, i, weekdayLong(d.date, lang));
     const sn = snowRisk(d);
-    if (sn) out.push({ kind: "snow", text: `${t.s.alertSnow[sn.level]} ${when}${sn.cm >= 0.5 ? ` (${num(sn.cm, lang)} cm)` : ""}` });
+    if (sn) out.push({ kind: "snow", text: say(t, t.s.snowAlert, { what: t.s.snow[sn.level], day: when, cm: sn.cm >= 0.5 ? num(sn.cm, lang) : null }) });
     const f = i === 0 && nowHour >= 9 ? null : frostRisk(d); // depois das 9h, a madrugada de hoje já passou
     if (f && !(sn && sn.level === "likely")) frost.push({ when, level: f, tmin: d.tmin?.value ?? 0 }); // com neve, o aviso é a neve
   });
   if (frost.length) {
     // um aviso só, com os dias juntos: "Risco de geada forte hoje, amanhã e qui (mínima de −3°)"
     const worst = frost.reduce((a, b) => (rank[b.level] > rank[a.level] ? b : a));
-    const whens = frost.map((f) => f.when);
-    const list = whens.length > 1 ? `${whens.slice(0, -1).join(", ")} ${lang === "pt" ? "e" : "and"} ${whens[whens.length - 1]}` : whens[0];
-    out.unshift({ kind: "frost", text: `${t.s.alertFrost[worst.level]} ${list} (${lang === "pt" ? "mínima de" : "low of"} ${num(Math.min(...frost.map((f) => f.tmin)), lang)}°)` });
+    out.unshift({ kind: "frost", text: say(t, t.s.frostAlert, { what: t.s.frost[worst.level], days: listOf(t, frost.map((f) => f.when)), low: deg(Math.min(...frost.map((f) => f.tmin)), lang) }) });
   }
   const rough = seaDays.slice(0, 3).find((d) => d.wave.value >= 2.5);
   if (rough) {
     const i = seaDays.indexOf(rough);
-    out.push({ kind: "sea", text: `${t.s.alertSea} ${t.s.whenDay(i, weekdayLong(rough.date, lang))}: ${t.s.waves} ${num(rough.wave.value, lang, 1)} m` });
+    out.push({ kind: "sea", text: say(t, t.s.seaAlert, { day: whenDay(t, i, weekdayLong(rough.date, lang)), h: num(rough.wave.value, lang, 1) }) });
   }
   return out;
 }
@@ -114,14 +113,14 @@ export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick,
         {days.map((d, i) => {
           const rw = rainWord(d.rain), sky = daySky(d), on = selected === d.date, snowy = sky === "snow";
           const tmin = d.tmin?.value, tmax = d.tmax?.value, night = i === 0 && nowHour >= 18;
-          const name = i === 0 ? t.today : dayShort(d.date, lang).split(" ")[0];
+          const name = i === 0 ? t.today : dayWord(d.date, lang);
           return (
             <li key={d.date}>
               {/* tocar num dia leva ao placar com aquele dia: o que cada instituto prevê fica num lugar só */}
               <button type="button" onClick={() => onPick(d.date)} aria-current={on ? "true" : undefined}
                 className={`relative grid min-h-14 w-full grid-cols-[minmax(0,1fr)_28px_30px_34px_18px] items-center gap-x-2.5 py-2.5 text-left min-[360px]:grid-cols-[minmax(84px,120px)_28px_30px_minmax(0,1fr)_34px_18px] sm:grid-cols-[170px_30px_36px_minmax(0,1fr)_38px_20px] sm:gap-x-3 ${on ? "bg-primary/10" : "hover:bg-surface-2/60"}`}>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{name} <span className="font-normal text-muted">{dayNum(d.date)}</span>{" "}
+                  <span className="block text-sm font-semibold">{name} <span className="font-normal text-muted">{dayNum(d.date, lang)}</span>{" "}
                     {groupsOn > 1 && isUncertain(d) && <UncertainTag t={t} />}</span>
                   <span className={`flex items-center gap-1 truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
                 </span>
@@ -157,7 +156,7 @@ export function SeaCard({ t, lang, now, days }: { t: Dict; lang: Lang; now: SeaN
       <p className="mt-2 flex items-start gap-2 text-lg">
         {/* a seta aponta para onde as ondas vão (vêm do lado oposto): direção lida sem precisar de bússola */}
         {now.dir != null && <Navigation2 size={22} aria-hidden="true" className="mt-1 shrink-0 text-rain" style={{ transform: `rotate(${(now.dir + 180) % 360}deg)` }} />}
-        <span><b>{t.s.seaNow(st)}.</b> {t.s.seaWaves(num(now.wave.value, lang, 1), now.dir != null ? compass(now.dir, lang) : null, now.period != null ? num(now.period, lang) : null)}</span>
+        <span><b>{say(t, t.s.seaNow, { st })}</b>{t.gap}{say(t, t.s.seaWaves, { h: num(now.wave.value, lang, 1), from: now.dir != null ? compass(now.dir, t) : null, per: now.period != null ? num(now.period, lang) : null })}</span>
       </p>
       <ol className="mt-3 grid grid-cols-3 gap-2 md:grid-cols-6 lg:grid-cols-7">
         {days.slice(0, 7).map((d, i) => (
@@ -176,7 +175,7 @@ export function SeaCard({ t, lang, now, days }: { t: Dict; lang: Lang; now: SeaN
           </ul>
         </div>
       )}
-      <p className="mt-3 text-xs text-muted">{t.s.seaNote} {t.s.seaSource}</p>
+      <p className="mt-3 text-xs text-muted">{t.s.seaNote}{t.gap}{t.s.seaSource}</p>
     </section>
   );
 }

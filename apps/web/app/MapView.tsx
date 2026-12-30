@@ -12,28 +12,31 @@ import { CloudRain, List, Thermometer, ThermometerSun, X } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as MLMap, Marker, GeoJSONSource } from "maplibre-gl";
-import Header from "../Header";
+import Header from "./Header";
+import { useTheme } from "./Extras";
+import { Seg } from "./ui";
 import { cityForPlace, cityHref, cityName } from "@/lib/cities";
-import { useTheme } from "../Extras";
-import { Seg } from "../ui";
 import { nearby, worldMap, type MapPoint, type Place, type WorldMap } from "@/lib/api";
-import { countryName, deg, num } from "@/lib/format";
-import { dict, type Dict, type Lang } from "@/lib/i18n";
-import { storedLang, useLang } from "@/lib/useLang";
+import { countryName, deg, num, pct } from "@/lib/format";
+import type { Dict, Lang } from "@/lib/i18n";
+import { LOCALE } from "@/lib/lang";
+import { joinPlace, placeFromUrl, placeQuery, subtitle, translate } from "@/lib/place";
+import { inAllLangs, pathOf } from "@/lib/routes";
+import { say } from "@/lib/say";
+import { useLang } from "@/lib/useLang";
 
-/** Nome da cidade no idioma do site (as cidades vêm do banco em português). */
-const enName = new Map<number, string>();
+/** A cidade com página própria que corresponde a um ponto do mapa (o banco traz o nome em português ou em inglês). */
+const cityOf = (p: MapPoint) => cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined });
+/** Nome do ponto no idioma da página. */
+const names = new Map<string, string>();
 function nameIn(p: MapPoint, lang: Lang) {
-  if (lang === "pt") return p.name;
-  if (!enName.has(p.id)) {
-    const c = cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined });
-    enName.set(p.id, c ? cityName(c, "en") : p.name);
-  }
-  return enName.get(p.id)!;
+  const key = `${lang}:${p.id}`;
+  if (!names.has(key)) { const c = cityOf(p); names.set(key, c ? cityName(c, lang) : p.name); }
+  return names.get(key)!;
 }
 
 type Metric = "now" | "max" | "rain";
-type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: number; name?: string; sub?: string; loading?: boolean };
+type Sel = { kind: "city"; p: MapPoint } | { kind: "spot"; lat: number; lon: number; name?: string; sub?: string; gid?: number; cc?: string; loading?: boolean };
 
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const TEMP_STOPS: [number, string][] = [[-20, "#3b4cc0"], [-5, "#5e8fea"], [5, "#3fb2d6"], [15, "#2fae7e"], [22, "#d9b72e"], [28, "#ec8a32"], [34, "#d9443c"], [40, "#9e1a3a"]];
@@ -80,14 +83,14 @@ function grayDark(style: any) {
   return style;
 }
 
-// Estilo do mapa com os nomes de lugares no idioma do site (português ou inglês), quando existirem.
+// Estilo do mapa com os nomes de lugares no idioma do site, quando existirem. Em chinês, primeiro a escrita simplificada.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function loadStyle(theme: string, lang: Lang): Promise<any> {
   const style = await (await fetch(theme === "dark" ? STYLE.dark : STYLE.light)).json();
   if (theme === "dark") grayDark(style);
   for (const l of style.layers ?? []) {
     const tf = l.layout?.["text-field"];
-    if (tf && JSON.stringify(tf).includes("name")) l.layout["text-field"] = ["coalesce", ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
+    if (tf && JSON.stringify(tf).includes("name")) l.layout["text-field"] = ["coalesce", ...(lang === "zh" ? [["get", "name:zh-Hans"]] : []), ["get", `name:${lang}`], ["get", "name:latin"], ["get", "name"]];
   }
   return style;
 }
@@ -112,9 +115,8 @@ function geojson(points: MapPoint[], m: Metric) {
 }
 const colorExpr = (m: Metric) => ["interpolate", ["linear"], ["get", "v"], ...(m === "rain" ? RAIN_STOPS : TEMP_STOPS).flat()];
 
-export default function MapPage() {
-  const [lang, changeLang] = useLang();
-  const t = dict[lang];
+export default function MapView() {
+  const [lang, t] = useLang();
   const { theme, toggle: toggleTheme } = useTheme();
   const [data, setData] = useState<WorldMap | null>(null);
   const [failed, setFailed] = useState(false);
@@ -154,8 +156,8 @@ export default function MapPage() {
   const refreshView = useCallback(() => {
     const m = map.current; if (!m) return;
     const b = m.getBounds();
-    setInView(live.current.points.filter((p) => b.contains([p.lon, p.lat])).sort((a, c) => a.name.localeCompare(c.name)));
-  }, []);
+    setInView(live.current.points.filter((p) => b.contains([p.lon, p.lat])).sort((a, c) => nameIn(a, lang).localeCompare(nameIn(c, lang), LOCALE[lang])));
+  }, [lang]);
 
   const fly = useCallback((lon: number, lat: number, zoom?: number) => {
     const m = map.current; if (!m) return;
@@ -177,12 +179,12 @@ export default function MapPage() {
     if (move) fly(p.lon, p.lat, 5);
   }, [fly]);
 
-  const selectSpot = useCallback((lat: number, lon: number, name?: string, sub?: string) => {
+  const selectSpot = useCallback((lat: number, lon: number, known?: Place) => {
     placeMarker(lon, lat); setShowList(false);
-    if (name) { setSel({ kind: "spot", lat, lon, name, sub }); return; }
+    if (known) { setSel({ kind: "spot", lat, lon, name: known.name, sub: subtitle(known, lang), gid: known.gid, cc: known.country_code }); return; }
     setSel({ kind: "spot", lat, lon, loading: true });
     nearby(+lat.toFixed(3), +lon.toFixed(3), lang).then(({ city }) => setSel((s) => s?.kind === "spot" && s.lat === lat ? {
-      kind: "spot", lat, lon, name: city?.name, sub: city ? [city.admin1, city.country ?? city.country_code].filter(Boolean).join(", ") : undefined,
+      kind: "spot", lat, lon, name: city?.name, sub: city ? joinPlace([city.admin1, city.country ?? city.country_code], lang) : undefined, gid: city?.gid, cc: city?.country_code,
     } : s)).catch(() => setSel((s) => (s?.kind === "spot" && s.lat === lat ? { ...s, loading: false } : s)));
   }, [lang, placeMarker]);
 
@@ -194,18 +196,16 @@ export default function MapPage() {
         const mod = await import("maplibre-gl");
         if (dead || !el.current) return;
         lib.current = mod;
-        const u = new URLSearchParams(window.location.search);
-        const lat = Number(u.get("lat")), lon = Number(u.get("lon")), z = Number(u.get("z"));
-        const has = u.get("lat") && Number.isFinite(lat) && Number.isFinite(lon);
-        const startLang = storedLang();
-        const style = await loadStyle(document.documentElement.dataset.theme === "dark" ? "dark" : "light", startLang);
-        styleKey.current = `${document.documentElement.dataset.theme}:${startLang}`;
+        const url = placeFromUrl(window.location.search, lang), z = Number(new URLSearchParams(window.location.search).get("z"));
+        const style = await loadStyle(document.documentElement.dataset.theme === "dark" ? "dark" : "light", lang);
+        styleKey.current = document.documentElement.dataset.theme ?? "light";
         if (dead || !el.current) return;
         const m = new mod.Map({
           container: el.current, style,
-          center: has ? [lon, lat] : [-20, 15], zoom: has ? (Number.isFinite(z) && z > 0 ? z : 6) : 1.4,
+          center: url ? [url.place.lon, url.place.lat] : [-20, 15], zoom: url ? (Number.isFinite(z) && z > 0 ? z : 6) : 1.4,
           attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
-          locale: { "NavigationControl.ZoomIn": t.mapZoomIn, "NavigationControl.ZoomOut": t.mapZoomOut, "GeolocateControl.FindMyLocation": t.mapLocate },
+          locale: { "NavigationControl.ZoomIn": t.mapZoomIn, "NavigationControl.ZoomOut": t.mapZoomOut, "GeolocateControl.FindMyLocation": t.mapLocate, "GeolocateControl.LocationNotAvailable": t.geoFail,
+            "AttributionControl.ToggleAttribution": t.mapCredits, "Map.Title": t.mapTitle },
         });
         m.touchZoomRotate.disableRotation();
         m.addControl(new mod.NavigationControl({ showCompass: false }), "top-right");
@@ -223,7 +223,13 @@ export default function MapPage() {
         });
         m.on("mouseenter", "pts-circle", () => { m.getCanvas().style.cursor = "pointer"; });
         m.on("mouseleave", "pts-circle", () => { m.getCanvas().style.cursor = ""; });
-        if (has) { fromUrl.current = true; selectSpot(lat, lon, u.get("name") ?? undefined, u.get("sub") ?? undefined); }
+        if (url) {
+          fromUrl.current = true;
+          const named = url.place.kind !== "coordinate" || /[^\d.,\s-]/.test(url.place.name);
+          // veio da mesma página em outro idioma: o nome do lugar é traduzido
+          const place = url.written ? await translate(url.place, lang) : url.place;
+          if (!dead) selectSpot(place.lat, place.lon, named ? place : undefined);
+        }
       } catch { setFailed(true); }
     })();
     return () => { dead = true; map.current?.remove(); map.current = null; };
@@ -252,16 +258,15 @@ export default function MapPage() {
     if (near) selectCity(near, false);
   }, [data, sel, selectCity]);
 
-  // Tema ou idioma: troca o estilo do mapa. diff: false recarrega por inteiro e dispara o
+  // Tema: troca o estilo do mapa. diff: false recarrega por inteiro e dispara o
   // "style.load", que recoloca as camadas das cidades (com diff elas sumiam).
   useEffect(() => {
-    const key = `${theme}:${lang}`;
-    if (!map.current || styleKey.current === key) return;
-    styleKey.current = key;
+    if (!map.current || styleKey.current === theme) return;
+    styleKey.current = theme;
     loadStyle(theme, lang).then((st) => map.current?.setStyle(st, { diff: false })).catch(() => setFailed(true));
   }, [theme, lang]);
 
-  function pickFromSearch(p: Place) { fly(p.lon, p.lat, 8); selectSpot(p.lat, p.lon, p.name, p.sub ?? [p.admin1, p.country].filter(Boolean).join(", ")); }
+  function pickFromSearch(p: Place) { fly(p.lon, p.lat, 8); selectSpot(p.lat, p.lon, p); }
 
   const noData = data && data.points.length === 0;
   const panel = sel
@@ -270,7 +275,7 @@ export default function MapPage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="map" divider />
+      <Header t={t} lang={lang} alt={inAllLangs((l) => pathOf("mapa", l))} theme={theme} onTheme={toggleTheme} onPick={pickFromSearch} active="map" divider />
       <main id="conteudo" tabIndex={-1} className="relative flex min-h-0 flex-1 outline-none">
         <h1 className="sr-only">{t.mapTitle}</h1>
         {/* Computador: painel lateral com controles, legenda e lista ou detalhes */}
@@ -344,7 +349,7 @@ function CityList({ t, lang, points, metric, onPick, onClose }: { t: Dict; lang:
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{t.mapListTitle(points.length)}</h2>
+        <h2 className="text-sm font-semibold">{say(t, t.mapListTitle, { n: points.length })}</h2>
         {onClose && <button type="button" onClick={onClose} className="-mr-2 flex min-h-11 items-center gap-1 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink"><X size={16} aria-hidden="true" />{t.mapClose}</button>}
       </div>
       {points.length === 0 ? <p className="mt-2 text-sm text-muted">{t.mapListEmpty}</p> : (
@@ -355,7 +360,7 @@ function CityList({ t, lang, points, metric, onPick, onClose }: { t: Dict; lang:
               <li key={p.id}>
                 <button type="button" onClick={() => onPick(p)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left text-sm hover:text-primary">
                   <span className="min-w-0 truncate">{nameIn(p, lang)}{p.country && <span className="text-muted"> · {countryName(p.country, lang)}</span>}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{v == null ? "–" : metric === "rain" ? `${num(v * 100, lang)}%` : deg(v, lang)}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{v == null ? "–" : metric === "rain" ? pct(v, lang) : deg(v, lang)}</span>
                 </button>
               </li>
             );
@@ -370,8 +375,7 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
   const close = <button type="button" onClick={onClose} className="min-h-11 shrink-0 px-2 text-sm text-muted underline underline-offset-4 hover:text-ink">{t.mapBack}</button>;
   if (sel.kind === "spot") {
     const name = sel.name ?? t.mapPicked;
-    const q = new URLSearchParams({ lat: sel.lat.toFixed(4), lon: sel.lon.toFixed(4), name, kind: sel.name ? "city" : "coordinate" });
-    if (sel.sub) q.set("sub", sel.sub);
+    const q = placeQuery({ lat: +sel.lat.toFixed(4), lon: +sel.lon.toFixed(4), name, kind: sel.name ? "city" : "coordinate", sub: sel.sub, gid: sel.gid, country_code: sel.cc }, lang);
     return (
       <div>
         <div className="flex items-start justify-between gap-2">
@@ -382,14 +386,13 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
           {close}
         </div>
         <p className="mt-3 text-sm text-muted">{t.mapPickedHelp}</p>
-        <a href={`/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapHere}</a>
+        <a href={`${pathOf("home", lang)}?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapHere}</a>
       </div>
     );
   }
   const p = sel.p;
-  const q = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: "city" });
-  if (p.country) { q.set("sub", countryName(p.country, lang)); q.set("cc", p.country); }
-  const city = cityForPlace({ name: p.name, lat: p.lat, lon: p.lon, country_code: p.country ?? undefined }); // tem página própria?
+  const q = placeQuery({ lat: p.lat, lon: p.lon, name: p.name, kind: "city", sub: countryName(p.country, lang) || undefined, country_code: p.country ?? undefined }, lang);
+  const city = cityOf(p); // tem página própria?
   const ag = p.tmax?.agreement ?? p.now?.agreement;
   const ng = p.tmax?.n_groups ?? p.now?.n_groups ?? 0;
   return (
@@ -405,12 +408,12 @@ function Detail({ t, lang, sel, onClose }: { t: Dict; lang: Lang; sel: Sel; onCl
       {p.now && <p className="font-display text-5xl font-extrabold leading-none">{deg(p.now.value, lang)}</p>}
       <p className="mt-3 text-sm">
         {p.tmax && <>{t.max} <b>{deg(p.tmax.value, lang)}</b></>}{p.tmin && <> · {t.min} <b>{deg(p.tmin.value, lang)}</b></>}
-        {p.rain?.prob != null && <> · {num(p.rain.prob * 100, lang)}% {t.rainChance}</>}
+        {p.rain?.prob != null && <> · {say(t, t.rainChance, { pct: pct(p.rain.prob, lang) })}</>}
       </p>
       {ag != null && (
-        <p className="mt-2 text-sm text-muted">{ng < 3 ? t.fewModels : t.s.conf[ag >= 75 ? "high" : ag >= 55 ? "mid" : "low"]}.</p>
+        <p className="mt-2 text-sm text-muted">{ng < 3 ? t.fewModels : t.s.conf[ag >= 75 ? "high" : ag >= 55 ? "mid" : "low"]}{t.stop}</p>
       )}
-      <a href={city ? cityHref(city) : `/?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
+      <a href={city ? cityHref(city, lang) : `${pathOf("home", lang)}?${q}`} className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">{t.mapOpen}</a>
     </div>
   );
 }

@@ -12,11 +12,15 @@ export interface Place {
   name: string; lat: number; lon: number; kind?: PlaceKind;
   country_code?: string; admin1?: string; country?: string; timezone?: string;
   icao?: string; iata?: string | null; sub?: string;
+  /** Número da GeoNames: o mesmo lugar em qualquer idioma. */
+  gid?: number;
+  /** Posição de GPS sem cidade por perto: o "nome" é só "Minha localização". */
+  nameless?: boolean;
 }
 
 export interface Nearby {
   lat: number; lon: number;
-  city: { name: string; admin1?: string | null; country?: string | null; country_code: string; distance_km: number } | null;
+  city: { gid?: number; name: string; admin1?: string | null; country?: string | null; country_code: string; distance_km: number } | null;
   airport: { icao: string; iata: string | null; name: string; city: string; country_code: string; distance_km: number } | null }
 
 export interface Consolidated {
@@ -44,6 +48,8 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=${encodeURIComponent(q)}&lang=${lang}`);
+/** O mesmo lugar com o nome em outro idioma (quando a pessoa troca o idioma do site). */
+export const placeById = (gid: number, lang: string) => get<Place>(`/v1/place?id=${gid}&lang=${lang}`);
 
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
   get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}&days=15${models ? `&models=${models.join(",")}` : ""}`);
@@ -57,7 +63,7 @@ export interface Marine {
 }
 export const marine = (lat: number, lon: number) => get<Marine>(`/v1/marine?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
 
-export const nearby = (lat: number, lon: number, lang = "pt") => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
+export const nearby = (lat: number, lon: number, lang: string) => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
 
 export interface LatestObs {
   station: { icao: string; iata: string | null; name: string; city: string; distance_km: number } | null;
@@ -82,9 +88,9 @@ export const worldMap = () => get<WorldMap>("/v1/map");
 
 export interface LiveCam { id: string; title: string; channel: string | null; thumbnail: string | null; viewers: number | null; url: string; embed: string; kind: "live" }
 export interface LiveCams { available: boolean; reason?: string; cams: LiveCam[]; names?: string[]; capital?: string | null; attribution: string; note: string }
-export const livecams = (city: string, country: string | undefined, lang: string, lat?: number, lon?: number) =>
-  get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}` +
-    (lat != null && lon != null ? `&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}` : ""));
+/** `gid`: com ele a API busca pelo nome em português em qualquer idioma do site, e a mesma cidade gasta uma busca só. */
+export const livecams = (city: string, country: string | undefined, lang: string, lat: number, lon: number, gid?: number) =>
+  get<LiveCams>(`/v1/livecams?city=${encodeURIComponent(city)}${country ? `&country=${country}` : ""}&lang=${lang}&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}${gid ? `&id=${gid}` : ""}`);
 
 export interface CapitalLive {
   id: string; name_pt: string; name_en: string; country_code: string; lat: number; lon: number;
@@ -95,5 +101,6 @@ export const capitalsLive = () => get<CapitalsLive>("/v1/livecams/capitals");
 
 export interface InmetDay { date: string; tmax: number | null; tmin: number | null; summary: string | null; periods: { period: string; summary: string | null }[] | null; humidity: (number | null)[]; wind: string | null }
 export interface Inmet { available: boolean; reason?: string; code?: string; municipality?: string; uf?: string; days: InmetDay[]; attribution: string }
-export const inmetForecast = (name: string, admin1: string | undefined, country = "BR") =>
-  get<Inmet>(`/v1/inmet?name=${encodeURIComponent(name)}${admin1 ? `&admin1=${encodeURIComponent(admin1)}` : ""}&country=${country}`);
+/** Só para municípios do Brasil. `gid`: quando o nome não está em português ("圣保罗"), a API descobre o nome pelo número. */
+export const inmetForecast = (name: string, admin1: string | undefined, gid?: number) =>
+  get<Inmet>(`/v1/inmet?name=${encodeURIComponent(name)}${admin1 ? `&admin1=${encodeURIComponent(admin1)}` : ""}&country=BR${gid ? `&id=${gid}` : ""}`);

@@ -1,17 +1,24 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/site";
 import { CITIES, cityHref } from "@/lib/cities";
+import { LANGS, type Lang } from "@/lib/lang";
+import { pathOf } from "@/lib/routes";
+import { alternates } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 
-// sitemap.xml: as páginas que o Google deve conhecer. A previsão muda o tempo todo, por isso "hourly".
+// sitemap.xml: as páginas que o Google deve conhecer, nos cinco idiomas, cada uma com as versões dela nos outros.
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
+  type Freq = "hourly" | "daily" | "weekly";
+  const page = (pathIn: (l: Lang) => string, changeFrequency: Freq, priority: number) => LANGS.map((l) => ({
+    url: `${SITE_URL}${pathIn(l)}`, lastModified: now, changeFrequency, priority,
+    alternates: { languages: Object.fromEntries(Object.entries(alternates(l, pathIn).languages).map(([k, v]) => [k, `${SITE_URL}${v}`])) },
+  }));
   return [
-    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "hourly", priority: 1 },
-    { url: `${SITE_URL}/mapa`, lastModified: now, changeFrequency: "hourly", priority: 0.8 },
-    { url: `${SITE_URL}/ao-vivo`, lastModified: now, changeFrequency: "hourly", priority: 0.7 },
-    { url: `${SITE_URL}/previsao`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    ...page((l) => pathOf("home", l), "hourly", 1),
+    ...page((l) => pathOf("mapa", l), "daily", 0.8),
+    ...page((l) => pathOf("ao-vivo", l), "daily", 0.7),
+    ...page((l) => pathOf("previsao", l), "weekly", 0.8),
     // Uma página por cidade: capitais primeiro
-    ...CITIES.map((c) => ({ url: `${SITE_URL}${cityHref(c)}`, lastModified: now, changeFrequency: "hourly" as const,
-      priority: c.cc === "BR" ? (c.capital ? 0.9 : 0.8) : 0.7 })),
+    ...CITIES.flatMap((c) => page((l) => cityHref(c, l), "daily", c.cc === "BR" ? (c.capital ? 0.9 : 0.8) : 0.7)),
   ];
 }

@@ -4,19 +4,21 @@ import { CalendarDays, ChartLine, Check, ChevronRight, CircleHelp, Info, Link2, 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "./Header";
-import { subtitle } from "./Search";
 import { FavBar, FavButton, InstallCard, WebcamSection, WhyCompare, useFavorites, useTheme } from "./Extras";
 import { compare, inmetForecast, latestObs, marine, type Compare, type Inmet, type LatestObs, type Marine, type Mode, type Place, type Variable } from "@/lib/api";
 import { dailySummary, seriesFor, type DailyExtra, type Day } from "@/lib/consensus";
 import { ago, dayShort, deg, num } from "@/lib/format";
 import { goTo } from "@/lib/goTo";
-import { dict, type Dict, type Lang } from "@/lib/i18n";
+import type { Dict, Lang } from "@/lib/i18n";
 import { colorOf } from "@/lib/models";
 import { askPosition, placeFromCoords } from "@/lib/geo";
-import { cityForPlace, cityHref, cityName, placeOf, type City } from "@/lib/cities";
+import { START_PLACE, cityForPlace, cityHref, placeOf, type City } from "@/lib/cities";
+import { gidIfForeign, hasCityName, openPlace, placeFromUrl, placeQuery, subtitle, translate } from "@/lib/place";
+import { inAllLangs, pathOf } from "@/lib/routes";
+import { say } from "@/lib/say";
 import type { CityForecast } from "@/lib/serverForecast";
-import { storedLang, useLang } from "@/lib/useLang";
-import CitySummary from "./previsao/CitySummary";
+import { useLang } from "@/lib/useLang";
+import CitySummary from "./CitySummary";
 import SiteFooter from "./SiteFooter";
 import WxIcon from "./WxIcon";
 import { SectionTitle, Seg } from "./ui";
@@ -27,46 +29,26 @@ import { confidence, headline, isNight, nextPeriods, nowSky, seaOutlook, withRes
 // O gráfico chega depois do texto: a previsão aparece antes, e o lugar dele já fica guardado.
 const Chart = dynamic(() => import("./Chart"), { ssr: false, loading: () => <div className="h-[240px] sm:h-[300px]" aria-hidden="true" /> });
 
-// Cidade inicial enquanto o navegador não informa onde a pessoa está.
-const BRASILIA: Place = { name: "Brasília", lat: -15.79, lon: -47.88, country_code: "BR", kind: "city", admin1: "Distrito Federal", country: "Brasil" };
 const VARS: Variable[] = ["temp", "rain", "wind"];
 const MODES: Mode[] = ["consensus", "median", "mean", "weighted"];
 const VIEWS = ["combined", "each"] as const;
 const RANGES = ["5", "10", "15"] as const;
 type Range = (typeof RANGES)[number];
 
-// Link compartilhável: ?lat=…&lon=…&name=…&kind=…
-function placeFromUrl(): Place | null {
-  const u = new URLSearchParams(window.location.search);
-  const lat = Number(u.get("lat")), lon = Number(u.get("lon"));
-  if (!u.get("lat") || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-  return { name: u.get("name") || `${lat.toFixed(2)}, ${lon.toFixed(2)}`, lat, lon, kind: (u.get("kind") as Place["kind"]) || "coordinate",
-    sub: u.get("sub") || undefined, country_code: u.get("cc")?.toUpperCase().slice(0, 2) || undefined };
-}
-function placeQuery(p: Place) {
-  const u = new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), name: p.name, kind: p.kind ?? "city" });
-  const sub = p.sub ?? [p.icao, p.admin1, p.country ?? p.country_code].filter(Boolean).join(", ");
-  if (sub) u.set("sub", sub);
-  if (p.country_code) u.set("cc", p.country_code);
-  return u.toString();
-}
-function placeToUrl(p: Place) {
-  window.history.replaceState(null, "", `?${placeQuery(p)}`);
-}
-
 const INMET_ID = "inmet";
 const INMET_COLOR = "#7c8a1e";
 
 /**
  * A previsão comparada de um lugar. Na página inicial abre no lugar do link, na cidade de quem acessa
- * ou em Brasília; nas páginas de cidade (/previsao/<cidade>) abre direto nela (`city`) e mostra, antes do
+ * ou numa capital que fala o idioma da página; nas páginas de cidade (/previsao/<cidade>) abre direto nela (`city`) e mostra, antes do
  * rodapé, o resumo escrito. O resumo sai pronto do servidor (`summary`, para o Google) e troca para os
  * números ao vivo assim que chegam: a página nunca mostra dois valores para o mesmo dia.
  */
 export default function ForecastApp({ city, summary }: { city?: City; summary?: CityForecast | null }) {
-  const [lang, changeLang] = useLang();
-  const t = dict[lang];
-  const [place, setPlace] = useState<Place>(() => (city ? placeOf(city) : BRASILIA));
+  const [lang, t] = useLang();
+  const start = START_PLACE[lang]; // onde o site abre enquanto o navegador não informa onde a pessoa está
+  const [place, setPlace] = useState<Place>(() => (city ? placeOf(city, lang) : start));
+  const at = `${place.lat},${place.lon}`; // o lugar é a coordenada: traduzir o nome não busca tudo de novo
   const [copied, setCopied] = useState(false);
   const [obs, setObs] = useState<LatestObs | null>(null);
   const [mode, setMode] = useState<Mode>("consensus");
@@ -83,7 +65,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
   const [sea, setSea] = useState<Marine | null>(null);
   const [showEach, setShowEach] = useState(false);
   const [pickDay, setPickDay] = useState<string | null>(null); // dia do placar escolhido pela pessoa
-  const fav = useFavorites();
+  const fav = useFavorites(lang);
   const { theme, toggle: toggleTheme } = useTheme();
   useEffect(() => {
     const up = () => setOffline(!navigator.onLine);
@@ -91,7 +73,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", up); };
   }, []);
 
-  // Abre no lugar do link, se houver; senão em Brasília e já pede a localização.
+  // Abre no lugar do link, se houver; senão na capital inicial e já pede a localização.
   // Se a pessoa permitir, troca para a cidade dela (coordenada arredondada a ~1 km).
   useEffect(() => {
     try {
@@ -99,17 +81,22 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
       const off = JSON.parse(localStorage.getItem("ww-off") ?? "[]"); if (Array.isArray(off)) setHidden(new Set(off));
     } catch {}
     if (city) return; // página de cidade: o lugar já vem definido
-    const fromUrl = placeFromUrl();
-    if (fromUrl) { setPlace(fromUrl); return; }
     let live = true;
+    const url = placeFromUrl(window.location.search, lang);
+    if (url) {
+      setPlace(url.place);
+      // a pessoa trocou o idioma do site: a previsão já vem pela coordenada, e o nome do lugar muda quando a tradução chega
+      if (url.written) translate(url.place, lang).then((p) => { if (live) { setPlace((cur) => (cur === url.place ? p : cur)); placeToUrl(p); } });
+      return () => { live = false; };
+    }
     setGeo("locating");
     askPosition().then(async (r) => {
       if (!live) return;
       if (r === "denied" || r === "failed") { setGeo(r === "denied" ? "denied" : "idle"); return; }
-      const l = storedLang(), p = await placeFromCoords(r.lat, r.lon, dict[l], l, 2);
+      const p = await placeFromCoords(r.lat, r.lon, t, lang, 2);
       if (!live) return;
       setGeo("idle");
-      setPlace((cur) => (cur === BRASILIA ? p : cur)); // não passa por cima de uma busca feita enquanto isso
+      setPlace((cur) => (cur === start ? p : cur)); // não passa por cima de uma busca feita enquanto isso
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,20 +108,24 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     setFailed(false); setData(null);
     compare(place, "consensus").then((d) => live && setData(d)).catch(() => live && setFailed(true));
     return () => { live = false; };
-  }, [place, attempt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, attempt]);
 
-  // INMET: previsão oficial, só para municípios do Brasil.
+  // INMET: previsão oficial, só para municípios do Brasil. Ele só conhece o nome em português: o das nossas cidades
+  // já temos na lista; o dos outros lugares, com o site em outro idioma, a API descobre pelo número (gid).
   useEffect(() => {
     let live = true;
     setInmet(null);
-    const br = place.country_code === "BR" || /\bBrasil\b|\bBrazil\b/.test(place.sub ?? "") || place === BRASILIA;
-    if (!br || place.kind === "coordinate" || place.kind === "airport" || place.name === t.myLocation) return;
-    const admin1 = place.admin1 ?? place.sub?.split(/[,·]/)[0]?.trim();
-    inmetForecast(place.name, admin1).then((r) => live && setInmet(r.available ? r : null)).catch(() => {});
+    const br = place.country_code === "BR" || /\bBra[sz]il\b/.test(place.sub ?? "");
+    if (!br || !hasCityName(place)) return;
+    const c = city ?? cityForPlace(place);
+    (c ? inmetForecast(c.name, c.admin1 ?? undefined) : inmetForecast(place.name, place.admin1 ?? place.sub?.split(/[,·，]/)[0]?.trim(), gidIfForeign(place, lang)))
+      .then((r) => live && setInmet(r.available ? r : null)).catch(() => {});
     return () => { live = false; };
-  }, [place, t.myLocation]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
 
-  useEffect(() => setPickDay(null), [place]);
+  useEffect(() => setPickDay(null), [at]);
   const goToDay = (date: string) => { setPickDay(date); goTo("placar-dia"); };
 
   // Mar: só aparece quando há mar perto (a API responde available=false no interior).
@@ -143,7 +134,8 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     setSea(null);
     marine(place.lat, place.lon).then((m) => live && setSea(m)).catch(() => {});
     return () => { live = false; };
-  }, [place]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
 
   const elev = data?.location.elevation;
   useEffect(() => {
@@ -152,7 +144,8 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     if (elev === undefined) return;
     latestObs(place.lat, place.lon, elev).then((o) => live && setObs(o)).catch(() => {});
     return () => { live = false; };
-  }, [place, elev]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, elev]);
 
   // Seleção livre: quais e quantos institutos quiser (inclusive nenhum). Fica salva no aparelho.
   const enabled = useCallback((id: string) => !hidden.has(id), [hidden]);
@@ -183,12 +176,9 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
   const seaOut = useMemo(() => (sea ? seaOutlook(sea) : { now: null, days: [] }), [sea]);
   const groupsOn = new Set(data?.models.filter((m) => enabled(m.id)).map((m) => m.group)).size + (inmetOn ? 1 : 0);
 
+  function placeToUrl(p: Place) { window.history.replaceState(null, "", `?${placeQuery(p, lang)}`); }
   function choose(p: Place) {
-    if (city) { // numa página de cidade, outro lugar é outra página
-      const c = cityForPlace(p);
-      window.location.href = c ? cityHref(c) : `/?${placeQuery(p)}`;
-      return;
-    }
+    if (city) { openPlace(p, lang); return; } // numa página de cidade, outro lugar é outra página
     setPlace(p); setGeo("idle"); placeToUrl(p);
   }
   function changeRange(r: Range) { setRange(r); try { localStorage.setItem("ww-range", r); } catch {} }
@@ -196,29 +186,29 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     if (!city) placeToUrl(place);
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
   }
-  const shown = city ? cityName(city, lang) : place.name; // "Londres" ou "London"
-  const mapHref = `/mapa?${new URLSearchParams({ lat: String(place.lat), lon: String(place.lon), z: "7", name: place.name, sub: subtitle(place, t) })}`;
+  const shown = place.name; // "Londres", "London", "伦敦"
+  const mapHref = `${pathOf("mapa", lang)}?${placeQuery(place, lang)}&z=7`;
 
   return (
     <div className="overflow-x-clip">
-      <Header t={t} lang={lang} onLang={changeLang} theme={theme} onTheme={toggleTheme} onPick={choose} active="forecast" />
+      <Header t={t} lang={lang} alt={inAllLangs((l) => (city ? cityHref(city, l) : pathOf("home", l)))} theme={theme} onTheme={toggleTheme} onPick={choose} active="forecast" />
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
       {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
-      {/* esperando a previsão, o conteúdo ocupa a tela toda: o rodapé não aparece para depois fugir para baixo */}
-      <main id="conteudo" tabIndex={-1} className={`outline-none ${!data && !failed ? "min-h-dvh bg-hero" : ""}`}>
-      <section className="bg-hero pb-8 text-ink">
+      <main id="conteudo" tabIndex={-1} className="outline-none">
+      {/* esperando a previsão, o topo ocupa a tela toda: o resumo e o rodapé não aparecem para depois fugir para baixo */}
+      <section className={`bg-hero pb-8 text-ink ${!data && !failed ? "min-h-dvh" : ""}`}>
         <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-5">
           <Welcome t={t} onHow={() => goTo("como")} />
           {/* Lugar, agora e ações. No celular a temperatura vem antes das ações: primeiro a resposta. */}
           <div className="grid gap-x-6 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
-              <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl"><span className="sr-only">{t.h1Prefix} </span>{shown}</h1>
-              <p className="mt-1 text-sm text-muted">{subtitle(place, t, lang) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
-              {geo !== "idle" && place === BRASILIA && (
+              <h1 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{t.h1[0] && <span className="sr-only">{t.h1[0]}</span>}{shown}{t.h1[1] && <span className="sr-only">{t.h1[1]}</span>}</h1>
+              <p className="mt-1 text-sm text-muted">{subtitle(place, lang) || `${place.lat.toFixed(2)}, ${place.lon.toFixed(2)}`}</p>
+              {geo !== "idle" && place === start && (
                 <p role="status" className="mt-2 flex items-center gap-2 text-sm text-muted">
                   {geo === "locating" && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />}
-                  {geo === "locating" ? t.autoLocating : t.autoDenied}
+                  {geo === "locating" ? say(t, t.autoLocating, { city: start.name }) : t.autoDenied}
                 </p>
               )}
             </div>
@@ -230,10 +220,10 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
                     {inmetOn && <InmetDays t={t} lang={lang} days={inmet!.days} today={data.times[data.now_index]?.slice(0, 10)} />}
                     <button type="button" onClick={selectAll} className="mt-3 min-h-11 rounded-lg bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">{t.s.useAll}</button>
                   </div>
-                : <Now t={t} lang={lang} data={data} temps={temps} sky={nowSky(data, mode, enabled)} night={isNight(place.lat, place.lon)} line={headline(days, periods, lang, false)}
+                : <Now t={t} lang={lang} data={data} temps={temps} sky={nowSky(data, mode, enabled)} night={isNight(place.lat, place.lon)} line={headline(days, periods, t, lang)}
                     level={groupsOn > 1 ? confidence(days, periods) : null} obs={obs} groupsOn={groupsOn} onOpenChart={() => { setShowEach(true); goTo("grafico"); }} />}
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:col-start-2 sm:row-start-1 sm:mt-0 sm:self-start sm:pt-2">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-2 sm:gap-x-4 sm:row-start-1 sm:mt-0 sm:self-start sm:pt-2">
               <FavButton t={t} on={fav.isFav(place)} onClick={() => fav.toggle(place)} />
               <button type="button" onClick={share} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line-strong underline-offset-4 hover:text-ink">{copied ? <><Check size={16} aria-hidden="true" className="text-success" />{t.copied}</> : <><Link2 size={16} aria-hidden="true" />{t.share}</>}</button>
               <a href={mapHref} className="flex min-h-11 items-center gap-1.5 text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"><MapPin size={16} aria-hidden="true" />{t.seeOnMap}</a>
@@ -266,7 +256,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
               )}
               {showEach && showModeHelp && <p id="mode-help" className="mt-2 max-w-2xl text-sm text-muted">{t.modeHelp[mode]}</p>}
               {showEach && <Institutes t={t} data={data} inmet={inmet} enabled={enabled} toggle={toggle} all={selectAll} none={selectNone} />}
-              {view && modelsOn > 0 && <div className="mt-3"><Chart data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} each={showEach} /></div>}
+              {view && modelsOn > 0 && <div className="mt-3"><Chart t={t} data={view} variable={variable} label={t[mode]} nowIndex={view.now_index} cons={cons} enabled={enabled} lang={lang} title={t.chartTitle[variable]} theme={theme} each={showEach} /></div>}
               {view && modelsOn === 0 && (
                 <div className="mt-3 flex h-[200px] items-center justify-center rounded-lg border border-dashed border-line-strong p-6 text-center text-sm text-muted">
                   {inmetOn ? t.inmetOnly : t.pickOne}
@@ -286,7 +276,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
               <label className="text-xs text-muted">{t.s.showDays}
                 <select value={range} aria-label={t.s.showDaysLabel} onChange={(e) => changeRange(e.target.value as Range)}
                   className="ml-2 h-11 rounded-lg border border-line-strong bg-surface pl-3 pr-8 text-sm text-ink">
-                  {RANGES.map((r) => <option key={r} value={r}>{t.rangeDays(Number(r))}</option>)}
+                  {RANGES.map((r) => <option key={r} value={r}>{say(t, t.rangeDays, { n: Number(r) })}</option>)}
                 </select>
               </label>
             </div>
@@ -319,9 +309,9 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
         </div>
       </section>}
 
-      {city && <CitySummary city={city} lang={lang} live={allDays.length >= 7 && modelsOn > 0 ? { days: allDays.slice(0, 7), groups: groupsOn } : null} server={summary ?? null} />}
+      {city && <CitySummary t={t} city={city} lang={lang} live={allDays.length >= 7 && modelsOn > 0 ? { days: allDays.slice(0, 7), groups: groupsOn } : null} server={summary ?? null} />}
       </main>
-      <SiteFooter lang={lang} note={inmet ? (lang === "pt" ? "Previsão oficial desta cidade: INMET." : "Official forecast for this city: INMET.") : undefined} />
+      <SiteFooter t={t} lang={lang} note={inmet ? t.inmetNote : undefined} />
     </div>
   );
 }
@@ -371,7 +361,7 @@ function Institutes({ t, data, inmet, enabled, toggle, all, none }: {
   );
 }
 
-/** Só o INMET ligado: os dias dele, com o texto oficial (sem isso, a pessoa escolhia o INMET e não via nada dele). */
+/** Só o INMET ligado: os dias dele (sem isso, a pessoa escolhia o INMET e não via nada). O texto oficial só existe em português. */
 function InmetDays({ t, lang, days, today }: { t: Dict; lang: Lang; days: Inmet["days"]; today?: string }) {
   return (
     <ul className="mt-3 divide-y divide-line border-y border-line">
@@ -379,7 +369,7 @@ function InmetDays({ t, lang, days, today }: { t: Dict; lang: Lang; days: Inmet[
         <li key={d.date} className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[4rem_6rem_minmax(0,1fr)]">
           <span className="font-semibold">{d.date === today ? t.today : dayShort(d.date, lang)}</span>
           <span className="tabular-nums"><span className="text-muted">{deg(d.tmin, lang)}</span> <span className="font-display text-lg font-extrabold">{deg(d.tmax, lang)}</span></span>
-          {d.summary && <span lang="pt-BR" className="col-start-2 text-muted sm:col-start-3">{d.summary}</span>}
+          {lang === "pt" && d.summary && <span className="col-start-2 text-muted sm:col-start-3">{d.summary}</span>}
         </li>
       ))}
     </ul>
@@ -415,7 +405,7 @@ function ObsLine({ t, lang, o, forecast }: { t: Dict; lang: Lang; o: LatestObs; 
   const diff = forecast != null && ob.temp_c != null ? forecast - ob.temp_c : null;
   return (
     <p className="mt-1 text-muted" title={ob.raw}>
-      <Plane size={14} aria-hidden="true" className="mr-1 inline align-[-2px]" /><span className="text-ink">{t.observed}: <b>{deg(ob.temp_c, lang)}</b></span> {t.obsAt} {st.iata ?? st.icao} · {ago(ob.observed_utc, lang)}
+      <Plane size={14} aria-hidden="true" className="mr-1 inline align-[-2px]" /><span className="text-ink">{t.observed}{t.colon}<b>{deg(ob.temp_c, lang)}</b></span> {say(t, t.obsAt, { code: st.iata ?? st.icao })} · {ago(ob.observed_utc, lang)}
       {diff != null && <> · {t.obsDiff} {diff > 0 ? "+" : ""}{num(diff, lang, 1)}°</>}
     </p>
   );
@@ -442,8 +432,8 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
                 <td className="p-0"><label className="grid h-11 w-11 cursor-pointer place-items-center"><input type="checkbox" className="h-6 w-6 cursor-pointer accent-primary" checked={enabled(m.id)} onChange={() => toggle(m.id)} aria-label={`${m.institute} ${m.name}`} /></label></td>
                 <td className="p-2"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colorOf(m.id) }} />{m.institute}</td>
                 <td className="p-2">{m.name}{m.kind === "ai" && <span className="ml-2 rounded bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">{t.aiTag}</span>}</td>
-                <td className="p-2 text-muted">{lang === "en" ? m.resolution.replace("EUA", "USA") : m.resolution}</td>
-                <td className="p-2 tabular-nums">{reach ? t.horizonDays(reach) : "–"}</td>
+                <td className="p-2 text-muted">{m.resolution.replace("EUA", t.usa)}</td>
+                <td className="p-2 tabular-nums">{reach ? say(t, t.rangeDays, { n: reach }) : "–"}</td>
                 <td className="p-2">
                   {m.run_time ? ago(m.run_time, lang) : "–"}{" "}
                   <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${state === "fresh" ? "bg-success-bg text-success" : state === "stale" ? "bg-warning-bg text-warning" : "bg-surface-2 text-muted"}`}>
@@ -457,7 +447,7 @@ function ModelTable({ t, lang, data, enabled, toggle }: { t: Dict; lang: Lang; d
         </tbody>
       </table>
       {Object.keys(data.unavailable).length > 0 && (
-        <p className="mt-2 text-xs text-muted">{Object.keys(data.unavailable).join(", ")}: {t.unavailable}</p>
+        <p className="mt-2 text-xs text-muted">{Object.keys(data.unavailable).join(", ")}{t.colon}{t.unavailable}</p>
       )}
     </div>
   );
