@@ -1,0 +1,14 @@
+name: temp mundo
+on:
+  push:
+    branches: [temp/mundo]
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd apps/web && npm ci --silent --no-audit --no-fund
+      - run: node apps/web/tests/_mundo.mjs
