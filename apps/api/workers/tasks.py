@@ -1,21 +1,22 @@
 """Workers de coleta e verificação (Celery).
 
-- ingest_watchlist: a cada ciclo de modelo, grava o que cada modelo previu para
-  os pontos monitorados (model_runs + forecast_points). É o histórico próprio
-  que permite o ranking mundial de desempenho.
-- ingest_metars: uma vez por hora baixa o arquivo de cache do AWC (todos os
-  METARs atuais do mundo, um único download) e grava as observações dos
-  aeroportos ligados a watch_points.
-- verify_day: compara previsões antigas com observações e grava o erro em
-  forecast_verifications; daí saem os pesos do modo ponderado e o ranking.
+- catch_up: a única tarefa agendada. Faz o que ainda falta (as duas seguintes) e, se não falta nada, termina em
+  segundos. O GitHub atrasa e pula agendamentos (5 execuções em 36 horas, medido em 30/12/2026), então nenhuma
+  tarefa pode depender de rodar na hora certa: qualquer execução completa o que as outras não fizeram.
+- ingest_watchlist: uma vez por dia grava o que cada modelo previu para os pontos monitorados
+  (model_runs + forecast_points). É o histórico próprio que permite o ranking mundial de desempenho.
+- verify_day: quando um dia termina no mundo inteiro, busca os boletins daquele dia em todas as estações, compara com
+  as previsões e grava o erro em forecast_verifications; daí saem os pesos do modo ponderado e o ranking.
+- ingest_metars: os METARs de agora (só à mão; a verificação já busca o dia inteiro de uma vez).
 
 Rodar:  celery -A workers.tasks worker -B --loglevel=info
 """
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from time import monotonic
+from zoneinfo import ZoneInfo
 
 import httpx
 import psycopg
@@ -29,12 +30,7 @@ from app.registry import DEFAULT_MODELS, MODELS
 from app.settings import settings
 
 celery = Celery("worldweather", broker=settings.redis_url or "redis://localhost:6379/0")
-celery.conf.beat_schedule = {
-    # Uma rodada por dia: às 08:40 UTC as execuções das 00 UTC de todos os modelos já saíram.
-    "ingest": {"task": "workers.tasks.ingest_watchlist", "schedule": crontab(minute=40, hour=8)},
-    "metars": {"task": "workers.tasks.ingest_metars", "schedule": crontab(minute=12)},
-    "verify": {"task": "workers.tasks.verify_day", "schedule": crontab(minute=0, hour=4)},
-}
+celery.conf.beat_schedule = {"catch-up": {"task": "workers.tasks.catch_up", "schedule": crontab(minute="17,47", hour="8-23")}}
 
 VARS = ["temp", "rain", "wind", "pressure"]
 
@@ -219,10 +215,98 @@ VERIFY_VARS = {"temp": "temp_c", "wind": "wind_kmh", "pressure": "pressure_hpa"}
 
 @celery.task
 def verify_day(day: str | None = None) -> int:
-    """Erro absoluto por modelo, variável e horizonte para o dia indicado (padrão: ontem)."""
-    d = date.fromisoformat(day) if day else date.today() - timedelta(days=1)
+    """Erro absoluto por modelo, variável e horizonte: do dia indicado ou de todos os que terminaram e ainda não foram verificados."""
     with psycopg.connect(settings.database_url) as db:
-        return verify(db, d)
+        return asyncio.run(_verify_days(db, datetime.now(timezone.utc), date.fromisoformat(day) if day else None))
+
+
+def closed_day(now: datetime) -> date:
+    """O último dia que já terminou no mundo inteiro: a última meia-noite (UTC-12) é ao meio-dia UTC do dia seguinte."""
+    return (now - timedelta(hours=36)).date()
+
+
+async def _station_day(db, d: date, sleep=asyncio.sleep, group: int = 6) -> tuple[int, int]:
+    """Grava os boletins do dia local `d` em cada estação monitorada. Devolve quantas responderam e quantas foram pedidas.
+
+    Estações do mesmo fuso vão juntas, de 6 em 6: 24 horas de boletins de meia em meia hora ficam abaixo dos 400 que o
+    AWC devolve por consulta. Uma pausa de 1 s entre consultas respeita o limite de 100 por minuto.
+    """
+    aw, ends = AviationWeather(), {}
+    for icao, tz in db.execute("select a.icao, w.tz from airports a join watch_points w on w.id = a.point_id where w.active order by 1").fetchall():
+        end = datetime.combine(d, time(23, 30), ZoneInfo(tz)).astimezone(timezone.utc)  # 23h30 → 23h30: das 0h às 23h, com folga
+        ends.setdefault(end, []).append(icao)
+    lots = [(end, icaos[i:i + group]) for end, icaos in sorted(ends.items()) for i in range(0, len(icaos), group)]
+    heard, asked, calls, error = set(), sum(len(x) for _, x in lots), 0, ""
+    for k, (end, icaos) in enumerate(lots):
+        if k:
+            await sleep(1)
+        try:
+            obs = await aw.until(icaos, end, 24)
+        except Exception as e:
+            error = f"{type(e).__name__} {str(e)[:160]}"
+            print(f"boletins de {d}, {','.join(icaos)}: {error}")
+            continue
+        calls += 1
+        store_metars(db, obs)
+        heard |= {o["station"] for o in obs}
+    db.execute("insert into ingestion_logs(source_id, status, rows, calls, message) values ('awc',%s,%s,%s,%s)",
+               ("ok" if not error else "partial" if heard else "error", len(heard), calls, error or None))
+    db.commit()
+    return len(heard), asked
+
+
+async def _verify_days(db, now: datetime, only: date | None = None, sleep=asyncio.sleep) -> int:
+    """Verifica, em ordem, os dias que já terminaram no mundo inteiro e ainda não foram verificados.
+
+    Verificar um dia apaga as previsões dele. Por isso, se menos da metade das estações respondeu, o dia fica para a
+    próxima execução; depois de três dias de tentativas, vale o que houver.
+    """
+    last = db.execute("select max(valid_date) from forecast_verifications").fetchone()[0]
+    first = db.execute("select min(valid_local)::date from forecast_points").fetchone()[0]
+    end, total = only or closed_day(now), 0
+    day = only or (max(first, last + timedelta(days=1)) if first and last else first)
+    while day and day <= end:
+        heard, asked = await _station_day(db, day, sleep)
+        if heard < asked / 2 and not only and day > closed_day(now) - timedelta(days=3):
+            print(f"verificação de {day}: só {heard} de {asked} estações responderam; fica para a próxima execução")
+            break
+        n = verify(db, day)
+        db.commit()
+        print(f"verificação de {day}: {n} linhas, com boletins de {heard} de {asked} estações")
+        total, day = total + n, day + timedelta(days=1)
+    return total
+
+
+@celery.task
+def catch_up() -> int:
+    return asyncio.run(_catch_up(datetime.now(timezone.utc)))
+
+
+async def _catch_up(now: datetime, sleep=asyncio.sleep) -> int:
+    """Faz o que ainda falta hoje: verificar os dias que terminaram e, depois das 8h30 UTC, coletar as previsões."""
+    total, failed = 0, None
+    try:
+        with psycopg.connect(settings.database_url) as db:
+            total = await _verify_days(db, now, sleep=sleep)
+    except Exception as e:  # a verificação espera; o mapa, não
+        print(f"verificação: {type(e).__name__} {str(e)[:200]}")
+        failed = e
+    if (now.hour, now.minute) >= (8, 30):  # antes disso as rodadas das 00 UTC ainda não saíram
+        total += await _ingest(sleep=sleep)
+    if failed:
+        raise failed  # a execução aparece como falha no GitHub
+    return total
+
+
+def check_stations(*icaos: str) -> int:
+    """Mostra o que o AWC devolve para as 24 horas de ontem em algumas estações (diagnóstico; não grava nada)."""
+    end, aw = datetime.combine(date.today() - timedelta(days=1), time(23, 30), timezone.utc), AviationWeather()
+    obs = asyncio.run(aw.until(list(icaos) or ["SBGR", "SBGL", "KJFK", "EGLL", "RJTT", "ZBAA"], end, 24))
+    for s in sorted({o["station"] for o in obs}):
+        mine = sorted((o for o in obs if o["station"] == s), key=lambda o: o["observed_utc"])
+        slots = {x for o in mine if (x := hour_slot(o["observed_utc"], "UTC"))}
+        print(f"{s}: {len(mine)} boletins, de {mine[0]['observed_utc']:%d/%m %H:%M} a {mine[-1]['observed_utc']:%d/%m %H:%M} UTC, {len(slots)} horas cheias")
+    return len(obs)
 
 
 def verify(db, d: date) -> int:

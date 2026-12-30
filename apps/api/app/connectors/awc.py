@@ -3,8 +3,9 @@
 Dados do governo dos EUA (domínio público), sem chave. O AWC pede consultas
 pequenas e pouco frequentes (≈100/min por IP) e recomenda o arquivo de cache
 para volumes grandes: um único download traz o METAR mais recente de ~5.000
-estações. A coleta horária usa esse arquivo; a consulta "observado agora" de
-uma estação usa a API JSON com cache de 10 minutos.
+estações. A verificação do dia busca na API JSON os boletins do dia inteiro, em
+grupos pequenos de estações; a consulta "observado agora" de uma estação usa a
+mesma API com cache de 10 minutos.
 """
 from __future__ import annotations
 
@@ -61,6 +62,22 @@ def parse_metar_csv(text: str) -> list[dict]:
     return out
 
 
+def metar_row(m: dict) -> dict:
+    """Um boletim da API JSON com os mesmos campos do arquivo de cache (parse_metar_csv)."""
+    return {
+        "station": m.get("icaoId"),
+        "observed_utc": datetime.fromtimestamp(m["obsTime"], timezone.utc),
+        "temp_c": _f(m.get("temp")),
+        "dewpoint_c": _f(m.get("dewp")),
+        "wind_kmh": _kmh(m.get("wspd")),
+        "gust_kmh": _kmh(m.get("wgst")),
+        "wind_dir_deg": _f(m.get("wdir")),      # "VRB" (variável) vira None
+        "pressure_hpa": _f(m.get("slp")),       # só a pressão ao nível do mar, como no arquivo
+        "type": m.get("metarType") or "METAR",
+        "raw": m.get("rawOb"),
+    }
+
+
 def parse_metar_json(items: list[dict]) -> dict | None:
     """Converte a resposta de /api/data/metar?format=json (mais recente primeiro)."""
     if not items:
@@ -105,6 +122,14 @@ class AviationWeather:
         raw = r.content
         text = gzip.decompress(raw).decode("utf-8", "replace") if raw[:2] == b"\x1f\x8b" else r.text
         return parse_metar_csv(text)
+
+    async def until(self, icaos: list[str], end: datetime, hours: int) -> list[dict]:
+        """Boletins das estações nas `hours` horas antes de `end` (UTC). O AWC devolve no máximo 400 por consulta."""
+        cache.spend(self.name, budget=2000)
+        r = await self.client.get(f"{BASE}/api/data/metar", params={
+            "ids": ",".join(icaos), "format": "json", "date": end.strftime("%Y%m%d_%H%M"), "hours": hours})
+        r.raise_for_status()
+        return [metar_row(m) for m in (r.json() if r.content else []) if m.get("obsTime")]
 
     async def latest(self, icao: str) -> dict | None:
         key = f"awc:latest:{icao}"

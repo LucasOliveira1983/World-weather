@@ -1,27 +1,25 @@
 # Coleta automática do WORLD WEATHER (substitui um servidor de workers).
 # Precisa do segredo WW_DATABASE_URL (Supabase, "Session pooler").
-# Horários em UTC. Em repositório público o GitHub desliga agendamentos após
-# 60 dias sem atividade: um commit qualquer reativa.
+# Horários em UTC. O GitHub atrasa e pula agendamentos (5 execuções em 36 horas quando eram para ser 36, medido em 30/12/2026).
+# Por isso são muitos horários, e cada execução faz só o que ainda falta no dia; se não falta nada, termina em segundos.
+# Em repositório público o GitHub desliga agendamentos após 60 dias sem atividade: um commit qualquer reativa.
 name: Coleta
 on:
   schedule:
-    - cron: "12 * * * *"     # METARs, de hora em hora
-    - cron: "40 8 * * *"     # previsões: uma rodada por dia (execuções das 00 UTC já disponíveis)
-    - cron: "40 11,15,20 * * *"  # previsões: só completa os pontos que a rodada das 8h40 não conseguiu (se não falta nada, termina em segundos)
-    - cron: "15 7 * * *"     # verificação de ontem (04:15 em Brasília)
+    - cron: "17,47 8-23 * * *"   # previsões a partir das 8h30; verificação de ontem a partir das 12h (quando o dia acabou no mundo todo)
   workflow_dispatch:
     inputs:
       tarefa:
-        description: "Tarefa"
+        description: "Tarefa (auto = o que ainda falta hoje)"
         type: choice
-        options: [metars, forecasts, verify, models, steps]
-        default: metars
+        options: [auto, forecasts, verify, metars, models, steps, stations]
+        default: auto
       extra:
-        description: "forecasts: escreva todos para coletar de novo quem já tem a previsão de hoje · models: outros caminhos a testar"
+        description: "forecasts: escreva todos para coletar de novo quem já tem a previsão de hoje · verify: um dia (2026-12-27) · models e stations: o que testar"
         default: ""
 
 concurrency:
-  group: coleta-${{ startsWith(github.event.schedule, '40 ') && 'forecasts' || github.event.schedule || inputs.tarefa }}  # duas coletas de previsão nunca correm juntas
+  group: coleta-${{ contains(fromJSON('["models","steps","stations"]'), inputs.tarefa) && inputs.tarefa || 'dados' }}  # duas coletas nunca correm juntas
   cancel-in-progress: false
 
 jobs:
@@ -31,6 +29,7 @@ jobs:
     defaults: { run: { working-directory: apps/api } }
     env:
       PYTHONUNBUFFERED: "1"   # o log sai na hora: se a tarefa for interrompida, dá para ver onde parou
+      TAREFA: ${{ inputs.tarefa || 'auto' }}
       EXTRA: ${{ inputs.extra }}
       WW_DATABASE_URL: ${{ secrets.WW_DATABASE_URL }}
       WW_OPEN_METEO_API_KEY: ${{ secrets.WW_OPEN_METEO_API_KEY }}
@@ -40,13 +39,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip, cache-dependency-path: apps/api/requirements*.txt }
       - run: pip install -r requirements-worker.txt
-      - name: Escolher tarefa
-        id: t
-        run: |
-          case "${{ github.event.schedule }}" in
-            "12 * * * *")   echo "task=metars" >> "$GITHUB_OUTPUT" ;;
-            "40 8 * * *"|"40 11,15,20 * * *") echo "task=forecasts" >> "$GITHUB_OUTPUT" ;;
-            "15 7 * * *")   echo "task=verify" >> "$GITHUB_OUTPUT" ;;
-            *)              echo "task=${{ inputs.tarefa }}" >> "$GITHUB_OUTPUT" ;;
-          esac
-      - run: python -m workers.run ${{ steps.t.outputs.task }} $EXTRA
+      - run: python -m workers.run "$TAREFA" $EXTRA
