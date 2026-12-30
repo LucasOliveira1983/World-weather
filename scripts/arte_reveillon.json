@@ -1,0 +1,6 @@
+[{"id":"brasil","kicker":"RÉVEILLON 2027","when":"30/12 às 10h","rows":[
+{"name":"Santos","sky":"rain","a":"likely","t":27},{"name":"Rio de Janeiro","sky":"clear","a":"dry","t":29},{"name":"São Paulo","sky":"partly","a":"slim","t":24},{"name":"Florianópolis","sky":"rain","a":"likely","t":24},
+{"name":"Salvador","sky":"partly","a":"slim","t":27},{"name":"Recife","sky":"partly","a":"dry","t":27},{"name":"Fortaleza","sky":"partly","a":"dry","t":27},{"name":"Belo Horizonte","sky":"clear","a":"dry","t":22}]},
+{"id":"litoral-sp","kicker":"RÉVEILLON 2027 · LITORAL DE SP","when":"30/12 às 10h","rows":[
+{"name":"Santos","sky":"rain","a":"likely","t":27},{"name":"Guarujá","sky":"rain","a":"likely","t":27},{"name":"Praia Grande","sky":"rain","a":"likely","t":27},{"name":"São Vicente","sky":"rain","a":"likely","t":27},{"name":"Bertioga","sky":"showers","a":"maybe","t":27},
+{"name":"Itanhaém","sky":"rain","a":"likely","t":27},{"name":"São Sebastião","sky":"partly","a":"slim","t":28},{"name":"Ilhabela","sky":"partly","a":"slim","t":28},{"name":"Ubatuba","sky":"clear","a":"dry","t":27}]}]
