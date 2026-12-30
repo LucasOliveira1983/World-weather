@@ -193,4 +193,4 @@ Os desenhos do tempo (sol, lua, nuvens, chuva, neve) são próprios, coloridos e
 
 ## No código do site
 
-`apps/web/app/globals.css` declara cada token como `--ww-<nome>` (`--ww-primary`, `--ww-surface-2`…) com os valores do tema claro em `:root` e os do escuro em `[data-theme="dark"]`. O Tailwind expõe as mesmas cores como classes: `bg-surface`, `text-muted`, `border-line-strong`, `bg-primary text-on-primary`. Fora a barra do dia e os pontos do mapa, cores fixas (hex) não entram nos componentes. Peças repetidas (título de seção, seletor, link para outro site) ficam em `apps/web/app/ui.tsx`.
+`apps/web/app/globals.css` declara cada token como `--ww-<nome>` (`--ww-primary`, `--ww-surface-2`…; as duas cores da marca são `--ww-teal` e `--ww-blue`) com os valores do tema claro em `:root` e os do escuro em `[data-theme="dark"]`. O Tailwind expõe as mesmas cores como classes: `bg-surface`, `text-muted`, `border-line-strong`, `bg-primary text-on-primary`. Fora a barra do dia e os pontos do mapa, cores fixas (hex) não entram nos componentes. Peças repetidas (título de seção, seletor, link para outro site) ficam em `apps/web/app/ui.tsx`.
