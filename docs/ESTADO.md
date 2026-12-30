@@ -1,6 +1,6 @@
 # Estado do projeto
 
-## Onde paramos (30/12/2026, madrugada)
+## Onde paramos (30/12/2026, manhã)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
 - **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com quatro peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
@@ -17,6 +17,15 @@
 - **Pendências técnicas:** publicar qualquer mudança depois de 1º/1 (a página inicial é montada na publicação e ainda traz a faixa do Réveillon, que o navegador esconde); resumir por mês as verificações antigas até abril de 2027 (ver `docs/CUSTOS.md`); lista no lugar do mapa quando o aparelho não consegue desenhá-lo; cidades do mundo no mapa.
 - **Outros próximos passos:** resumo diário de acessos; neve e geada conferidas na primeira frente fria real; temperatura da água só se aparecer uma segunda fonte para comparar.
 
+## 30/12/2026 (manhã) — A coleta não depende mais do horário do GitHub
+
+- **O problema:** o GitHub atrasa e pula agendamentos. Em 36 horas rodou 5 das 36 coletas de estações; a previsão das 08h40 UTC saiu 8 horas depois, e a verificação do dia 28 teve só 492 comparações. Sem isso, não haveria "quem acertou ontem" nem ranking confiável.
+- **Agora** existe uma tarefa só, `auto` (`catch_up` em `workers/tasks.py`), agendada de meia em meia hora, das 8h às 23h UTC. Cada execução faz o que ainda falta e, se não falta nada, termina em segundos. Bastam uma ou duas por dia:
+  - **Verificação:** quando um dia termina no mundo inteiro (meio-dia UTC do dia seguinte), busca os boletins daquele dia em todas as estações, cada uma no seu fuso, e compara. Se o GitHub pular dias, a próxima execução verifica todos. Se menos da metade das estações responder, o dia espera.
+  - **Previsões do mapa:** a partir das 8h30 UTC, só nos pontos que ainda não têm a rodada de hoje.
+- **Primeira execução:** o dia 29 ficou com 5.026 comparações, com boletins de 110 das 120 estações, e os 232 pontos do mapa foram atualizados em 8 minutos (antes, 19).
+- **Arte do Réveillon** no projeto: `scripts/arte_reveillon.py`, com os números em `scripts/arte_reveillon.json`. Refeita às 10h; Lucas pediu outra para a manhã do dia 31.
+
 ## 30/12/2026 (madrugada) — "Vai chover na virada?", chuva no horário certo e preparo para mais gente
 
 Lucas: "Como fazer termos mais visitantes?" O primeiro passo do plano foi a página do Réveillon.
@@ -27,7 +36,7 @@ Lucas: "Como fazer termos mais visitantes?" O primeiro passo do plano foi a pág
 - Buscar outra cidade, copiar o link e enviar no WhatsApp com a frase pronta. `/reveillon#santos-sp` abre direto na cidade. Imagem própria no link.
 - Depois da meia-noite, a página mostra só o que falta (da meia-noite às 3h). Para que o Acre apareça, a consulta pede um dia a mais: lá ainda é a véspera.
 - `GET /v1/forecast/many`: temperatura, chuva e nuvens de até 60 lugares numa consulta, guardadas no banco por 1 h 30. Se o provedor falhar, vale a última resposta de até 12 h.
-- Arte para story e feed feita com os números da página, em 30/12 à 1h20. A previsão muda: refazer a arte antes de postar de novo.
+- Arte para story e feed feita com os números da página. A previsão muda: refazer a arte antes de postar de novo.
 
 **Chuva até 3 horas atrasada (corrigido)**
 - O Open-Meteo escreve às 18h a chuva das 15h às 18h. O site lia "18h às 21h", então toda chuva e neve aparecia até 3 horas depois do certo, desde o começo do projeto. Conferido com dados reais: 23 de 24 pares de modelo e lugar (no outro não choveu).
@@ -35,7 +44,7 @@ Lucas: "Como fazer termos mais visitantes?" O primeiro passo do plano foi a pág
 
 **Coleta diária do mapa**
 - A de 29/12 foi interrompida aos 20 minutos, e o modelo alemão (DWD) nunca tinha entrado: o horário da rodada dele vem por um desvio que não seguíamos.
-- Agora ela retoma de onde parou, para quando o provedor recusa (limite por hora ou por dia) e tem três rodadas de reforço (11h40, 15h40 e 20h40 UTC) que só completam o que faltou.
+- Agora ela retoma de onde parou, para quando o provedor recusa (limite por hora ou por dia) e só completa o que faltou nas execuções seguintes.
 
 **Preparo para muita gente ao mesmo tempo**
 - A rede da Vercel passou a guardar as respostas da API: previsão por 10 min, mar por 30 min, busca por 1 dia. Quem abre a mesma cidade recebe a mesma cópia, sem rodar a API nem gastar a cota do Open-Meteo. Se o provedor recusar, a última cópia vale por mais 6 h. Erros e câmeras do Windy (links que vencem em 10 min) nunca são guardados (`share` em `app/main.py`).

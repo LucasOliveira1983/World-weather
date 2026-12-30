@@ -28,8 +28,8 @@ No repositório: **Settings → Secrets and variables → Actions → New reposi
 Aba **Actions → Banco → Run workflow** (deixe 120 pontos) → **Run workflow**.
 Isso cria as tabelas e os 120 pontos monitorados (grandes aeroportos, até 3 por país).
 
-A partir daí a coleta roda sozinha (**Actions → Coleta**): METAR de hora em hora, previsões uma vez por dia (05:40 em Brasília, com três rodadas de reforço às 08:40, 12:40 e 17:40 que só completam o que faltou) e verificação diária (04:15).
-Para testar na hora: **Coleta → Run workflow → metars**.
+A partir daí a coleta roda sozinha (**Actions → Coleta**), marcada de meia em meia hora entre 5h e 21h de Brasília. O GitHub atrasa e pula horários, então cada execução faz só o que ainda falta no dia: as previsões do mapa (a partir das 5h30) e a verificação da véspera (a partir das 9h). Se não falta nada, termina em segundos.
+Para rodar na hora: **Coleta → Run workflow → auto**. Para ver se as estações respondem: **stations**.
 
 ## 4. API — Vercel
 
@@ -71,4 +71,4 @@ Cota gratuita: 10.000 unidades/dia; cada cidade nova gasta ~101 e fica 6 h em ca
 - **Open-Meteo gratuito:** uso não comercial e até 10.000 chamadas/dia **por IP**. A coleta pede 10 pontos por vez, com pausa, e para quando é recusada, mas o GitHub Actions e o Vercel usam IPs compartilhados com outros usuários: se aparecer "Daily API request limit exceeded" em `ingestion_logs`, é hora do plano comercial (chave em `WW_OPEN_METEO_API_KEY`) ou de uma instância própria.
 - **Supabase gratuito:** 500 MB por projeto. A coleta foi dimensionada para isso: uma rodada por modelo por dia, 5 dias a cada 3 h (~38 mil linhas/dia), previsões apagadas após a verificação e verificação guardada em totais diários (~2,5 MB/dia, medido em 30/12/2026: os dias antigos precisam ser resumidos até abril de 2027). Acompanhe em *Settings → Usage → Database Size*.
 - **GitHub Actions:** em repositório público, agendamentos são desligados após 60 dias sem commits. Qualquer commit reativa.
-- **Projetos gratuitos do Supabase pausam** após 7 dias com pouca atividade; a coleta horária mantém o banco ativo.
+- **Projetos gratuitos do Supabase pausam** após 7 dias com pouca atividade; a coleta diária mantém o banco ativo.

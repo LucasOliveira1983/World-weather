@@ -38,7 +38,7 @@ JMA e AIFS saem a cada 6 h. Ao pedir dados a cada 3 h, o acumulado de 6 h é div
 - O worker `ingest_watchlist` começa a guardar previsões desde o primeiro dia. Falta a fonte de **observações**: METAR (aeroportos) é a mais limpa globalmente; INMET para o Brasil; verificar a licença do OGIMET antes de usar.
 - Um ranking confiável precisa de ~90 dias de dados por região e horizonte. Vale começar a coletar antes mesmo do lançamento.
 
-**Situação em 29/12/2026:** resolvido para temperatura, vento e pressão. METARs coletados de hora em hora e verificação diária desde 28/12/2026; os ~90 dias se completam no fim de março de 2027. Chuva ainda depende das estações do INMET.
+**Situação em 30/12/2026:** resolvido para temperatura, vento e pressão. Verificação diária desde 28/12/2026 e, desde o dia 29, com os boletins do dia inteiro de cada estação (ver o item 15); os ~90 dias se completam no fim de março de 2027. Chuva ainda depende das estações do INMET.
 
 ## 7. "Câmeras ao vivo" quase sempre serão imagens periódicas
 
@@ -78,6 +78,10 @@ As verificações diárias, que vão alimentar o ranking dos institutos, ocupam 
 ## 14. A hora da chuva depende de como cada fonte conta (corrigido em 30/12/2026)
 
 O Open-Meteo escreve em cada horário a chuva das horas **anteriores**. Lida como "a partir daquele horário", ela aparecia até 3 horas atrasada no site inteiro. A API agora corrige isso, com teste. Vale para toda fonte nova: confira se a soma é do período anterior ou do seguinte antes de integrar.
+
+## 15. O agendador do GitHub não é pontual (corrigido em 30/12/2026)
+
+Ele atrasa e pula horários: em 36 horas, rodou 5 das 36 coletas marcadas de hora em hora, e a previsão diária saiu 8 horas depois. Servidor próprio resolveria, mas custa. **Decisão:** muitos horários marcados e uma tarefa única que faz o que ainda falta no dia; bastam uma ou duas execuções. Toda tarefa agendada nova segue essa regra.
 
 ## Status do MVP 1.0 (atualizado em 30/12/2026)
 

@@ -56,7 +56,7 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 | Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS |
 | Visualização | Apache ECharts (gráficos), MapLibre GL JS (mapas) |
 | Backend | Python, FastAPI |
-| Tarefas | GitHub Actions agendado (coleta, verificação e câmeras); Celery + Redis só para quem rodar com servidor próprio |
+| Tarefas | GitHub Actions agendado (coleta, verificação e câmeras). Ele atrasa e pula horários: nenhuma tarefa pode depender de rodar na hora certa; cada execução completa o que as outras não fizeram. Celery + Redis só para quem rodar com servidor próprio |
 | Banco | PostgreSQL 16 + PostGIS (TimescaleDB opcional) |
 | Arquivos | Object storage para dados brutos (GRIB/NetCDF) quando necessários |
 | Infra | Vercel (site e API), Supabase (Postgres gerenciado), GitHub com CI no Actions, domínio no Registro.br; Docker para desenvolvimento |
@@ -70,7 +70,7 @@ apps/api/          FastAPI: conectores, motor de consenso, rotas, workers
   app/registry.py  catálogo de modelos (com grupo de independência) e fontes
   app/consensus.py motor de consenso — FONTE DA VERDADE do algoritmo
   app/connectors/  um arquivo por fonte (openmeteo.py, nws.py, …)
-  workers/tasks.py coleta (ingest_watchlist) e verificação (verify_day)
+  workers/tasks.py o que falta no dia (catch_up): coleta (ingest_watchlist) e verificação (verify_day)
   tests/           pytest; sem rede (respx)
 apps/web/          Next.js
 db/migrations/     SQL versionado
