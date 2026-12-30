@@ -7,6 +7,7 @@ Estes são de 30/12/2026, 11h. Para um post novo, "diferencas" mostra onde os in
 Usa as fontes (npm ci em apps/web), o logo e as bandeiras do site, e o mapa de pontos (scripts/mapa_pontos.txt,
 feito com o contorno dos continentes da Natural Earth, de domínio público).
 O Instagram corta a grade em 3:4: o que importa fica a 34 px ou mais das laterais.
+Cada quadro sai também em quadrado (1080 x 1080, "-quadrado"): entra inteiro no corte com que o Instagram abre.
 """
 import asyncio, base64, math, random, sys
 from pathlib import Path
@@ -79,5 +80,9 @@ async def main(out):
             bg,html=f(); pg=await b.new_page(viewport={'width':w,'height':h})
             await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}*{{box-sizing:border-box;margin:0}}body{{width:{w}px;height:{h}px;overflow:hidden;position:relative;{bg};font-family:R}}svg.bg{{position:absolute;inset:0}}</style><body>{html}</body></html>')
             await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(250); await pg.screenshot(path=str(out/f'{n}.png')); await pg.close()
+            if w==h: continue
+            pg=await b.new_page(viewport={'width':h,'height':h},device_scale_factor=1080/h)
+            await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}*{{box-sizing:border-box;margin:0}}body{{width:{h}px;height:{h}px;overflow:hidden;position:relative;{bg};font-family:R}}main{{position:absolute;left:{(h-w)//2}px;top:0;width:{w}px;height:{h}px}}svg.bg{{position:absolute;inset:0;overflow:visible}}</style><body><main>{html}</main></body></html>')
+            await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(250); await pg.screenshot(path=str(out/f'{n}-quadrado.png')); await pg.close()
         await b.close()
 if __name__=='__main__': asyncio.run(main(sys.argv[1]))

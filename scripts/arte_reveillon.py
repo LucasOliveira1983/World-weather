@@ -1,4 +1,4 @@
-"""Arte do Réveillon para Instagram e WhatsApp: story (1080x1920) e feed (1080x1350), e a imagem do link (1200x630).
+"""Arte do Réveillon para Instagram e WhatsApp: story (1080x1920), feed (1080x1350) e quadrado (1080x1080), e a imagem do link (1200x630).
 
 Uso:  python3 scripts/arte_reveillon.py scripts/arte_reveillon.json <pasta>     as artes, uma dupla por grupo do arquivo
       python3 scripts/arte_reveillon.py link <pasta>                            a imagem do link (public/og/reveillon.png)
@@ -43,8 +43,11 @@ def icon(sky,s):
     d=lambda n:'<g stroke="#4fb0ff" stroke-width="2.4" stroke-linecap="round">'+''.join(f'<line x1="{x}" y1="24.5" x2="{x-1.4}" y2="28.5"/>' for x in (11,16,21)[:n])+'</g>'
     body={'clear':m(),'partly':m(.62,9,-1.5)+c(1.5),'cloudy':c(-3.5,'#8ea4ba')+c(1.5),'showers':c(-2)+d(2),'rain':c(-2,'#a9bdd1')+d(3)}[sky]
     return f'<svg width="{s}" height="{s}" viewBox="0 0 32 32">{body}</svg>'
-async def shot(b,html,w,h,out):
-    pg=await b.new_page(viewport={'width':w,'height':h}); await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}*{{box-sizing:border-box;margin:0}}body{{width:{w}px;height:{h}px;overflow:hidden;position:relative;{BG};color:#fff;font-family:R}}svg.bg{{position:absolute;inset:0}}</style><body>{html}</body></html>')
+async def shot(b,html,w,h,out,side=None):
+    """side: a mesma arte no meio de um quadrado desse lado, reduzida para 1080"""
+    W_=side or w; pg=await b.new_page(viewport={'width':W_,'height':h},device_scale_factor=1080/side if side else 1)
+    lados=f'<svg class="bg" width="{side}" height="{h}">{stars(side,h,60,9,((side-w)/2,0,(side+w)/2,h))}</svg>' if side else ''
+    await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}*{{box-sizing:border-box;margin:0}}body{{width:{W_}px;height:{h}px;overflow:hidden;position:relative;{BG};color:#fff;font-family:R}}main{{position:absolute;left:{(W_-w)//2}px;top:0;width:{w}px;height:{h}px}}svg.bg{{position:absolute;inset:0;overflow:visible}}</style><body>{lados}<main>{html}</main></body></html>')
     await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(250); await pg.screenshot(path=out); await pg.close()
 ANS={'dry':('Sem chuva','#6ff0df'),'slim':('Pouca chance','#d5e3f1'),'maybe':('Pode chover','#8fc7ff'),'likely':('Chuva provável','#5db4ff'),'heavy':('Chuva forte','#5db4ff')}
 def og():
@@ -75,6 +78,7 @@ async def main(source,folder):
         else:
             for d in json.load(open(source,encoding='utf-8')):
                 for n,h in (('story',1920),('feed',1350)): await shot(b,arte(d,h),1080,h,str(out/f"reveillon-{d['id']}-{n}.png"))
+                await shot(b,arte(d,1350),1080,1350,str(out/f"reveillon-{d['id']}-quadrado.png"),side=1350)
         await b.close()
 
 if __name__=='__main__':
