@@ -1,0 +1,29 @@
+# Lê do site no ar os números que entram nas artes do Instagram e do WhatsApp (o resultado sai no registro da execução).
+name: Números para as artes
+on:
+  workflow_dispatch:
+    inputs:
+      tarefa:
+        description: "virada | placar | diferencas"
+        default: diferencas
+      data:
+        description: "dia da previsão (AAAA-MM-DD), para placar e diferencas"
+        default: ""
+      cidades:
+        description: "para o placar, separadas por ponto e vírgula"
+        default: "Tóquio;Paris;Rio de Janeiro"
+jobs:
+  numeros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --silent --no-audit --no-fund
+        working-directory: apps/web
+      - env:
+          TAREFA: ${{ inputs.tarefa }}
+          DATA: ${{ inputs.data }}
+          CIDADES: ${{ inputs.cidades }}
+        run: node scripts/numeros.mjs "$TAREFA" ${DATA:+"$DATA"} "$CIDADES"

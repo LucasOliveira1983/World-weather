@@ -48,6 +48,7 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 17. **Um número só.** O mesmo dia nunca aparece com dois valores na página, e ícone, palavra e frase usam o mesmo limite. Dia incerto é dito com o selo "incerto" e a distância entre a menor e a maior previsão.
 18. **Só mostramos o que dá para comparar.** Dado de um modelo só, sem outra fonte para conferir, fica de fora (foi o caso da temperatura da água). "Mar" só em cidade de litoral.
 19. **Claro por padrão.** O site abre claro para todo mundo; o escuro é escolha de quem toca na lua. Tudo funciona igual nos dois.
+20. **O site é mundial.** Exemplos, listas, textos e artes usam cidades de vários continentes. Santos, ou qualquer cidade de quem trabalha no projeto, só aparece quando é o assunto.
 
 ## 4. Arquitetura
 

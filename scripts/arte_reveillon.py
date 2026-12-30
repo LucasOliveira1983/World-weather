@@ -3,10 +3,12 @@
 Uso:  python3 scripts/arte_reveillon.py scripts/arte_reveillon.json <pasta>     as artes, uma dupla por grupo do arquivo
       python3 scripts/arte_reveillon.py link <pasta>                            a imagem do link (public/og/reveillon.png)
 
-Os números do arquivo são copiados da página www.worldweather.com.br/reveillon na hora de fazer a arte:
+O arquivo com os números sai pronto do site no ar: node scripts/numeros.mjs virada > scripts/arte_reveillon.json
+(ou, no GitHub, Actions → "Números para as artes" → tarefa "virada"). O que cada campo quer dizer:
   a    resposta: dry (sem chuva), slim (pouca chance), maybe (pode chover), likely (chuva provável), heavy (chuva forte)
   sky  desenho:  clear, partly, cloudy, showers (pode chover), rain (chuva provável ou forte)
   t    temperatura da meia-noite; "when" é a hora da previsão que aparece no rodapé.
+  h    só nas cidades do mundo: a hora de Brasília em que é a virada lá.
 Precisa de: npm ci em apps/web (fontes), pip install playwright e um Chrome (WW_CHROME aponta para outro caminho).
 """
 import asyncio, base64, json, math, os, random, sys
@@ -52,16 +54,17 @@ def og():
     <p style="font:400 33px/1.35 R;color:#d5e3f1;margin-top:26px;width:640px">Compare o que 7 institutos de meteorologia preveem para a sua cidade.</p></div>
     <div style="position:absolute;left:76px;bottom:56px;display:flex;align-items:center;gap:18px"><img width="58" height="58" style="background:#fff;border-radius:14px;padding:6px" src="data:image/svg+xml;base64,{logo}"><b style="font:700 32px/1 J">worldweather.com.br/reveillon</b></div>'''
 def arte(d,h):
-    story=h==1920; top=214 if story else 74; rows=d['rows']; rh=(94 if story else 82) if len(rows)<=8 else (84 if story else 73); fs=44 if story else 38
+    story=h==1920; top=214 if story else 74; rows=d['rows']; rh=(94 if story else 82) if len(rows)<=8 else (84 if story else 70 if 'h' in rows[0] else 73); fs=44 if story else 38
     sky=stars(1080,h,150,3,(50,top-30,1030,h-(270 if story else 40)))+(burst(890,300,190,TEAL,20,2)+burst(1010,565,92,GOLD,16,5,.9)+burst(690,140,84,BLUE,14,7,.85) if story else burst(905,165,165,TEAL,20,2)+burst(1010,370,80,GOLD,16,5,.9)+burst(700,60,70,BLUE,14,7,.8))
-    li=''.join(f'''<div style="display:flex;align-items:center;height:{rh}px;border-top:1.5px solid rgba(255,255,255,.16)">{icon(r['sky'],58 if story else 50)}<b style="font:700 {fs}px/1 J;margin-left:22px;flex:1;white-space:nowrap;letter-spacing:-.5px">{r['name']}</b>
+    world='h' in rows[0]; hour=lambda r: f'''<span style="font:700 {fs-9}px/1 R;color:#5fe6d6;width:{fs*2.15:.0f}px;white-space:nowrap">{r['h']}</span>''' if world else ''
+    li=''.join(f'''<div style="display:flex;align-items:center;height:{rh}px;border-top:1.5px solid rgba(255,255,255,.16)">{hour(r)}{icon(r['sky'],58 if story else 50)}<b style="font:700 {fs}px/1 J;margin-left:22px;flex:1;white-space:nowrap;letter-spacing:-.5px">{r['name']}</b>
       <span style="font:700 {fs-8}px/1 R;color:{ANS[r['a']][1]};margin-right:30px;white-space:nowrap">{ANS[r['a']][0]}</span><b style="font:800 {fs+4}px/1 J;width:{fs*2.1}px;text-align:right">{r['t']}°</b></div>''' for r in rows)
     return f'''<svg class="bg" width="1080" height="{h}">{sky}</svg>
     <div style="position:absolute;left:72px;right:72px;top:{top}px"><p style="font:700 {34 if story else 30}px/1 R;color:#5fe6d6;letter-spacing:.5px">{d['kicker']}</p>
     <h1 style="font:800 {114 if story else 100}px/1.02 J;letter-spacing:-3.5px;margin-top:20px">Vai chover<br>na virada?</h1>
-    <p style="font:400 {36 if story else 32}px/1.35 R;color:#d5e3f1;margin-top:{24 if story else 18}px">O que 7 institutos de meteorologia preveem<br>para 31/12, das 21h às 3h.</p>
+    <p style="font:400 {36 if story else 32}px/1.35 R;color:#d5e3f1;margin-top:{24 if story else 18}px">O que 7 institutos de meteorologia preveem<br>para 31/12, das 21h às 3h{' de cada lugar' if world else ''}.</p>
     <div style="margin-top:{44 if story else 30}px;border-bottom:1.5px solid rgba(255,255,255,.16)">{li}</div>
-    <p style="font:400 {27 if story else 25}px/1.3 R;color:#b9cce0;margin-top:20px">Temperatura à meia-noite. Previsão de {d['when']}; pode mudar.</p></div>
+    <p style="font:400 {27 if story else 25}px/1.3 R;color:#b9cce0;margin-top:20px">{'À esquerda, a hora de Brasília em que é a virada lá.<br>' if world else ''}Temperatura à meia-noite. Previsão de {d['when']}; pode mudar.</p></div>
     <div style="position:absolute;left:72px;right:72px;bottom:{300 if story else 58}px;display:flex;align-items:center;gap:20px"><img width="{76 if story else 66}" height="{76 if story else 66}" style="background:#fff;border-radius:18px;padding:8px" src="data:image/svg+xml;base64,{logo}">
     <div><p style="font:400 {30 if story else 27}px/1.2 R;color:#d5e3f1">Veja a sua cidade em</p><b style="font:700 {42 if story else 38}px/1.2 J">worldweather.com.br/reveillon</b></div></div>'''
 async def main(source,folder):

@@ -145,10 +145,18 @@ Números que mudam ou se comparam usam algarismos tabulares (`font-variant-numer
 ## Página de data (Réveillon)
 
 - Uma pergunta no título ("Vai chover na virada do ano?") e a resposta logo abaixo, em uma frase com a contagem das cidades.
-- Lista por região. Cada linha: desenho do tempo, cidade, resposta em palavras, quantos institutos preveem e a temperatura. Tocar abre o número de cada instituto.
+- Lista por região, começando por "Pelo mundo", na ordem em que a virada acontece, com a hora de Brasília ao lado do nome ("Sydney às 10h"; depois, "já é 2027"). Cada linha: desenho do tempo, cidade, resposta em palavras, quantos institutos preveem e a temperatura. Tocar abre o número de cada instituto.
 - Chuva em `rain`; sem chuva em `ink`. A palavra vem sempre com a contagem ("6 de 7 preveem").
 - Uma faixa em `primary`, logo abaixo do cabeçalho, leva até ela só nos dias em volta da data.
 - Arte para redes sociais: fundo azul-marinho em degradê, fogos feitos de pontos como os círculos do logo, no máximo 9 cidades, a hora da previsão e o endereço da página.
+
+## Instagram
+
+- Foto: o símbolo sobre `surface-2`, para o círculo branco do centro aparecer.
+- Posts de 1080 × 1350, com o que importa a 34 px ou mais das laterais (a grade corta em 3:4). Stories de 1080 × 1920.
+- Desenho feito de pontos, como os círculos do logo: sol de dia, fogos à noite e o mapa do mundo.
+- Cidades de vários continentes, com números lidos do site na hora (`scripts/numeros.mjs`) e a hora da previsão escrita. Azul para quem espera menos calor, vermelho para quem espera mais.
+- Legenda curta: a pergunta, o que o site faz de diferente e o link da bio.
 
 ## A página de previsão, de cima para baixo
 
@@ -170,7 +178,7 @@ Cada um tem guia de uso e prévia viva nos dois temas.
 
 - Linguagem do dia a dia, frases curtas, voz ativa, nos cinco idiomas: português, inglês, espanhol, francês e chinês. Nenhum é tradução ao pé da letra: "eles concordam" vira a frase que alguém daquele país diria.
 - Marca, siglas dos institutos e nomes dos modelos não se traduzem. "WORLD WEATHER" é igual em todos.
-- Mostrar com números de hoje sempre que possível: "Hoje em Santos, o UK Met Office prevê 32° e o NOAA, 29°. Um app comum mostraria só um desses números."
+- Mostrar com números de hoje sempre que possível: "Em Tóquio, no dia 1º, o JMA prevê 15° e a IA do ECMWF, 8°. Um app comum mostraria só um desses números." O site é mundial: os exemplos são cidades de vários continentes.
 - Na contagem, "previsões": são 9 previsões de 8 institutos, porque o ECMWF tem duas.
 - Dias por extenso curto ("Qui 31"); períodos com nome (madrugada, manhã, tarde, noite). Tempo relativo para atualizações ("há 9 h", "imagem de há 5 min"); horários locais do lugar pesquisado.
 - Unidades sempre junto ao número (°, mm, km/h, %, m). Decimais, datas e dias da semana no formato de cada idioma (3,5 mm em português; 3.5 mm em inglês).
