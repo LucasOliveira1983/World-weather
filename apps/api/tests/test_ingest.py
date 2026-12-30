@@ -159,7 +159,7 @@ def test_one_run_verifies_every_day_that_was_missed(monkeypatch):
             pid = db.execute("""insert into watch_points(name, country, geom, tz) values (%s, 'BR', 'SRID=4326;POINT(0 0)', %s) returning id""", (icao, tz)).fetchone()[0]
             db.execute("insert into airports(icao, name, country, geom, point_id) values (%s, %s, 'BR', 'SRID=4326;POINT(0 0)', %s)", (icao, icao, pid))
             _store_bundle(db, pid, ForecastBundle(lat=0, lon=0, timezone=tz, step_hours=3, models=[
-                ModelForecast("gfs_seamless", "2026-12-28T00:00:00+00:00", times, {"temp": [22.0] * 24, "rain": [0] * 24, "wind": [18.52] * 24, "pressure": [None] * 24})]))
+                ModelForecast("gfs_seamless", "2026-12-28T00:00:00+00:00", times, {"temp": [22.0] * 24, "rain": [0] * 24, "wind": [18.5] * 24, "pressure": [None] * 24})]))
             ids.append(pid)
         db.commit()
         left = lambda: [r[0] for r in db.execute("select distinct valid_local::date from forecast_points where point_id = any(%s) order by 1", (ids,))]  # noqa: E731
