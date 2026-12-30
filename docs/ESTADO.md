@@ -3,17 +3,19 @@
 ## Onde paramos (30/12/2026, manhã)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
-- **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com quatro peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
+- **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com cinco peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
   - [Alinhamentos gerais](https://claude.ai/artifact/BpgkGdVKQQQpR21N6FAidP): resumo, linha do tempo, decisões, fontes, contas, custos e próximos passos (vem deste arquivo e de `docs/CUSTOS.md`).
   - [Prompt Mestre](https://claude.ai/artifact/R9oZpnAw1CUgPoKiuSSQyJ): `docs/PROMPT_MESTRE.md` + `docs/REVISAO_CRITICA.md`.
   - [Design system](https://claude.ai/artifact/PaUVpjGHUrh3rF8JSAvDs6): `docs/design-system/project`.
   - [Protótipo](https://claude.ai/artifact/1Pm8hpZ5bgcFpRwxSzwUHc) de 27/12: `prototype/`, guardado como registro.
+  - [WORLD WEATHER no Instagram](https://claude.ai/artifact/9Bvt2jAWSpbUinefz41EPU): prévia do perfil, foto, primeiro post em 4 quadros (editáveis) e os textos para colar.
 - **Tema:** claro para todo mundo, mesmo com o aparelho no escuro. O escuro é só para quem toca na lua (a escolha fica no aparelho).
 - **Idiomas:** português na raiz; `/en`, `/es`, `/fr` e `/zh` com endereços traduzidos (`/es/pronostico/madrid-espana`). Na primeira visita a página inicial abre no idioma do aparelho; a escolha no menu vale mais e fica guardada.
 - **Réveillon:** https://www.worldweather.com.br/reveillon, "Vai chover na virada?" em 50 cidades. O endereço serve para todos os anos: fora de 17 a 31 de dezembro ele diz quando a previsão volta. A faixa azul que leva até ela aparece de 26/12 às 3h de 1º/1, na página inicial e nas cidades do Brasil, só em português.
 - **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase + ações · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico (Combinada / Cada instituto) · próximos dias (tocar leva ao placar) · convite para instalar (celular) · mar (só litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como ler esta página" · resumo escrito (páginas de cidade) · rodapé.
 - **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura; o mesmo dia nunca aparece com dois números.
 - **Plano proposto para ter mais visitantes** (30/12): 1) Réveillon, feito; 2) botão de compartilhar no WhatsApp, com a imagem do link mostrando a previsão da cidade; 3) "quem acertou ontem", em janeiro, e depois um ranking para oferecer à imprensa; 4) Google: mais cidades pequenas e praias; 5) Reddit e Hacker News por último. Sem anúncio pago.
+- **Instagram** (30/12, 11h): Lucas pediu para criar um perfil do site. Peças prontas em `scripts/pecas_instagram.py` e na pasta; a conta quem cria é ele, no celular. Primeira opção de nome: `worldweather.com.br`. Ordem dos posts: "29° ou 37°?" (fixado), Réveillon Brasil, Réveillon litoral de SP. **Falta:** ele mandar o @, para entrar no rodapé (5 idiomas) e em `/reveillon`.
 - **Pendências técnicas:** publicar qualquer mudança depois de 1º/1 (a página inicial é montada na publicação e ainda traz a faixa do Réveillon, que o navegador esconde); resumir por mês as verificações antigas até abril de 2027 (ver `docs/CUSTOS.md`); lista no lugar do mapa quando o aparelho não consegue desenhá-lo; cidades do mundo no mapa.
 - **Outros próximos passos:** resumo diário de acessos; neve e geada conferidas na primeira frente fria real; temperatura da água só se aparecer uma segunda fonte para comparar.
 
