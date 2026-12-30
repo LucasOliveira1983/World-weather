@@ -11,4 +11,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: cd apps/web && npm ci --silent --no-audit --no-fund
-      - run: node apps/web/tests/_mundo.mjs
+      - run: node scripts/numeros.mjs virada
+      - run: node scripts/numeros.mjs placar 2027-01-01 "Rio de Janeiro;Tóquio;Paris;Auckland"
+      - run: node scripts/numeros.mjs diferencas 2027-01-01
