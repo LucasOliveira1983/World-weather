@@ -1,0 +1,11 @@
+# Confere o site no ar pela rede do GitHub: situação, tempo de resposta e se a rede da Vercel está guardando as previsões.
+name: No ar
+on:
+  workflow_dispatch: {}
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/no_ar.sh

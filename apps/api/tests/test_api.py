@@ -35,6 +35,8 @@ def test_compare_returns_models_and_consensus():
     t0 = j["consolidated"]["temp"][0]
     # ECMWF (20, 21) vira um grupo = 20.5; GFS = 22 -> média 21.25 com 2 grupos
     assert t0["n_groups"] == 2 and abs(t0["value"] - 21.25) < 1e-9
+    # a mesma cidade, para muita gente: a rede da Vercel guarda por 10 min e, se o provedor cair, vale a última por 6 h
+    assert r.headers["cache-control"] == "public, max-age=0, s-maxage=600, stale-while-revalidate=600, stale-if-error=21600"
     assert j["consolidated"]["temp"][2] is None
     assert j["attribution"]
 
@@ -87,7 +89,16 @@ def test_forecast_many_places():
 def test_provider_failure_is_502_not_crash():
     respx.get(url__regex=r".*/v1/forecast.*").mock(return_value=httpx.Response(429, json={"error": True, "reason": "limit"}))
     r = client.get("/v1/forecast/compare", params={"lat": 10.5, "lon": 10.5})
-    assert r.status_code == 502
+    assert r.status_code == 502 and "s-maxage" not in r.headers.get("cache-control", "")  # erro nunca fica guardado
+
+
+@respx.mock
+def test_answer_without_the_provider_is_not_shared():
+    """Com o geocodificador fora do ar a busca ainda acha aeroportos, mas essa resposta incompleta não pode ficar guardada um dia."""
+    respx.get(url__regex=r".*/v1/search.*").mock(return_value=httpx.Response(500))
+    r = client.get("/v1/geocode", params={"q": "guarulhos aeroporto"})
+    assert r.status_code == 200 and "cache-control" not in r.headers
+    assert "cache-control" not in client.get("/health").headers
 
 
 def test_geocode_accepts_coordinates():

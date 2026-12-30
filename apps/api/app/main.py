@@ -24,7 +24,7 @@ import time
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from .cache import BudgetExceeded, cache
@@ -53,6 +53,16 @@ marine = Marine()
 
 # neve conta como chuva: o que importa é quantos institutos preveem acima do limiar
 KIND = {"temp": "temp", "rain": "rain", "wind": "wind", "gust": "wind", "pressure": "pressure", "cloud": "cloud", "snow": "rain"}
+
+
+def share(r: Response, seconds: int, fallback: int = 6 * 3600) -> None:
+    """Deixa a rede da Vercel guardar a resposta: quem abre a mesma cidade nesses segundos recebe a mesma cópia, sem rodar a API
+    nem gastar a cota grátis do Open-Meteo. Vencido o prazo, ela entrega a cópia e busca outra por trás; se o provedor
+    recusar, a cópia vale por mais `fallback` segundos. Só para resposta boa: erro não se guarda.
+    O site acerta sozinho o "agora" e o "hoje" de uma cópia de alguns minutos atrás (apps/web/lib/clock.ts)."""
+    r.headers["Cache-Control"] = f"public, max-age=0, s-maxage={seconds}, stale-while-revalidate={seconds}, stale-if-error={fallback}"
+
+
 COORD = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$")
 
 
@@ -62,17 +72,19 @@ def health():
 
 
 @app.get("/v1/models")
-def models():
+def models(response: Response):
+    share(response, 3600)
     return [m.__dict__ for m in MODELS.values()]
 
 
 @app.get("/v1/sources")
-def sources():
+def sources(response: Response):
+    share(response, 3600)
     return SOURCES
 
 
 @app.get("/v1/geocode")
-async def geocode(q: str = Query(min_length=2, max_length=80), lang: Lang = "pt"):
+async def geocode(response: Response, q: str = Query(min_length=2, max_length=80), lang: Lang = "pt"):
     """Busca unificada: coordenada, aeroporto (ICAO/IATA ou nome) e cidade."""
     coord = parse_coordinates(q)
     if coord:
@@ -83,6 +95,7 @@ async def geocode(q: str = Query(min_length=2, max_length=80), lang: Lang = "pt"
     airports = search_airports(q, limit=5 if looks_like_code(q) else 3)
     try:
         cities = [{"kind": "city", **c} for c in await openmeteo.geocode(q, search_lang(q, lang))]
+        share(response, 86400)
     except BudgetExceeded as e:
         if not airports:
             raise HTTPException(503, str(e))
@@ -120,7 +133,7 @@ async def nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, 
 
 
 @app.get("/v1/place")
-async def place(id: int = Query(ge=1), lang: Lang = "pt"):
+async def place(response: Response, id: int = Query(ge=1), lang: Lang = "pt"):
     """Um lugar pelo número da GeoNames (`gid` na busca). O site usa para trocar o nome ao mudar de idioma."""
     try:
         p = await openmeteo.place(id, lang)
@@ -130,6 +143,7 @@ async def place(id: int = Query(ge=1), lang: Lang = "pt"):
         raise HTTPException(502, "geocodificador fora do ar")
     if not p:
         raise HTTPException(404, "lugar não encontrado")
+    share(response, 86400)
     return {"kind": "city", **p}
 
 
@@ -152,7 +166,7 @@ OBS_MAX_DELEV_M = 150
 
 @app.get("/v1/observations/latest")
 async def latest_observation(
-    lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), elevation: float | None = None,
+    response: Response, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), elevation: float | None = None,
 ):
     """Observação mais recente (METAR) de uma estação representativa do local.
 
@@ -171,6 +185,8 @@ async def latest_observation(
         raise HTTPException(503, str(e))
     except Exception:
         obs = None  # observação é complemento: falha não derruba a página
+    if obs:
+        share(response, 300, fallback=1800)
     return {"station": ap, "observation": obs}
 
 
@@ -194,7 +210,7 @@ async def webcams(
 
 
 @app.get("/v1/inmet")
-async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1: str | None = Query(None, max_length=60),
+async def inmet_forecast(response: Response, name: str = Query(min_length=2, max_length=80), admin1: str | None = Query(None, max_length=60),
                          country: str | None = Query(None, max_length=2), id: int | None = Query(None, ge=1)):
     """Previsão oficial do INMET para um município brasileiro (5 dias: máx., mín., resumo em português).
 
@@ -207,13 +223,14 @@ async def inmet_forecast(name: str = Query(min_length=2, max_length=80), admin1:
         res = await inmet.forecast(*await local_name(id, name, admin1))
     except Exception:
         return {**base, "available": False, "reason": "provider_error", "days": []}
+    share(response, 1800)
     if not res or not res["days"]:
         return {**base, "available": False, "reason": "municipio_nao_encontrado", "days": []}
     return {**base, "available": True, **res}
 
 
 @app.get("/v1/livecams")
-async def livecams(city: str = Query(min_length=2, max_length=80), country: str | None = Query(None, max_length=2),
+async def livecams(response: Response, city: str = Query(min_length=2, max_length=80), country: str | None = Query(None, max_length=2),
                    lang: Lang = "pt", lat: float | None = Query(None, ge=-90, le=90),
                    lon: float | None = Query(None, ge=-180, le=180), id: int | None = Query(None, ge=1), debug: bool = False):
     """Câmera ao vivo da cidade no YouTube (vídeo em tempo real, player oficial incorporado).
@@ -233,11 +250,13 @@ async def livecams(city: str = Query(min_length=2, max_length=80), country: str 
         return {**base, "available": False, "reason": "budget", "cams": [], "names": [city]}
     except Exception:
         return {**base, "available": False, "reason": "provider_error", "cams": [], "names": [city]}
+    if not debug:
+        share(response, 300, fallback=1800)
     return {**base, "available": True, **res}
 
 
 @app.get("/v1/livecams/capitals")
-async def livecams_capitals(debug: bool = False):
+async def livecams_capitals(response: Response, debug: bool = False):
     """Uma câmera ao vivo para cada uma das principais capitais do mundo (galeria "Ao vivo" do site).
 
     Os resultados ficam guardados no banco e são conferidos de hora em hora. Capitais ainda não buscadas
@@ -248,6 +267,7 @@ async def livecams_capitals(debug: bool = False):
         return {**base, "available": False, "reason": "not_configured", "capitals": [], "pending": 0}
     key = "yt:capitals"
     if not debug and (hit := cache.get(key)) is not None:
+        share(response, 300, fallback=1800)
         return hit
     try:
         res = await youtube.capitals(debug)
@@ -256,11 +276,12 @@ async def livecams_capitals(debug: bool = False):
     out = {**base, "available": True, **res}
     if not debug and not res["pending"]:
         cache.set(key, out, 300)
+        share(response, 300, fallback=1800)
     return out
 
 
 @app.get("/v1/skill")
-def skill(variable: str = "temp", country: str | None = None):
+def skill(response: Response, variable: str = "temp", country: str | None = None):
     """Ranking de modelos: erro médio absoluto dos últimos 90 dias (visão model_skill)."""
     import psycopg
 
@@ -272,11 +293,13 @@ def skill(variable: str = "temp", country: str | None = None):
                     group by 1, 2 order by 2, 3""", (variable, country, country)).fetchall()
     except psycopg.Error:
         raise HTTPException(503, "banco de verificação indisponível")
+    share(response, 3600)
     return [{"model_id": m, "lead_band": b, "mae": mae, "n": n} for m, b, mae, n in rows]
 
 
 @app.get("/v1/forecast/compare")
 async def compare(
+    response: Response,
     lat: float = Query(ge=-90, le=90),
     lon: float = Query(ge=-180, le=180),
     models: str | None = None,
@@ -298,6 +321,7 @@ async def compare(
     except Exception as e:  # provedor fora do ar: o portal não pode quebrar
         raise HTTPException(502, f"provedor indisponível: {e}")
 
+    share(response, 120 if bundle.errors else 600)
     times = bundle.models[0].times if bundle.models else []
     consolidated = {}
     for v in var_ids:
@@ -325,7 +349,7 @@ MANY_KEEP = 12 * 3600      # se o provedor não responder, vale a última respos
 
 
 @app.get("/v1/forecast/many")
-async def forecast_many(points: str = Query(description="lat,lon;lat,lon;... (até 60)"), days: int = Query(3, ge=1, le=16)):
+async def forecast_many(response: Response, points: str = Query(description="lat,lon;lat,lon;... (até 60)"), days: int = Query(3, ge=1, le=16)):
     """Temperatura, chuva e nuvens de cada modelo em vários lugares, para páginas que comparam cidades.
 
     A resposta fica no banco: todas as instâncias da API usam a mesma, e um lugar não é consultado duas vezes à toa.
@@ -340,6 +364,7 @@ async def forecast_many(points: str = Query(description="lat,lon;lat,lon;... (at
     last = cache.get(key) or store.get(key)
     if last and time.time() - datetime.fromisoformat(last["at"]).timestamp() < MANY_FRESH:
         cache.set(key, last, 600)
+        share(response, 600)
         return last
     try:
         lots = await asyncio.gather(*(openmeteo.forecast_many(pts[i:i + 12], DEFAULT_MODELS, ["temp", "rain", "cloud"], days, 3, with_runs=False)
@@ -357,23 +382,26 @@ async def forecast_many(points: str = Query(description="lat,lon;lat,lon;... (at
     }
     cache.set(key, res, 600)
     store.set_many({key: res}, MANY_KEEP)
+    share(response, 600)
     return res
 
 
 @app.get("/v1/marine")
-async def marine_forecast(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+async def marine_forecast(response: Response, lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
                           days: int = Query(8, ge=1, le=8)):
     """Ondas por instituto e temperatura da água; no interior responde available=false."""
     try:
-        return await marine.forecast(lat, lon, days)
+        res = await marine.forecast(lat, lon, days)
     except BudgetExceeded as e:
         raise HTTPException(503, str(e))
     except Exception as e:
         raise HTTPException(502, f"provedor do mar indisponível: {type(e).__name__}")
+    share(response, 1800)
+    return res
 
 
 @app.get("/v1/map")
-def world_map():
+def world_map(response: Response):
     """Hoje em cada ponto monitorado (agora, máxima, mínima, chuva), combinado, para o mapa mundial.
 
     Vem do banco (coleta diária), sem chamar provedores; cache de 15 minutos.
@@ -384,6 +412,7 @@ def world_map():
 
     hit = cache.get("map:today")
     if hit is not None:
+        share(response, 600)
         return hit
     try:
         with psycopg.connect(settings.database_url, connect_timeout=3, prepare_threshold=None) as db:
@@ -392,6 +421,8 @@ def world_map():
         return {"points": [], "runs": {}, "reason": "banco indisponível"}
     res = {**build(rows), "updated": "diária"}
     cache.set("map:today", res, 900)
+    if res["points"]:
+        share(response, 600)
     return res
 
 

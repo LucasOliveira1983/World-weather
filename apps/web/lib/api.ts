@@ -1,6 +1,8 @@
 // Tipos e chamadas da API pública (apps/api). O navegador acessa /api/*,
 // que o Next.js reencaminha para o backend: nenhuma chave fica no cliente.
 
+import { seaUpToDate, upToDate } from "./clock";
+
 export type Mode = "mean" | "weighted" | "median" | "consensus";
 export type Variable = "temp" | "rain" | "wind";
 /** Séries que a API devolve por modelo: as do gráfico mais céu (nuvens, %) e neve (cm). */
@@ -41,10 +43,12 @@ export interface Compare {
   attribution: string[];
 }
 
-async function get<T>(path: string): Promise<T> {
+async function get<T>(path: string, fix?: (data: T, now: Date) => T): Promise<T> {
   const r = await fetch(`/api${path}`);
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `HTTP ${r.status}`);
-  return r.json();
+  const data: T = await r.json();
+  // Relógio de aparelho atrasado: vale o da resposta. Resposta antiga (sem internet): vale o do aparelho.
+  return fix ? fix(data, new Date(Math.max(Date.now(), Date.parse(r.headers.get("date") ?? "") || 0))) : data;
 }
 
 export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=${encodeURIComponent(q)}&lang=${lang}`);
@@ -52,7 +56,7 @@ export const geocode = (q: string, lang: string) => get<Place[]>(`/v1/geocode?q=
 export const placeById = (gid: number, lang: string) => get<Place>(`/v1/place?id=${gid}&lang=${lang}`);
 
 export const compare = (p: Place, mode: Mode, models?: string[]) =>
-  get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}&days=15${models ? `&models=${models.join(",")}` : ""}`);
+  get<Compare>(`/v1/forecast/compare?lat=${p.lat}&lon=${p.lon}&mode=${mode}&days=15${models ? `&models=${models.join(",")}` : ""}`, upToDate);
 
 export interface MarineModel { id: string; institute: string; name: string; group: string;
   values: { wave: (number | null)[]; period: (number | null)[]; dir: (number | null)[]; swell: (number | null)[] } }
@@ -61,7 +65,7 @@ export interface Marine {
   step_hours?: number; times?: string[]; now_index?: number; models?: MarineModel[];
   attribution?: string[]; note?: string;
 }
-export const marine = (lat: number, lon: number) => get<Marine>(`/v1/marine?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
+export const marine = (lat: number, lon: number) => get<Marine>(`/v1/marine?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`, seaUpToDate);
 
 export const nearby = (lat: number, lon: number, lang: string) => get<Nearby>(`/v1/nearby?lat=${lat}&lon=${lon}&lang=${lang}`);
 
