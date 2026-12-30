@@ -6,8 +6,10 @@ import { rainWord, skyOf, type RainWord, type Sky } from "./outlook";
 import { CITIES, cityHref } from "./cities";
 import { placeQuery } from "./place";
 
-/** A virada que interessa agora. `days`: quantos dias faltam para o 31 de dezembro. */
-export interface Eve { eve: string; newYear: string; year: number; days: number }
+/** A virada que interessa agora. `days`: quantos dias faltam para o 31 de dezembro. `started`: já passou da meia-noite. */
+export interface Eve { eve: string; newYear: string; year: number; days: number; started: boolean }
+/** As horas que a página mostra: depois da meia-noite, só o que falta. */
+export const hoursOf = (e: Eve) => (e.started ? "da meia-noite às 3h" : "das 21h às 3h");
 
 const DAY = 86400000;
 /** Pelo relógio de Brasília. Até as 6h de 1º de janeiro ainda vale a virada que está acontecendo. */
@@ -15,7 +17,7 @@ export function eveOf(now: Date): Eve {
   const local = new Date(now.getTime() - 3 * 3600000); // Brasília: UTC−3 o ano todo
   const y = local.getUTCFullYear(), during = local.getUTCMonth() === 0 && local.getUTCDate() === 1 && local.getUTCHours() < 6;
   const eveYear = during ? y - 1 : y, today = Date.UTC(y, local.getUTCMonth(), local.getUTCDate());
-  return { eve: `${eveYear}-12-31`, newYear: `${eveYear + 1}-01-01`, year: eveYear + 1, days: Math.max(0, Math.round((Date.UTC(eveYear, 11, 31) - today) / DAY)) };
+  return { eve: `${eveYear}-12-31`, newYear: `${eveYear + 1}-01-01`, year: eveYear + 1, days: Math.max(0, Math.round((Date.UTC(eveYear, 11, 31) - today) / DAY)), started: during };
 }
 /** Nenhum instituto prevê com mais de 15 dias: antes disso a página só avisa quando volta. */
 export const HORIZON = 14;
@@ -27,14 +29,16 @@ export interface CityEve { night: Night; day: { word: RainWord; max: number | nu
 
 /** A virada e o dia 1º num lugar, a partir das séries de cada modelo (passos de 3 h, em hora local). */
 export function eveForecast(times: string[], models: Pick<ModelSeries, "id" | "group" | "values">[], e: Eve): CityEve | null {
-  const idx = [`${e.eve}T21:00`, `${e.newYear}T00:00`].map((t) => times.indexOf(t));
-  if (idx.includes(-1)) return null;
+  // A série começa no dia de hoje de cada lugar: onde já é dia 1º, as 21h ficaram para trás e vale só da meia-noite às 3h.
+  const midnight = times.indexOf(`${e.newYear}T00:00`), nine = times.indexOf(`${e.eve}T21:00`);
+  if (midnight < 0) return null;
+  const idx = nine < 0 ? [midnight] : [nine, midnight], limit = (WET * idx.length) / 2;
   const pick = (v: "temp" | "rain" | "cloud", f: (xs: number[]) => number, at = idx) => models.map((m) => {
     const xs = at.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
     return { group: m.group, v: xs.length === at.length ? f(xs) : null };
   });
   const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-  const wet = pick("rain", sum), rain = consolidate(wet, "consensus", "rain", WET);
+  const wet = pick("rain", sum), rain = consolidate(wet, "consensus", "rain", limit);
   if (!rain) return null;
   // Um voto por instituto: o ECMWF faz duas previsões, que juntas valem uma.
   const groups = new Map<string, number[]>();
@@ -43,8 +47,8 @@ export function eveForecast(times: string[], models: Pick<ModelSeries, "id" | "g
   const cloud = consolidate(pick("cloud", (xs) => sum(xs) / xs.length), "consensus", "cloud");
   const day = dailySummary(times, models as ModelSeries[], "consensus", () => true).find((d) => d.date === e.newYear);
   return {
-    night: { word: rainWord(rain), sky: skyOf({ rain, cloud }), yes: each.filter((x) => x.mm >= WET).length, of: each.length, mm: rain.value,
-      temp: consolidate(pick("temp", (xs) => xs[0], [idx[1]]), "consensus", "temp")?.value ?? null, each },
+    night: { word: rainWord(rain), sky: skyOf({ rain, cloud }), yes: each.filter((x) => x.mm >= limit).length, of: each.length, mm: rain.value,
+      temp: consolidate(pick("temp", (xs) => xs[0], [midnight]), "consensus", "temp")?.value ?? null, each },
     day: day ? { word: rainWord(day.rain), max: day.tmax?.value ?? null } : null,
   };
 }

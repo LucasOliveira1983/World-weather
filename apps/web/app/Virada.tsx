@@ -15,7 +15,7 @@ import { placeFromUrl, placeQuery, subtitle } from "@/lib/place";
 import { inAllLangs, pathOf } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 import { useLang } from "@/lib/useLang";
-import { ALL_SPOTS, SPOTS, answerOf, eveForecast, votes, type Answer, type CityEve, type Eve } from "@/lib/virada";
+import { ALL_SPOTS, SPOTS, answerOf, eveForecast, hoursOf, votes, type Answer, type CityEve, type Eve } from "@/lib/virada";
 
 const INST: Record<string, { label: string; flag: string }> = {
   ecmwf: { label: "ECMWF", flag: "eu" }, noaa: { label: "NOAA", flag: "us" }, dwd: { label: "DWD", flag: "de" }, meteofrance: { label: "Météo-France", flag: "fr" },
@@ -25,7 +25,7 @@ const WORD: Record<Answer, string> = { dry: "Sem chuva", slim: "Pouca chance", m
 const DAY_WORD = { none: "sem chuva", maybe: "pode chover", likely: "chuva provável", heavy: "chuva forte" } as const;
 const PAGE = "/reveillon", FULL = `${SITE_URL}${PAGE}`;
 const wa = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
-const askCity = (name: string, r: CityEve, url: string) => `Vai chover na virada em ${name}? ${votes(r.night)} entre 21h e 3h. Veja a sua cidade: ${url}`;
+const askCity = (name: string, r: CityEve, url: string, eve: Eve) => `Vai chover na virada em ${name}? ${votes(r.night)} ${hoursOf(eve)}. Veja a sua cidade: ${url}`;
 
 export default function Virada({ eve, at, results }: { eve: Eve; at: string | null; results: Record<string, CityEve | null> | null }) {
   const [lang, t] = useLang();
@@ -71,7 +71,7 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
             <p className="mt-3 max-w-3xl text-lg sm:text-xl">
               {overall(all)}
             </p>
-            <p className="mt-1 max-w-3xl text-sm text-muted">O que {of} institutos de meteorologia preveem para a noite de 31 de dezembro, das 21h às 3h. Atualizado em {when} (Brasília).</p>
+            <p className="mt-1 max-w-3xl text-sm text-muted">O que {of} institutos de meteorologia preveem para a noite de 31 de dezembro, {hoursOf(eve)}. Atualizado em {when} (Brasília).</p>
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <button type="button" onClick={() => document.querySelector<HTMLInputElement>("header input")?.focus()}
                 className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover"><SearchIcon size={17} aria-hidden="true" />Buscar a minha cidade</button>
@@ -92,7 +92,7 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
           {picked && (typeof picked.r === "string" ? (
             <p className="py-3 text-sm text-muted"><b className="text-ink">{picked.place.name}</b> · {picked.r === "wait" ? t.loading : "Não conseguimos buscar a previsão deste lugar. Tente de novo em instantes."}</p>
           ) : (
-            <Row open id="lugar" name={picked.place.name} uf={subtitle(picked.place, lang)} r={picked.r} href={hrefOf(picked.place)} url={`${FULL}?${placeQuery(picked.place, "pt")}`} />
+            <Row open eve={eve} id="lugar" name={picked.place.name} uf={subtitle(picked.place, lang)} r={picked.r} href={hrefOf(picked.place)} url={`${FULL}?${placeQuery(picked.place, "pt")}`} />
           ))}
         </section>
 
@@ -104,7 +104,7 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
                   <section key={title} aria-label={title}>
                     <h2 className="font-display text-xl font-extrabold">{title}</h2>
                     <div className="mt-2 divide-y divide-line border-y border-line">
-                      {spots.map((s) => results![s.id] && <Row key={s.id} id={s.id} name={s.name} uf={s.uf} r={results![s.id]!} href={s.href} url={`${FULL}#${s.id}`} />)}
+                      {spots.map((s) => results![s.id] && <Row key={s.id} eve={eve} id={s.id} name={s.name} uf={s.uf} r={results![s.id]!} href={s.href} url={`${FULL}#${s.id}`} />)}
                     </div>
                   </section>
                 ))}
@@ -142,7 +142,7 @@ function openRow(id: string) {
 }
 
 /** Uma cidade: a resposta numa linha; aberta, o voto de cada instituto. É um <details>: funciona até sem JavaScript. */
-function Row({ id, name, uf, r, href, url, open = false }: { id: string; name: string; uf: string; r: CityEve; href: string; url: string; open?: boolean }) {
+function Row({ id, name, uf, r, eve, href, url, open = false }: { id: string; name: string; uf: string; r: CityEve; eve: Eve; href: string; url: string; open?: boolean }) {
   const { night, day } = r, answer = answerOf(night), rain = answer !== "dry" && answer !== "slim";
   return (
     <details id={id} open={open || undefined} className="group scroll-mt-4" onToggle={(e) => { if (!open && e.currentTarget.open) history.replaceState(null, "", `${PAGE}#${id}`); }}>
@@ -156,7 +156,7 @@ function Row({ id, name, uf, r, href, url, open = false }: { id: string; name: s
         <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
       <div className="pb-4">
-        <p className="text-sm text-muted">Chuva das 21h às 3h em cada instituto:</p>
+        <p className="text-sm text-muted">Chuva {hoursOf(eve)} em cada instituto:</p>
         <ul className="mt-2 grid grid-cols-2 gap-2 min-[430px]:grid-cols-3 sm:grid-cols-4">
           {night.each.map(({ group, mm }) => {
             const i = INST[group], yes = mm >= 0.5;
@@ -171,7 +171,7 @@ function Row({ id, name, uf, r, href, url, open = false }: { id: string; name: s
         </ul>
         {day && <p className="mt-3 flex items-start gap-1.5 text-sm"><CalendarDays size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-muted" /><span>No dia 1º: máxima de <b>{deg(day.max, "pt")}</b>, {DAY_WORD[day.word]}.</span></p>}
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <a href={wa(askCity(name, r, url))} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 font-semibold hover:bg-surface-2"><Send size={16} aria-hidden="true" />Enviar no WhatsApp</a>
+          <a href={wa(askCity(name, r, url, eve))} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 font-semibold hover:bg-surface-2"><Send size={16} aria-hidden="true" />Enviar no WhatsApp</a>
           <a href={href} className="flex min-h-11 items-center font-medium text-primary underline underline-offset-4">Ver previsão completa</a>
         </div>
       </div>

@@ -4,14 +4,15 @@ import { test } from "node:test";
 import { load } from "./lib.mjs";
 
 const v = await load("virada");
-const eve = { eve: "2026-12-31", newYear: "2027-01-01", year: 2027, days: 1 };
+const eve = { eve: "2026-12-31", newYear: "2027-01-01", year: 2027, days: 1, started: false };
 
 test("a virada que vale agora, no horário de Brasília", () => {
   const at = (s) => v.eveOf(new Date(s));
   assert.deepEqual(at("2026-12-30T04:00:00Z"), eve);
   assert.equal(at("2027-01-01T02:59:00Z").days, 0);                    // 23h59 do dia 31
   assert.equal(at("2027-01-01T08:59:00Z").eve, "2026-12-31");          // 5h59 do dia 1º: ainda é esta virada
-  assert.deepEqual(at("2027-01-01T09:00:00Z"), { eve: "2027-12-31", newYear: "2028-01-01", year: 2028, days: 364 });
+  assert.equal(v.hoursOf(at("2027-01-01T03:30:00Z")), "da meia-noite às 3h");
+  assert.deepEqual(at("2027-01-01T09:00:00Z"), { eve: "2027-12-31", newYear: "2028-01-01", year: 2028, days: 364, started: false });
   assert.equal(at("2027-12-17T12:00:00Z").days, v.HORIZON);
 });
 
@@ -33,7 +34,10 @@ test("só conta a chuva das 21h às 3h, e o ECMWF tem um voto só", () => {
 });
 
 test("sem as horas da virada ou sem dados, não inventa", () => {
-  assert.equal(v.eveForecast(times.slice(0, 7), [model("gfs_seamless", "noaa")], eve), null);
+  assert.equal(v.eveForecast(times.slice(0, 8), [model("gfs_seamless", "noaa")], eve), null);          // sem a meia-noite
+  const first = model("gfs_seamless", "noaa", { "2027-01-01T00:00": 0.3 });                             // já é dia 1º: a série começa à meia-noite
+  const late = { ...first, values: Object.fromEntries(Object.entries(first.values).map(([k, xs]) => [k, xs.slice(8)])) };
+  assert.deepEqual(((r) => [r.night.yes, r.night.of, r.night.temp])(v.eveForecast(times.slice(8), [late], eve)), [1, 1, 26]);
   const empty = { id: "x", group: "x", values: { temp: [], rain: times.map(() => null), cloud: [] } };
   assert.equal(v.eveForecast(times, [empty], eve), null);
 });

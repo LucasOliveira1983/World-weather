@@ -47,10 +47,10 @@ export async function cityForecast(lat: number, lon: number, lang: Lang): Promis
   }
 }
 
-/** A virada do ano nas cidades da página /reveillon: uma consulta só para todas, refeita a cada meia hora. */
+/** A virada do ano nas cidades da página /reveillon: uma consulta só para todas, refeita a cada meia hora. Um dia a mais: no Acre ainda é ontem. */
 async function computeEve(eve: Eve): Promise<{ at: string; results: Record<string, CityEve | null> }> {
   const points = ALL_SPOTS.map((s) => `${s.lat},${s.lon}`).join(";");
-  const r = await fetch(`${API}/v1/forecast/many?days=${eve.days + 2}&points=${encodeURIComponent(points)}`, { cache: "no-store" });
+  const r = await fetch(`${API}/v1/forecast/many?days=${Math.min(16, eve.days + 3)}&points=${encodeURIComponent(points)}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`previsão indisponível (${r.status})`);
   const d = (await r.json()) as { at: string; places: { times: string[]; models: Compare["models"] }[] }, n = (x: number) => +x.toFixed(1);
   return { at: d.at, results: Object.fromEntries(ALL_SPOTS.map((s, i) => {
