@@ -90,7 +90,7 @@ export function cityMeta(c: City, lang: Lang): Metadata {
 /** A página do Réveillon (/reveillon) só existe em português: não tem versões em outros idiomas para avisar. */
 export function eveMeta(year: number, cities: number): Metadata {
   const title = `Vai chover no Réveillon ${year}? Previsão da virada por cidade`, url = "/reveillon";
-  const description = `Vai chover na virada do ano? Compare o que 7 institutos de meteorologia preveem para a noite de 31 de dezembro, das 21h às 3h, em Santos, Rio de Janeiro, São Paulo, Florianópolis, Salvador, Recife e mais ${cities - 6} cidades.`;
+  const description = `Vai chover na virada do ano? Compare o que 7 institutos de meteorologia preveem para a noite de 31 de dezembro, das 21h às 3h, no Rio de Janeiro, em São Paulo, Salvador, Nova York, Paris, Tóquio e em mais ${cities - 6} cidades.`;
   const images = [{ url: "/og/reveillon.png", width: 1200, height: 630, alt: "Vai chover na virada?" }];
   return {
     title, description, alternates: { canonical: url },

@@ -15,7 +15,7 @@ import { placeFromUrl, placeQuery, subtitle } from "@/lib/place";
 import { inAllLangs, pathOf } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 import { useLang } from "@/lib/useLang";
-import { ALL_SPOTS, SPOTS, answerOf, eveForecast, hoursOf, votes, type Answer, type CityEve, type Eve } from "@/lib/virada";
+import { ALL_SPOTS, SPOTS, alreadyNewYear, answerOf, eveForecast, hoursOf, midnightInBrasilia, votes, type Answer, type CityEve, type Eve } from "@/lib/virada";
 
 const INST: Record<string, { label: string; flag: string }> = {
   ecmwf: { label: "ECMWF", flag: "eu" }, noaa: { label: "NOAA", flag: "us" }, dwd: { label: "DWD", flag: "de" }, meteofrance: { label: "Météo-France", flag: "fr" },
@@ -98,13 +98,14 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
 
         {all.length > 0 && (
           <div className="mt-8 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2">
-            {[SPOTS.slice(0, 3), SPOTS.slice(3)].map((half, i) => (
+            {[SPOTS.slice(0, 4), SPOTS.slice(4)].map((half, i) => (
               <div key={i} className="space-y-8">
-                {half.map(({ title, spots }) => (
+                {half.map(({ title, note, spots }) => (
                   <section key={title} aria-label={title}>
                     <h2 className="font-display text-xl font-extrabold">{title}</h2>
+                    {note && <p className="mt-0.5 text-sm text-muted">{note}</p>}
                     <div className="mt-2 divide-y divide-line border-y border-line">
-                      {spots.map((s) => results![s.id] && <Row key={s.id} eve={eve} id={s.id} name={s.name} uf={s.uf} r={results![s.id]!} href={s.href} url={`${FULL}#${s.id}`} />)}
+                      {spots.map((s) => results![s.id] && <Row key={s.id} eve={eve} id={s.id} name={s.name} uf={s.utc == null ? s.uf : <When utc={s.utc} eve={eve} />} r={results![s.id]!} href={s.href} url={`${FULL}#${s.id}`} />)}
                     </div>
                   </section>
                 ))}
@@ -141,8 +142,15 @@ function openRow(id: string) {
   requestAnimationFrame(() => el.scrollIntoView({ block: "center" }));
 }
 
+/** Fora do Brasil, no lugar da sigla do estado vai a hora da virada lá. Quem sabe se ela já passou é o relógio do aparelho. */
+function When({ utc, eve }: { utc: number; eve: Eve }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => setDone(alreadyNewYear(utc, eve, Date.now())), [utc, eve]);
+  return <>{done ? `já é ${eve.year}` : midnightInBrasilia(utc)}</>;
+}
+
 /** Uma cidade: a resposta numa linha; aberta, o voto de cada instituto. É um <details>: funciona até sem JavaScript. */
-function Row({ id, name, uf, r, eve, href, url, open = false }: { id: string; name: string; uf: string; r: CityEve; eve: Eve; href: string; url: string; open?: boolean }) {
+function Row({ id, name, uf, r, eve, href, url, open = false }: { id: string; name: string; uf: React.ReactNode; r: CityEve; eve: Eve; href: string; url: string; open?: boolean }) {
   const { night, day } = r, answer = answerOf(night), rain = answer !== "dry" && answer !== "slim";
   return (
     <details id={id} open={open || undefined} className="group scroll-mt-4" onToggle={(e) => { if (!open && e.currentTarget.open) history.replaceState(null, "", `${PAGE}#${id}`); }}>

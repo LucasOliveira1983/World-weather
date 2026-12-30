@@ -7,7 +7,7 @@ import { say } from "@/lib/say";
 
 // Ligações para páginas de cidade (também ajudam o Google a encontrá-las): em cada idioma, as que interessam a quem o fala.
 const MAIN: Record<Lang, string[]> = {
-  pt: ["sao-paulo-sp", "rio-de-janeiro-rj", "brasilia-df", "belo-horizonte-mg", "salvador-ba", "curitiba-pr", "porto-alegre-rs", "recife-pe", "santos-sp", "lisboa-portugal"],
+  pt: ["sao-paulo-sp", "rio-de-janeiro-rj", "brasilia-df", "salvador-ba", "porto-alegre-rs", "recife-pe", "lisboa-portugal", "londres-reino-unido", "paris-franca", "toquio-japao"],
   en: ["londres-reino-unido", "washington-estados-unidos", "dublin-irlanda", "ottawa-canada", "camberra-australia", "wellington-nova-zelandia", "singapura", "cidade-do-cabo-africa-do-sul", "nova-delhi-india", "rio-de-janeiro-rj"],
   es: ["madri-espanha", "cidade-do-mexico-mexico", "buenos-aires-argentina", "bogota-colombia", "santiago-chile", "lima-peru", "montevideu-uruguai", "quito-equador", "havana-cuba", "rio-de-janeiro-rj"],
   fr: ["paris-franca", "bruxelas-belgica", "berna-suica", "ottawa-canada", "rabat-marrocos", "dakar-senegal", "londres-reino-unido", "madri-espanha", "roma-italia", "rio-de-janeiro-rj"],

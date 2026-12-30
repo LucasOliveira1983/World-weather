@@ -63,5 +63,16 @@ test("as cidades da página: sem repetição e com endereço", () => {
   const ids = v.ALL_SPOTS.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.length >= 48 && ids.length <= 60);
-  for (const s of v.ALL_SPOTS) assert.ok(s.name && s.uf && s.href.startsWith("/") && Math.abs(s.lat) < 34 && s.lon < -30, s.id);
+  for (const s of v.ALL_SPOTS) assert.ok(s.name && s.href.startsWith("/") && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180, s.id);
+  for (const s of v.ALL_SPOTS.filter((s) => s.utc == null)) assert.ok(s.uf && Math.abs(s.lat) < 34 && s.lon < -30, s.id);
+});
+
+test("o site é mundial: a página começa pelo mundo, na ordem em que a virada acontece", () => {
+  const [world, ...brazil] = v.SPOTS;
+  assert.equal(world.title, "Pelo mundo");
+  assert.ok(world.spots.every((s, i) => s.utc != null && (!i || s.utc <= world.spots[i - 1].utc)));
+  assert.ok(brazil.every((r) => r.spots.every((s) => s.utc == null)));
+  assert.deepEqual([11, 9, 0, -2, -3, -5, -8].map(v.midnightInBrasilia), ["às 10h", "às 12h", "às 21h", "às 23h", "à meia-noite", "às 2h", "às 5h"]);
+  assert.deepEqual(["2026-12-31T12:59:00Z", "2026-12-31T13:00:00Z"].map((t) => v.alreadyNewYear(11, eve, Date.parse(t))), [false, true]);   // Sydney: 10h de Brasília
+  assert.deepEqual(["2027-01-01T04:59:00Z", "2027-01-01T05:00:00Z"].map((t) => v.alreadyNewYear(-5, eve, Date.parse(t))), [false, true]);  // Nova York: 2h
 });

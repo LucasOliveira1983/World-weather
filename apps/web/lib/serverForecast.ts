@@ -58,7 +58,8 @@ async function computeEve(eve: Eve): Promise<{ at: string; results: Record<strin
     return [s.id, x && { night: { ...x.night, mm: n(x.night.mm), temp: x.night.temp, each: x.night.each.map((e) => ({ group: e.group, mm: +e.mm.toFixed(2) })) }, day: x.day }];
   })) };
 }
-const everyHalfHour = unstable_cache(computeEve, ["virada"], { revalidate: 1800 });
+// A quantidade de lugares entra na chave: mudou a lista, a resposta guardada antes da publicação não serve mais.
+const everyHalfHour = unstable_cache(computeEve, ["virada", String(ALL_SPOTS.length)], { revalidate: 1800 });
 export async function eveResults(eve: Eve) {
   try { return await everyHalfHour(eve); } catch { await retrySoon().catch(() => null); return null; }
 }

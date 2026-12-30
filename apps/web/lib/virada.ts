@@ -64,7 +64,28 @@ export const answerOf = (n: Pick<Night, "word" | "yes">): Answer => (n.word === 
 export const votes = (n: Pick<Night, "yes" | "of">) =>
   n.yes === 0 ? `Nenhum dos ${n.of} institutos prevê chuva` : n.yes === n.of ? `Os ${n.of} institutos preveem chuva` : `${n.yes} de ${n.of} institutos ${n.yes === 1 ? "prevê" : "preveem"} chuva`;
 
-export interface Spot { id: string; name: string; uf: string; lat: number; lon: number; href: string }
+/** `utc`: só nas cidades de fora do Brasil, a diferença para Greenwich em 31 de dezembro (diz a que horas de Brasília é a virada lá). */
+export interface Spot { id: string; name: string; uf: string; lat: number; lon: number; href: string; utc?: number }
+/**
+ * A virada pelo mundo, na ordem em que ela acontece. O site é mundial: estas vêm antes das regiões do Brasil.
+ * A API aceita 60 lugares por consulta: hoje são 10 aqui e 50 no Brasil.
+ */
+const WORLD: [id: string, utc: number, extra?: { name: string; cc: string; sub: string; gid: number; lat: number; lon: number }][] = [
+  ["sydney", 11, { name: "Sydney", cc: "AU", sub: "Nova Gales do Sul, Austrália", gid: 2147714, lat: -33.868, lon: 151.207 }],
+  ["toquio-japao", 9],
+  ["dubai", 4, { name: "Dubai", cc: "AE", sub: "Dubai, Emirados Árabes Unidos", gid: 292223, lat: 25.077, lon: 55.309 }],
+  ["cidade-do-cabo-africa-do-sul", 2],
+  ["paris-franca", 1],
+  ["londres-reino-unido", 0],
+  ["lisboa-portugal", 0],
+  ["buenos-aires-argentina", -3],
+  ["nova-york", -5, { name: "Nova York", cc: "US", sub: "Nova York, Estados Unidos", gid: 5128581, lat: 40.714, lon: -74.006 }],
+  ["los-angeles", -8, { name: "Los Angeles", cc: "US", sub: "Califórnia, Estados Unidos", gid: 5368361, lat: 34.052, lon: -118.244 }],
+];
+/** A que horas de Brasília é a meia-noite num lugar: Sydney (+11) "às 10h", Buenos Aires (−3) "à meia-noite", Nova York (−5) "às 2h". */
+export const midnightInBrasilia = (utc: number) => { const h = (((21 - utc) % 24) + 24) % 24; return h === 0 ? "à meia-noite" : `${h === 1 ? "à" : "às"} ${h}h`; };
+/** Já passou da meia-noite lá? */
+export const alreadyNewYear = (utc: number, e: Pick<Eve, "newYear">, now: number) => now >= Date.parse(`${e.newYear}T00:00:00Z`) - utc * 3600000;
 /** Praias e serras muito procuradas na virada que ainda não têm página própria (coordenadas da GeoNames). */
 const EXTRA: [id: string, name: string, uf: string, state: string, gid: number, lat: number, lon: number][] = [
   ["praia-grande-sp", "Praia Grande", "SP", "São Paulo", 3452465, -24.006, -46.403],
@@ -81,12 +102,12 @@ const EXTRA: [id: string, name: string, uf: string, state: string, gid: number, 
   ["maragogi-al", "Maragogi", "AL", "Alagoas", 3395458, -9.012, -35.223],
 ];
 const REGIONS: [title: string, ids: string][] = [
-  ["Litoral de São Paulo", "santos-sp guaruja-sp praia-grande-sp sao-vicente-sp bertioga-sp itanhaem-sp sao-sebastiao-sp ilhabela-sp ubatuba-sp"],
   ["Rio de Janeiro", "rio-de-janeiro-rj cabo-frio-rj buzios-rj angra-dos-reis-rj paraty-rj petropolis-rj"],
-  ["Sul", "florianopolis-sc balneario-camboriu-sc curitiba-pr foz-do-iguacu-pr porto-alegre-rs gramado-rs"],
-  ["Nordeste", "salvador-ba porto-seguro-ba aracaju-se maceio-al maragogi-al recife-pe fernando-de-noronha-pe joao-pessoa-pb natal-rn fortaleza-ce jericoacoara-ce teresina-pi sao-luis-ma"],
   ["Sudeste e Centro-Oeste", "sao-paulo-sp campinas-sp belo-horizonte-mg vitoria-es brasilia-df goiania-go caldas-novas-go cuiaba-mt campo-grande-ms"],
   ["Norte", "belem-pa macapa-ap manaus-am boa-vista-rr porto-velho-ro rio-branco-ac palmas-to"],
+  ["Nordeste", "salvador-ba porto-seguro-ba aracaju-se maceio-al maragogi-al recife-pe fernando-de-noronha-pe joao-pessoa-pb natal-rn fortaleza-ce jericoacoara-ce teresina-pi sao-luis-ma"],
+  ["Sul", "florianopolis-sc balneario-camboriu-sc curitiba-pr foz-do-iguacu-pr porto-alegre-rs gramado-rs"],
+  ["Litoral de São Paulo", "ubatuba-sp ilhabela-sp sao-sebastiao-sp bertioga-sp guaruja-sp santos-sp sao-vicente-sp praia-grande-sp itanhaem-sp"],
 ];
 function spot(id: string): Spot {
   const x = EXTRA.find((e) => e[0] === id);
@@ -97,5 +118,10 @@ function spot(id: string): Spot {
   const c = CITIES.find((c) => c.slug === id)!;
   return { id, name: c.name, uf: c.uf!, lat: c.lat, lon: c.lon, href: cityHref(c, "pt") };
 }
-export const SPOTS: { title: string; spots: Spot[] }[] = REGIONS.map(([title, ids]) => ({ title, spots: ids.split(" ").map(spot) }));
+const abroad = ([id, utc, x]: (typeof WORLD)[number]): Spot => {
+  if (x) return { id, name: x.name, uf: "", utc, lat: x.lat, lon: x.lon, href: `/?${placeQuery({ name: x.name, lat: x.lat, lon: x.lon, kind: "city", sub: x.sub, country_code: x.cc, gid: x.gid }, "pt")}` };
+  const c = CITIES.find((c) => c.slug === id)!;
+  return { id, name: c.name, uf: "", utc, lat: c.lat, lon: c.lon, href: cityHref(c, "pt") };
+};
+export const SPOTS: { title: string; note?: string; spots: Spot[] }[] = [{ title: "Pelo mundo", note: "Na ordem em que a virada acontece, no horário de Brasília.", spots: WORLD.map(abroad) }, ...REGIONS.map(([title, ids]) => ({ title, spots: ids.split(" ").map(spot) }))];
 export const ALL_SPOTS = SPOTS.flatMap((r) => r.spots);
