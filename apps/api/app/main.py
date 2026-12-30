@@ -8,6 +8,7 @@ Endpoints do MVP:
   GET /v1/place?id=            um lugar pelo número da GeoNames, com o nome no idioma pedido
   GET /v1/nearby?lat&lon       aeroporto mais próximo de uma posição de GPS
   GET /v1/forecast/compare     previsões por modelo + consolidado no mesmo payload
+  GET /v1/forecast/many        temperatura e chuva de vários lugares numa consulta só
   GET /v1/observations/latest  METAR mais recente perto de um ponto
   GET /v1/webcams              câmeras públicas perto de um ponto (Windy)
   GET /v1/skill                ranking de modelos (precisa do banco)
@@ -16,7 +17,11 @@ Endpoints do MVP:
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import re
+import time
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
@@ -33,6 +38,7 @@ from .langs import Lang, search_lang
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
 from .settings import settings
+from .store import store
 
 app = FastAPI(title="WORLD WEATHER API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET"], allow_headers=["*"])
@@ -277,8 +283,10 @@ async def compare(
     variables: str = "temp,rain,wind,cloud,snow",
     mode: Literal["mean", "weighted", "median", "consensus"] = "consensus",
     days: int = Query(5, ge=1, le=16),
-    step_hours: Literal[1, 3] = 3,
+    step_hours: int = Query(3, description="1 ou 3"),
 ):
+    if step_hours not in (1, 3):
+        raise HTTPException(422, "step_hours deve ser 1 ou 3")
     model_ids = [m for m in (models.split(",") if models else DEFAULT_MODELS) if m in MODELS]
     var_ids = [v for v in variables.split(",") if v in KIND]
     if len(model_ids) < 1 or not var_ids:
@@ -310,6 +318,46 @@ async def compare(
         "consolidated": consolidated,
         "attribution": [SOURCES["open-meteo"]["attribution"]],
     }
+
+
+MANY_FRESH = 5400          # 1 h 30: os modelos saem a cada 6 h, e cada lugar conta na cota grátis do Open-Meteo
+MANY_KEEP = 12 * 3600      # se o provedor não responder, vale a última resposta de até 12 h, com a hora dela
+
+
+@app.get("/v1/forecast/many")
+async def forecast_many(points: str = Query(description="lat,lon;lat,lon;... (até 60)"), days: int = Query(3, ge=1, le=16)):
+    """Temperatura, chuva e nuvens de cada modelo em vários lugares, para páginas que comparam cidades.
+
+    A resposta fica no banco: todas as instâncias da API usam a mesma, e um lugar não é consultado duas vezes à toa.
+    """
+    try:
+        pts = [(round(float(a), 2), round(float(b), 2)) for a, b in (p.split(",") for p in points.split(";") if p)]
+    except ValueError:
+        raise HTTPException(422, "use lat,lon;lat,lon")
+    if not 1 <= len(pts) <= 60 or any(abs(la) > 90 or abs(lo) > 180 for la, lo in pts):
+        raise HTTPException(422, "de 1 a 60 pontos válidos")
+    key = f"many:{days}:" + hashlib.sha1(repr(pts).encode()).hexdigest()
+    last = cache.get(key) or store.get(key)
+    if last and time.time() - datetime.fromisoformat(last["at"]).timestamp() < MANY_FRESH:
+        cache.set(key, last, 600)
+        return last
+    try:
+        lots = await asyncio.gather(*(openmeteo.forecast_many(pts[i:i + 12], DEFAULT_MODELS, ["temp", "rain", "cloud"], days, 3, with_runs=False)
+                                      for i in range(0, len(pts), 12)))
+    except Exception as e:
+        if last:
+            return last
+        raise HTTPException(503 if isinstance(e, BudgetExceeded) else 502, f"provedor indisponível: {type(e).__name__}")
+    res = {
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "places": [{"lat": la, "lon": lo, "timezone": b.timezone, "times": b.models[0].times if b.models else [],
+                    "models": [{"id": m.model_id, "group": MODELS[m.model_id].group, "values": m.values} for m in b.models]}
+                   for (la, lo), b in zip(pts, [b for lot in lots for b in lot])],
+        "attribution": [SOURCES["open-meteo"]["attribution"]],
+    }
+    cache.set(key, res, 600)
+    store.set_many({key: res}, MANY_KEEP)
+    return res
 
 
 @app.get("/v1/marine")

@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import type { Compare, Consolidated } from "./api";
 import { dailySummary } from "./consensus";
 import type { Lang } from "./lang";
+import { ALL_SPOTS, eveForecast, type CityEve, type Eve } from "./virada";
 
 const API = process.env.API_URL ?? "http://localhost:8000", HOUR = 3600;
 
@@ -44,4 +45,20 @@ export async function cityForecast(lat: number, lon: number, lang: Lang): Promis
     await retrySoon().catch(() => null);
     return null;
   }
+}
+
+/** A virada do ano nas cidades da página /reveillon: uma consulta só para todas, refeita a cada meia hora. */
+async function computeEve(eve: Eve): Promise<{ at: string; results: Record<string, CityEve | null> }> {
+  const points = ALL_SPOTS.map((s) => `${s.lat},${s.lon}`).join(";");
+  const r = await fetch(`${API}/v1/forecast/many?days=${eve.days + 2}&points=${encodeURIComponent(points)}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(`previsão indisponível (${r.status})`);
+  const d = (await r.json()) as { at: string; places: { times: string[]; models: Compare["models"] }[] }, n = (x: number) => +x.toFixed(1);
+  return { at: d.at, results: Object.fromEntries(ALL_SPOTS.map((s, i) => {
+    const x = eveForecast(d.places[i].times, d.places[i].models, eve);
+    return [s.id, x && { night: { ...x.night, mm: n(x.night.mm), temp: x.night.temp, each: x.night.each.map((e) => ({ group: e.group, mm: +e.mm.toFixed(2) })) }, day: x.day }];
+  })) };
+}
+const everyHalfHour = unstable_cache(computeEve, ["virada"], { revalidate: 1800 });
+export async function eveResults(eve: Eve) {
+  try { return await everyHalfHour(eve); } catch { await retrySoon().catch(() => null); return null; }
 }

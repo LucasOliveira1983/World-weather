@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import ForecastApp from "../../../ForecastApp";
 import { cityByAnySlug, cityHref, citySlug } from "@/lib/cities";
+import { eveIsNear } from "@/lib/eveNear";
 import { isLang } from "@/lib/lang";
 import { cityMeta, notFoundMeta } from "@/lib/seo";
 import { cityForecast } from "@/lib/serverForecast";
@@ -29,5 +30,5 @@ export default async function CityPage({ params }: Props) {
     if (other) permanentRedirect(cityHref(other, lang));
     notFound();
   }
-  return <ForecastApp city={city} summary={await cityForecast(city.lat, city.lon, lang)} />;
+  return <ForecastApp city={city} summary={await cityForecast(city.lat, city.lon, lang)} eve={lang === "pt" && city.cc === "BR" && eveIsNear(new Date())} />;
 }

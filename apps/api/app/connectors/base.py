@@ -11,13 +11,13 @@ from typing import Protocol
 
 VARIABLES = {
     "temp": "temperature_2m",        # °C
-    "rain": "precipitation",         # mm no intervalo
+    "rain": "precipitation",         # mm do horário até o próximo
     "wind": "wind_speed_10m",        # km/h
     "gust": "wind_gusts_10m",        # km/h
     "pressure": "pressure_msl",      # hPa
     "humidity": "relative_humidity_2m",  # %
     "cloud": "cloud_cover",          # % do céu coberto
-    "snow": "snowfall",              # cm no intervalo
+    "snow": "snowfall",              # cm do horário até o próximo
 }
 
 

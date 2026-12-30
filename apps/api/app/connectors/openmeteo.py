@@ -23,15 +23,25 @@ def _params(extra: dict) -> dict:
     return extra
 
 
+# Chuva e neve são somas, e o Open-Meteo põe em cada horário a soma das horas ANTERIORES (o valor das 18h é a chuva
+# das 15h às 18h; conferido com dados de verdade: python -m workers.run steps). O site lê cada horário como o começo:
+# "18h" é das 18h às 21h. Por isso estas séries andam um passo para trás, e a consulta pede um dia a mais, que é
+# cortado, para o último horário não ficar sem valor.
+SUMS = {"rain", "snow"}
+MAX_DAYS = 16
+
+
 def parse_forecast(payload: dict, models: list[str], variables: list[str],
-                   runs: dict[str, str | None] | None = None) -> ForecastBundle:
-    """Converte a resposta multi-modelo do Open-Meteo no formato interno."""
+                   runs: dict[str, str | None] | None = None, days: int | None = None) -> ForecastBundle:
+    """Converte a resposta multi-modelo do Open-Meteo no formato interno, com os primeiros `days` dias."""
     hourly = payload.get("hourly", {})
     times = hourly.get("time", [])
     step = 1
     if len(times) > 1:
         t0, t1 = (datetime.fromisoformat(t) for t in times[:2])
         step = int((t1 - t0).total_seconds() // 3600)
+    total = len(times)
+    times = times[:days * 24 // step] if days else times
     bundle = ForecastBundle(lat=payload.get("latitude"), lon=payload.get("longitude"),
                             timezone=payload.get("timezone", "GMT"), step_hours=step,
                             elevation=payload.get("elevation"))
@@ -39,7 +49,8 @@ def parse_forecast(payload: dict, models: list[str], variables: list[str],
         vals = {}
         for v in variables:
             key = f"{VARIABLES[v]}_{m}" if len(models) > 1 else VARIABLES[v]
-            vals[v] = hourly.get(key, [None] * len(times))
+            series = hourly.get(key) or [None] * total
+            vals[v] = ([*series[1:], None] if v in SUMS else series)[:len(times)]
         if all(x is None for s in vals.values() for x in s):
             bundle.errors[m] = "sem dados para este local/horizonte"
             continue
@@ -80,12 +91,12 @@ class OpenMeteo:
     async def forecast(self, lat: float, lon: float, models: list[str], variables: list[str],
                        days: int = 5, step_hours: int = 1) -> ForecastBundle:
         lat, lon = round_coord(lat), round_coord(lon)
-        key = f"om:fc:{lat}:{lon}:{','.join(models)}:{','.join(variables)}:{days}:{step_hours}"
+        key = f"om:fc2:{lat}:{lon}:{','.join(models)}:{','.join(variables)}:{days}:{step_hours}"
         payload = cache.get(key)
         if payload is None:
             cache.spend(self.name)
             params = _params({
-                "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": days,
+                "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": min(days + 1, MAX_DAYS),
                 "hourly": ",".join(VARIABLES[v] for v in variables), "models": ",".join(models),
             })
             if step_hours == 3:
@@ -97,18 +108,21 @@ class OpenMeteo:
                 raise RuntimeError(payload.get("reason", "erro do Open-Meteo"))
             cache.set(key, payload, settings.forecast_cache_seconds)
         runs = await self.run_times(models)
-        return parse_forecast(payload, models, variables, runs)
+        return parse_forecast(payload, models, variables, runs, days)
 
     async def forecast_many(self, points: list[tuple[float, float]], models: list[str], variables: list[str],
-                            days: int = 7, step_hours: int = 1) -> list[ForecastBundle]:
-        """Previsão para vários pontos de uma vez (o Open-Meteo aceita listas de coordenadas)."""
+                            days: int = 7, step_hours: int = 1, with_runs: bool = True) -> list[ForecastBundle]:
+        """Previsão para vários pontos de uma vez (o Open-Meteo aceita listas de coordenadas).
+
+        `with_runs=False` não pergunta o horário da rodada de cada modelo (8 consultas a menos).
+        """
         if not points:
             return []
         cache.spend(self.name)
         params = _params({
             "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
             "longitude": ",".join(f"{lon:.4f}" for _, lon in points),
-            "timezone": "auto", "forecast_days": days,
+            "timezone": "auto", "forecast_days": min(days + 1, MAX_DAYS),
             "hourly": ",".join(VARIABLES[v] for v in variables), "models": ",".join(models),
         })
         if step_hours == 3:
@@ -120,8 +134,8 @@ class OpenMeteo:
             if payload.get("error"):
                 raise RuntimeError(payload.get("reason", "erro do Open-Meteo"))
             payload = [payload]
-        runs = await self.run_times(models)
-        return [parse_forecast(p, models, variables, runs) for p in payload]
+        runs = await self.run_times(models) if with_runs else None
+        return [parse_forecast(p, models, variables, runs, days) for p in payload]
 
     async def geocode(self, q: str, lang: str = "pt", count: int = 8) -> list[dict]:
         key = f"om:geo:{lang}:{q.lower()}"

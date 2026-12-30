@@ -87,6 +87,18 @@ export function cityMeta(c: City, lang: Lang): Metadata {
   return build(lang, TEXT[lang].city(cityLabel(c, lang), where, br ? 8 : 7, br ? "ECMWF, NOAA, INMET" : "ECMWF, NOAA, DWD"), (l) => cityHref(c, l));
 }
 
+/** A página do Réveillon (/reveillon) só existe em português: não tem versões em outros idiomas para avisar. */
+export function eveMeta(year: number, cities: number): Metadata {
+  const title = `Vai chover no Réveillon ${year}? Previsão da virada por cidade`, url = "/reveillon";
+  const description = `Vai chover na virada do ano? Compare o que 7 institutos de meteorologia preveem para a noite de 31 de dezembro, das 21h às 3h, em Santos, Rio de Janeiro, São Paulo, Florianópolis, Salvador, Recife e mais ${cities - 6} cidades.`;
+  const images = [{ url: "/og/reveillon.png", width: 1200, height: 630, alt: "Vai chover na virada?" }];
+  return {
+    title, description, alternates: { canonical: url },
+    openGraph: { type: "website", siteName: "WORLD WEATHER", locale: "pt_BR", url, title, description, images },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
+}
+
 /** O que vale para o site inteiro num idioma. */
 export const siteMeta = (lang: Lang): Metadata => ({
   metadataBase: new URL(SITE_URL),

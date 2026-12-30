@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...page((l) => pathOf("mapa", l), "daily", 0.8),
     ...page((l) => pathOf("ao-vivo", l), "daily", 0.7),
     ...page((l) => pathOf("previsao", l), "weekly", 0.8),
+    { url: `${SITE_URL}/reveillon`, lastModified: now, changeFrequency: "hourly", priority: 0.9 }, // só em português
     // Uma página por cidade: capitais primeiro
     ...CITIES.flatMap((c) => page((l) => cityHref(c, l), "daily", c.cc === "BR" ? (c.capital ? 0.9 : 0.8) : 0.7)),
   ];

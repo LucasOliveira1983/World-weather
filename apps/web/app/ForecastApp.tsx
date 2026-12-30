@@ -19,6 +19,7 @@ import { say } from "@/lib/say";
 import type { CityForecast } from "@/lib/serverForecast";
 import { useLang } from "@/lib/useLang";
 import CitySummary from "./CitySummary";
+import EveBar from "./EveBar";
 import SiteFooter from "./SiteFooter";
 import WxIcon from "./WxIcon";
 import { SectionTitle, Seg } from "./ui";
@@ -44,7 +45,7 @@ const INMET_COLOR = "#7c8a1e";
  * rodapé, o resumo escrito. O resumo sai pronto do servidor (`summary`, para o Google) e troca para os
  * números ao vivo assim que chegam: a página nunca mostra dois valores para o mesmo dia.
  */
-export default function ForecastApp({ city, summary }: { city?: City; summary?: CityForecast | null }) {
+export default function ForecastApp({ city, summary, eve = false }: { city?: City; summary?: CityForecast | null; eve?: boolean }) {
   const [lang, t] = useLang();
   const start = START_PLACE[lang]; // onde o site abre enquanto o navegador não informa onde a pessoa está
   const [place, setPlace] = useState<Place>(() => (city ? placeOf(city, lang) : start));
@@ -193,6 +194,7 @@ export default function ForecastApp({ city, summary }: { city?: City; summary?: 
     <div className="overflow-x-clip">
       <Header t={t} lang={lang} alt={inAllLangs((l) => (city ? cityHref(city, l) : pathOf("home", l)))} theme={theme} onTheme={toggleTheme} onPick={choose} active="forecast" />
       <FavBar t={t} favs={fav.favs} current={place} onPick={choose} onRemove={fav.remove} />
+      {eve && <EveBar />}
       {offline && <p role="status" className="bg-warning-solid px-4 py-2 text-center text-sm font-semibold text-[#1f1400]">{t.offline}</p>}
 
       <main id="conteudo" tabIndex={-1} className="outline-none">
