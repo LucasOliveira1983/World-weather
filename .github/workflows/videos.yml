@@ -1,0 +1,50 @@
+# Faz os vídeos da previsão do dia, um por região do Brasil, e guarda por 7 dias em "Artifacts" desta execução.
+# Sem custo: repositório público usa as máquinas do GitHub de graça, e a voz é um modelo aberto que roda aqui mesmo.
+name: Vídeos do dia
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "dia da previsão (AAAA-MM-DD); vazio = hoje"
+        default: ""
+      regioes:
+        description: "quais regiões"
+        default: '["norte","nordeste","centro-oeste","sudeste","sul"]'
+jobs:
+  numeros:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --silent --no-audit --no-fund
+        working-directory: apps/web
+      - env: { DATA: "${{ inputs.data }}" }
+        run: node scripts/numeros.mjs regioes ${DATA:+"$DATA"} > numeros.json && head -c 300 numeros.json
+      - uses: actions/upload-artifact@v4
+        with: { name: numeros, path: numeros.json, retention-days: 7 }
+  video:
+    needs: numeros
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { regiao: "${{ fromJSON(inputs.regioes) }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: numeros }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ww-voz/*.onnx, key: voz-kokoro-1.0 }
+      - run: npm ci --silent --no-audit --no-fund
+        working-directory: apps/web
+      - run: pip install -q playwright numpy scipy soundfile kokoro-onnx && (which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)) >/dev/null
+      - env: { WW_NUCLEOS: "4" }
+        run: python scripts/video_regioes.py numeros.json saida ${{ matrix.regiao }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "previsao-${{ matrix.regiao }}", path: "saida/*.mp4", retention-days: 7, compression-level: 0 }
