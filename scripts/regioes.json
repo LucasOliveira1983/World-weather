@@ -1,0 +1,34 @@
+[
+{"id":"norte","name":"Região Norte","states":[
+ {"uf":"AM","name":"Amazonas","em":"No Amazonas","cities":["Manaus","Parintins","Tefé","Tabatinga"]},
+ {"uf":"PA","name":"Pará","em":"No Pará","cities":["Belém","Santarém","Altamira","Marabá"]},
+ {"uf":"AP","name":"Amapá","em":"No Amapá","cities":["Macapá","Oiapoque",["Laranjal do Jari",-0.826,-52.506,6317461]]},
+ {"uf":"RR","name":"Roraima","em":"Em Roraima","cities":["Boa Vista",["Rorainópolis",0.946,-60.418,6318186]]},
+ {"uf":"AC","name":"Acre","em":"No Acre","cities":["Rio Branco","Cruzeiro do Sul",["Brasiléia",-11.016,-68.748,3925227]]},
+ {"uf":"RO","name":"Rondônia","em":"Em Rondônia","cities":["Porto Velho","Ji-Paraná","Vilhena"]},
+ {"uf":"TO","name":"Tocantins","em":"No Tocantins","cities":["Palmas","Araguaína","Gurupi"]}]},
+{"id":"nordeste","name":"Região Nordeste","states":[
+ {"uf":"MA","name":"Maranhão","em":"No Maranhão","cities":["São Luís","Imperatriz","Balsas"]},
+ {"uf":"PI","name":"Piauí","em":"No Piauí","cities":["Teresina","Parnaíba","Picos"]},
+ {"uf":"CE","name":"Ceará","em":"No Ceará","cities":["Fortaleza","Sobral","Juazeiro do Norte"]},
+ {"uf":"RN","name":"Rio Grande do Norte","em":"No Rio Grande do Norte","cities":["Natal","Mossoró",["Caicó",-6.458,-37.098,3404117]]},
+ {"uf":"PB","name":"Paraíba","em":"Na Paraíba","cities":["João Pessoa","Campina Grande","Patos"]},
+ {"uf":"PE","name":"Pernambuco","em":"Em Pernambuco","cities":["Recife","Caruaru","Petrolina"]},
+ {"uf":"AL","name":"Alagoas","em":"Em Alagoas","cities":["Maceió","Arapiraca",["Penedo",-10.29,-36.586,3454231]]},
+ {"uf":"SE","name":"Sergipe","em":"Em Sergipe","cities":["Aracaju",["Itabaiana",-10.685,-37.425,3460974],["Estância",-11.268,-37.438,3463900]]},
+ {"uf":"BA","name":"Bahia","em":"Na Bahia","cities":["Salvador","Porto Seguro","Vitória da Conquista","Barreiras"]}]},
+{"id":"centro-oeste","name":"Região Centro-Oeste","states":[
+ {"uf":"DF","name":"Distrito Federal","em":"No Distrito Federal","cities":["Brasília"]},
+ {"uf":"GO","name":"Goiás","em":"Em Goiás","cities":["Goiânia","Anápolis","Caldas Novas","Rio Verde"]},
+ {"uf":"MT","name":"Mato Grosso","em":"Em Mato Grosso","cities":["Cuiabá","Sinop","Rondonópolis","Barra do Garças"]},
+ {"uf":"MS","name":"Mato Grosso do Sul","em":"Em Mato Grosso do Sul","cities":["Campo Grande","Dourados","Corumbá","Três Lagoas"]}]},
+{"id":"sudeste","name":"Região Sudeste","states":[
+ {"uf":"SP","name":"São Paulo","em":"No estado de São Paulo","capital":"na capital","cities":["São Paulo","Santos","Campinas","Ribeirão Preto","Presidente Prudente"]},
+ {"uf":"RJ","name":"Rio de Janeiro","em":"No estado do Rio de Janeiro","capital":"na capital","cities":["Rio de Janeiro","Cabo Frio","Volta Redonda","Campos dos Goytacazes"]},
+ {"uf":"MG","name":"Minas Gerais","em":"Em Minas Gerais","cities":["Belo Horizonte","Uberlândia","Montes Claros","Governador Valadares","Juiz de Fora"]},
+ {"uf":"ES","name":"Espírito Santo","em":"No Espírito Santo","cities":["Vitória","Linhares","Cachoeiro de Itapemirim"]}]},
+{"id":"sul","name":"Região Sul","states":[
+ {"uf":"PR","name":"Paraná","em":"No Paraná","cities":["Curitiba","Londrina","Guarapuava","Foz do Iguaçu"]},
+ {"uf":"SC","name":"Santa Catarina","em":"Em Santa Catarina","cities":["Florianópolis","Joinville","Lages","Chapecó"]},
+ {"uf":"RS","name":"Rio Grande do Sul","em":"No Rio Grande do Sul","cities":["Porto Alegre","Caxias do Sul","Santa Maria","Pelotas","Uruguaiana"]}]}
+]

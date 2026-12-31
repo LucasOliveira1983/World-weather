@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       tarefa:
-        description: "virada | placar | diferencas"
+        description: "virada | placar | diferencas | regioes"
         default: diferencas
       data:
-        description: "dia da previsão (AAAA-MM-DD), para placar e diferencas"
+        description: "dia da previsão (AAAA-MM-DD), para placar, diferencas e regioes"
         default: ""
       cidades:
         description: "para o placar, separadas por ponto e vírgula"

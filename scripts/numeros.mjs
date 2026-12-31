@@ -3,8 +3,10 @@
 //   node scripts/numeros.mjs virada                                      o conteúdo de scripts/arte_reveillon.json
 //   node scripts/numeros.mjs placar 2027-01-01 "Tóquio;Rio de Janeiro"   o que cada instituto prevê num dia, como no placar do site
 //   node scripts/numeros.mjs diferencas 2027-01-01                       em que cidades do mundo os institutos mais discordam
+//   node scripts/numeros.mjs regioes [2027-01-01]                        a previsão do dia (hoje, se não disser) nas cidades de scripts/regioes.json, para os vídeos
 //
 // Precisa de npm ci em apps/web. No GitHub: Actions → "Números para as artes" → Run workflow.
+import { readFileSync } from "node:fs";
 import { load } from "../apps/web/tests/lib.mjs";
 
 const API = process.env.API_URL ?? "https://world-weather-api.vercel.app";
@@ -53,7 +55,34 @@ if (task === "virada") {
     return its.length > 4 ? [{ gap: Math.max(...its.map((x) => x.v)) - Math.min(...its.map((x) => x.v)), text: `${p.name}: ${list(its)}` }] : [];
   });
   for (const r of rows.sort((a, b) => b.gap - a.gap).slice(0, 25)) console.log(`${String(r.gap).padStart(2)}° ${r.text}`);
+} else if (task === "regioes") {
+  // O dia nas principais cidades de cada estado, com as mesmas contas das páginas de cidade: máxima e mínima do dia
+  // inteiro (com o INMET) e, para a chuva e o céu, só os períodos que ainda não passaram.
+  const regions = JSON.parse(readFileSync(new URL("./regioes.json", import.meta.url), "utf8"));
+  const flat = regions.flatMap((r) => r.states.flatMap((s) => s.cities.map((c) => {
+    const own = Array.isArray(c) ? null : CITIES.find((x) => x.name === c && x.uf === s.uf);
+    if (!own && !Array.isArray(c)) throw new Error(`cidade fora da lista: ${c} (${s.uf})`);
+    return { name: own?.name ?? c[0], lat: own?.lat ?? c[1], lon: own?.lon ?? c[2], gid: own?.gid ?? c[3], state: s.name };
+  })));
+  const places = [], lots = []; for (let i = 0; i < flat.length; i += 45) lots.push(flat.slice(i, i + 45));
+  let at; for (const lot of lots) { const d = await get(`/v1/forecast/many?days=3&points=${encodeURIComponent(lot.map((p) => `${p.lat},${p.lon}`).join(";"))}`); at ??= d.at; places.push(...d.places); }
+  const official = Array(flat.length); let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (next < flat.length) { const i = next++, p = flat[i]; official[i] = await get(`/v1/inmet?name=${encodeURIComponent(p.name)}&admin1=${encodeURIComponent(p.state)}&country=BR&id=${p.gid}`).catch(() => null); } }));
+  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), date = /^\d{4}-/.test(args[0] ?? "") ? args[0] : today, WORDS = { none: "dry", maybe: "maybe", likely: "likely", heavy: "heavy" };
+  const city = (p, i) => {
+    const { times, models, timezone } = places[i], local = new Date().toLocaleString("sv-SE", { timeZone: timezone }).replace(" ", "T").slice(0, 16);
+    const from = date === today ? times.findIndex((t) => t > local) - 1 : times.findIndex((t) => t.startsWith(date)), now_index = Math.max(0, from);
+    const x = official[i]?.days?.length ? [{ group: "inmet", days: Object.fromEntries(official[i].days.map((d) => [d.date, { tmax: d.tmax, tmin: d.tmin }])) }] : [];
+    const day = consensus.dailySummary(times, models, "consensus", all, x).find((d) => d.date === date);
+    const parts = outlook.nextPeriods({ times, models, now_index }, "consensus", all, 4).filter((b) => b.date === date).map((b) => {
+      const yes = Math.round((b.rain?.rain_prob ?? 0) * (b.rain?.n_groups ?? 0)), w = outlook.rainWord(b.rain);
+      return { key: b.key, sky: b.sky, a: w === "none" && yes ? "slim" : WORDS[w], yes, of: b.rain?.n_groups ?? 0, mm: +(b.rain?.value ?? 0).toFixed(1) };
+    });
+    return { name: p.name, lat: p.lat, lon: p.lon, max: format.whole(day.tmax.value), min: format.whole(day.tmin.value), n: day.tmax.n_groups, parts };
+  };
+  let k = 0; const h = new Date(Date.parse(at) - 3 * 3600000);
+  console.log(JSON.stringify({ date, when: `${h.getUTCDate()}/${h.getUTCMonth() + 1} às ${h.getUTCHours()}h`, regions: regions.map((r) => ({ ...r, states: r.states.map((s) => ({ ...s, cities: s.cities.map(() => city(flat[k], k++)) })) })) }));
 } else {
-  console.error("use: virada | placar <data> <cidades> | diferencas [data]");
+  console.error("use: virada | placar <data> <cidades> | diferencas [data] | regioes [data]");
   process.exit(1);
 }
