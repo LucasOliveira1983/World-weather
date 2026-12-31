@@ -1,6 +1,6 @@
 """A previsão do dia em vídeo, um por região do Brasil, com mapa e narração (1080 x 1920, para Shorts, Reels e Status).
 
-uso: python3 scripts/video_regioes.py <numeros.json> <pasta> [regiao ...]              os vídeos: previsao-sul.mp4 etc.
+uso: python3 scripts/video_regioes.py <numeros.json> <pasta> [regiao ...]              os vídeos: previsao-sul.mp4 etc., cada um com a capa (.jpg) e a duração (.json)
      python3 scripts/video_regioes.py <numeros.json> <pasta> <regiao> quadros 0 3.5 9  só esses segundos, em JPG, para conferir
 
 <numeros.json> é a saída de: node scripts/numeros.mjs regioes
@@ -13,20 +13,20 @@ import numpy as np
 from playwright.async_api import async_playwright
 HERE=Path(__file__).resolve().parent; sys.path.insert(0,str(HERE))
 from arte_reveillon import FONTS, logo
-from roteiro import QUANDO, data_longa, panorama, partes, roteiro
+from roteiro import data_longa, desde_agora, manchete, partes, quando, roteiro
 from video_reveillon import VIDEO
 FPS=30; CURTO={'Cachoeiro de Itapemirim':'Cachoeiro','Campos dos Goytacazes':'Campos','Governador Valadares':'Gov. Valadares','Vitória da Conquista':'V. da Conquista','Barra do Garças':'B. do Garças','Presidente Prudente':'Pres. Prudente','Juazeiro do Norte':'Juazeiro','Laranjal do Jari':'Laranjal','Cruzeiro do Sul':'Cruzeiro do Sul'}
 ROT={'dawn':'madrug.','morning':'manhã','afternoon':'tarde','evening':'noite'}
 def frase(ps):
     """O que a linha da cidade diz sobre a chuva, com as mesmas palavras do site."""
-    q=lambda *a:[QUANDO[p['key']] for p in ps if p['a'] in a]; j=lambda x:' e '.join(x)
-    if q('likely','heavy'): return ('Chuva forte ' if q('heavy') else 'Chuva ')+j(q('likely','heavy')),'likely'
-    if q('maybe'): return 'Pode chover '+j(q('maybe')),'maybe'
+    q=lambda *a:[p['key'] for p in ps if p['a'] in a]
+    if q('likely','heavy'): return ('Chuva forte ' if q('heavy') else 'Chuva ')+quando(q('heavy') or q('likely'),ps),'likely'
+    if q('maybe'): return 'Pode chover '+quando(q('maybe'),ps,True),'maybe'
     return ('Pouca chance de chuva','slim') if any(p['yes'] for p in ps) else ('Sem chuva','dry')
-def desde_agora(when,date):
-    """O período em que o vídeo começa: o de agora, ou o seguinte quando este já está no fim."""
-    d,h=when.split(' às '); h=int(h.rstrip('h')); hoje=d==f'{int(date[8:])}/{int(date[5:7])}'
-    return 'morning' if not hoje or h<10 else 'afternoon' if h<17 else 'evening'
+def ceu_do_dia(ps):
+    """O desenho da etiqueta no mapa: a chuva do dia manda; sem chuva, o céu que mais aparece de dia."""
+    v=[p['sky'] for p in ps]; pior=next((k for k in ('snow','rain','showers') if k in v),None); dia=[p['sky'] for p in ps if p['key'] in('morning','afternoon')] or v
+    return pior or max(reversed(dia),key=dia.count)
 def montar(r,date,when):
     from voz import SR, falar
     desde=desde_agora(when,date); vesp=date.endswith('12-31'); segs=[]; falas=[]; t=0.0
@@ -36,14 +36,14 @@ def montar(r,date,when):
     for s in r['states']:
         cs=[]
         for c in s['cities']:
-            ps=partes(c,desde); f,cor=frase(ps); cs.append({'name':c['name'],'short':CURTO.get(c['name'],c['name']),'lat':c['lat'],'lon':c['lon'],'max':c['max'],'min':c['min'],'frase':f,'cor':cor,'parts':[{'sky':p['sky'],'rot':ROT[p['key']],'noite':p['key'] in('evening','dawn')} for p in ps]})
+            ps=partes(c,desde); f,cor=frase(ps); cs.append({'name':c['name'],'short':CURTO.get(c['name'],c['name']),'lat':c['lat'],'lon':c['lon'],'max':c['max'],'min':c['min'],'frase':f,'cor':cor,'sky':ceu_do_dia(ps),'noite':all(p['key'] in('evening','dawn') for p in ps),'parts':[{'sky':p['sky'],'rot':ROT[p['key']],'noite':p['key'] in('evening','dawn')} for p in ps]})
         st.append({'uf':s['uf'],'name':s['name'],'cities':cs})
     todas=[c for s in r['states'] for c in s['cities']]; q=max(todas,key=lambda c:c['max']); f=min(todas,key=lambda c:c['min'])
     for x in segs:
-        if x['tipo']=='panorama': x|={'manchete':panorama(r,desde).split(' E faz')[0].split(' A maior temp')[0],'quente':{'name':q['name'],'v':q['max']},'frio':{'name':f['name'],'v':f['min']}}
+        if x['tipo']=='panorama': x|={'manchete':manchete(r,desde),'quente':{'name':q['name'],'v':q['max']},'frio':{'name':f['name'],'v':f['min']}}
         if x['tipo']=='estado': cs=next(s for s in st if s['uf']==x['uf'])['cities']; x['chove']=sum(c['cor']=='likely' for c in cs)*2>len(cs)
     dl=data_longa(date); d=dt.date.fromisoformat(date)
-    return {'name':r['name'],'curto':r['name'].replace('Região ',''),'data':dl[0].upper()+dl[1:],'dataCurta':f'{d.day}/{d.month}','when':when.replace(' às ',', '),'states':st,'segs':segs,'logo':'data:image/svg+xml;base64,'+logo,'chamada':['Vai chover','na virada?'] if vesp else ['E na sua','cidade?'],'site':'worldweather.com.br'+('/reveillon' if vesp else '')},falas,round(t,3)
+    return {'name':r['name'],'curto':r['name'].replace('Região ',''),'data':dl[0].upper()+dl[1:],'dataCurta':f"{'1º' if d.day==1 else d.day}/{d.month}",'when':when.replace(' às ',', '),'states':st,'segs':segs,'logo':'data:image/svg+xml;base64,'+logo,'chamada':['Vai chover','na virada?'] if vesp else ['E na sua','cidade?'],'site':'worldweather.com.br'+('/reveillon' if vesp else '')},falas,round(t,3)
 async def pagina(p,D):
     b=await p.chromium.launch(executable_path=os.environ.get('WW_CHROME','/usr/bin/google-chrome'),args=['--no-sandbox']); pg=await b.new_page()
     await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}</style><body><p style="font-family:J">.</p><p style="font-family:R">.</p></body></html>'); await pg.add_script_tag(path=str(HERE/'video_regioes.js'))
@@ -63,6 +63,7 @@ async def video(r,date,when,pasta,nucleos=2):
         cortes=[round(total*i/nucleos) for i in range(nucleos+1)]; await asyncio.gather(*(trecho(p,D,cortes[i],cortes[i+1],pt/f'{i}.mp4') for i in range(nucleos)))
     (pt/'lista.txt').write_text(''.join(f"file '{(pt/f'{i}.mp4').resolve()}'\n" for i in range(nucleos))); saida=pasta/f"previsao-{r['id']}.mp4"
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',str(pt/'lista.txt'),'-i',str(pt/'som.wav'),'-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-15:TP=-1.5:LRA=11:linear=true','-ar','48000','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',str(saida)],check=True); print(saida,f'{dur:.1f} s',flush=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-ss','1','-i',str(saida),'-frames:v','1','-vf','scale=360:-2','-q:v','4',str(saida.with_suffix('.jpg'))],check=True); saida.with_suffix('.json').write_text(json.dumps({'seconds':round(dur)}))
 async def main(a):
     d=json.load(open(a[0],encoding='utf-8')); pasta=Path(a[1]); pasta.mkdir(parents=True,exist_ok=True); ids=a[2:]
     if 'quadros' in ids:

@@ -15,7 +15,7 @@ const nextConfig = {
     return [
       { source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:8000"}/:path*` },
       { source: "/", destination: "/pt" },
-      { source: "/reveillon", destination: "/pt/reveillon" }, // só em português
+      ...["reveillon", "videos"].map((p) => ({ source: `/${p}`, destination: `/pt/${p}` })), // só em português
       ...pages,
     ];
   },
@@ -34,7 +34,7 @@ const nextConfig = {
     }));
     return [
       { source: "/pt", destination: "/", permanent: true },
-      { source: "/pt/reveillon", destination: "/reveillon", permanent: true },
+      ...["reveillon", "videos"].map((p) => ({ source: `/pt/${p}`, destination: `/${p}`, permanent: true })),
       ...folders,
       ...OTHERS.map((l) => home(l, [{ ...chose, value: l }], [inside])),
       ...["es", "fr", "zh"].map((l) => home(l, [device(`${l}(?:[-,;].*)?`)], [chose, inside])),

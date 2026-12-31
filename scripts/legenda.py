@@ -1,0 +1,37 @@
+"""O título e a legenda de cada vídeo do dia, com os mesmos números da narração, e o videos.json que a página /videos lê.
+
+uso: python3 scripts/legenda.py <numeros.json>            mostra os textos
+     python3 scripts/legenda.py <numeros.json> <pasta>    põe o dia no nome dos vídeos da pasta e grava <pasta>/videos.json
+"""
+import json, sys
+from pathlib import Path
+from roteiro import chuva, data_longa, desde_agora, lista, manchete, nomes
+SITE='https://www.worldweather.com.br'
+TAGS={'norte':'regiaonorte manaus belem palmas','nordeste':'nordeste salvador recife fortaleza','centro-oeste':'centrooeste brasilia goiania cuiaba','sudeste':'sudeste saopaulo riodejaneiro minasgerais','sul':'regiaosul curitiba florianopolis portoalegre'}
+def curta(d): return f"{'1º' if d[8:]=='01' else int(d[8:])}/{int(d[5:7])}"
+def titulo(r,data): return f"Previsão do tempo hoje, {curta(data)}: {r['name']} ({lista(s['uf'] for s in r['states'])})"
+def legenda(r,data,desde,onde='no link da bio'):
+    """Primeiro a frase do dia (é o que aparece antes do "mais"), depois as cidades, que também servem de palavra de busca."""
+    cs=[c for s in r['states'] for c in s['cities']]; m=manchete(r,desde); q=max(cs,key=lambda c:c['max']); f=min(cs,key=lambda c:c['min'])
+    linhas=[(rot,[c['name'] for c in cs if chuva(c,desde)[0]==t]) for t,rot in (('P','🌧️ Chuva provável'),('M','🌦️ Pode chover'),('F','⛅ Tempo firme'))]
+    return '\n'.join([f"Previsão do tempo de hoje, {curta(data)}, no {r['name'].replace('Região ','')}: {m[0].lower()+m[1:]}",'',*(f'{rot}: {lista(x)}' for rot,x in linhas if x),f"🌡️ Máxima de {q['max']}° {nomes([q])} e mínima de {f['min']}° {nomes([f])}",'',f'A sua cidade não apareceu? Veja de graça {onde}.','','#previsaodotempo '+' '.join('#'+t for t in TAGS[r['id']].split())])
+def tudo(d,pasta=None):
+    data=d['date']; desde=desde_agora(d['when'],data); v=[]
+    for r in d['regions']:
+        x={'id':r['id'],'name':r['name'],'title':titulo(r,data),'caption':legenda(r,data,desde),'youtube':legenda(r,data,desde,'em '+SITE)}
+        if pasta:
+            de,para=pasta/f"previsao-{r['id']}",pasta/f"previsao-{r['id']}-{data}"
+            if not de.with_suffix('.mp4').exists(): continue  # a região que falhou fica de fora
+            for f in ('.mp4','.jpg'): de.with_suffix(f).rename(para.with_name(para.name+f))
+            mp4=para.with_name(para.name+'.mp4'); x|={'file':mp4.name,'poster':para.name+'.jpg','seconds':json.loads(de.with_suffix('.json').read_text())['seconds'],'mb':round(mp4.stat().st_size/1e6)}; de.with_suffix('.json').unlink()
+        v.append(x)
+    dl=data_longa(data); return {'date':data,'day':dl[0].upper()+dl[1:],'when':d['when'],'videos':v}
+if __name__=='__main__':
+    if len(sys.argv)<2: sys.exit(__doc__)
+    d=json.load(open(sys.argv[1],encoding='utf-8'))
+    if len(sys.argv)>2:
+        pasta=Path(sys.argv[2]); x=tudo(d,pasta)
+        if not x['videos']: sys.exit('nenhum vídeo na pasta')
+        (pasta/'videos.json').write_text(json.dumps(x,ensure_ascii=False,indent=1),encoding='utf-8'); print(x['day'],[(v['file'],v['seconds'],v['mb']) for v in x['videos']])
+    else:
+        for v in tudo(d)['videos']: print('##',v['title'],'\n'+v['caption'],f"\n({len(v['caption'])} caracteres)\n")

@@ -76,8 +76,8 @@ function etiquetas(s,t){
   if(!s.pins)return; const i=S.indexOf(s); s.pins.forEach((p,n)=>{
     const a=s.t0+(i?V*.72:0)+n*.07,k=seg(t,a,a+.38),z=1-seg(t,s.t1-.02,s.t1+.16); if(k<=0||z<=0)return; const e=back(k)*z,q=p.q,b=p.a,cx=b.x+b.w/2,cy=b.y+b.h/2
     g.save(); g.globalAlpha=min(1,k*3)*z; g.strokeStyle='#fff'; g.lineWidth=5; g.lineCap='round'; g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(lerp(p.x,cx,.8),lerp(p.y,cy,.8)); g.stroke(); g.fillStyle=INK; g.beginPath(); g.arc(p.x,p.y,11,0,2*PI); g.fill(); g.lineWidth=5; g.stroke()
-    g.translate(cx,cy); g.scale(e,e); g.translate(-cx,-cy); caixa(b.x,b.y,b.w,b.h,s.st?24:20,.3); const parte=q.parts[0]
-    if(s.st){icon(parte.sky,b.x+10,b.y+13,66,t,parte.noite);font('700 27px R');txt(q.short,b.x+84,b.y+35,MUTED);font('800 46px J',-1.5);txt(q.max+'°',b.x+83,b.y+78)}else{icon(parte.sky,b.x+9,b.y+7,52,t,parte.noite);font('800 40px J',-1.2);txt(q.max+'°',b.x+68,b.y+47)}
+    g.translate(cx,cy); g.scale(e,e); g.translate(-cx,-cy); caixa(b.x,b.y,b.w,b.h,s.st?24:20,.3)
+    if(s.st){icon(q.sky,b.x+10,b.y+13,66,t,q.noite);font('700 27px R');txt(q.short,b.x+84,b.y+35,MUTED);font('800 46px J',-1.5);txt(q.max+'°',b.x+83,b.y+78)}else{icon(q.sky,b.x+9,b.y+7,52,t,q.noite);font('800 40px J',-1.2);txt(q.max+'°',b.x+68,b.y+47)}
     g.restore()})
 }
 const COR={likely:BLUE,heavy:BLUE,maybe:'#2b7fc4',slim:MUTED,dry:'#066359'}
@@ -94,9 +94,9 @@ function conteudo(s,t,topo){
     entra(0,()=>{font('700 34px R');txt(D.name.toUpperCase(),X,topo+64,TEAL=='#00b3a1'?'#066359':INK)}); entra(1,()=>{font(`800 ${s.px}px J`,s.px==60?-2:-1.6);s.l.forEach((x,n)=>txt(x,X,topo+76+s.px+n*s.px*1.14))})
     const y=topo+s.h-150-40; [['Mais quente',s.quente],['Mais frio',s.frio]].forEach(([r,q],n)=>entra(2+n,()=>{const w=(R-X-20)/2,x=X+n*(w+20);g.fillStyle=n?'#e8f3fd':'#fef1d6';g.beginPath();g.roundRect(x,y,w,150,26);g.fill();font('700 28px R');txt(r,x+24,y+46,n?'#094f92':'#8a5300');font('800 74px J',-3);txt(q.v+'°',x+22,y+124);const tw=g.measureText(q.v+'°').width;font('500 32px R');const nm=linhas(q.name,w-tw-60);nm.slice(0,2).forEach((z,j)=>txt(z,x+tw+38,y+(nm.length>1?92+j*34:118),INK))})); return
   }
-  const c=s.st.cities,h=linha(s.st),y0=topo+134; entra(0,()=>{fit(s.st.name,R-X-10,68,p=>`800 ${p}px J`,-2.4);txt(s.st.name,X-2,topo+80)})
-  entra(1,()=>{font('400 27px R');c[0].parts.slice(0,2).forEach((p,n)=>txt(p.rot,X+31+n*78,topo+124,MUTED,'center'));txt('mín',R-118,topo+124,MUTED,'right');txt('máx',R,topo+124,MUTED,'right')})
-  c.forEach((q,n)=>entra(1.5+n,()=>{const y=y0+n*h; if(n){g.fillStyle=LINE;g.fillRect(X,y,R-X,2)} q.parts.slice(0,2).forEach((p,j)=>icon(p.sky,X+j*78,y+(h-62)/2,62,t,p.noite)); fit(q.name,432,42,p=>`700 ${p}px J`,-1.1);txt(q.name,X+168,y+h/2-2);font('500 30px R');txt(q.frase,X+168,y+h/2+32,COR[q.cor]);font('500 44px R');txt(q.min+'°',R-116,y+h/2+16,MUTED,'right');font('800 56px J',-2);txt(q.max+'°',R+4,y+h/2+20,INK,'right')}))
+  const c=s.st.cities,h=linha(s.st),y0=topo+134,np=c[0].parts.length,dx=np>2?74:78,di=np>2?58:62,nx=X+dx*(np-1)+di+(np>2?18:28); entra(0,()=>{fit(s.st.name,R-X-10,68,p=>`800 ${p}px J`,-2.4);txt(s.st.name,X-2,topo+80)})
+  entra(1,()=>{font(np>2?'400 23px R':'400 27px R');c[0].parts.forEach((p,n)=>txt(p.rot,X+di/2+n*dx,topo+124,MUTED,'center'));font('400 27px R');txt('mín',R-118,topo+124,MUTED,'right');txt('máx',R,topo+124,MUTED,'right')})
+  c.forEach((q,n)=>entra(1.5+n,()=>{const y=y0+n*h; if(n){g.fillStyle=LINE;g.fillRect(X,y,R-X,2)} q.parts.forEach((p,j)=>icon(p.sky,X+j*dx,y+(h-di)/2,di,t,p.noite)); const nw=R-196-nx; fit(q.name,nw,42,p=>`700 ${p}px J`,-1.1);txt(q.name,nx,y+h/2-2);fit(q.frase,nw,30,p=>`500 ${p}px R`);txt(q.frase,nx,y+h/2+32,COR[q.cor]);font('500 44px R');txt(q.min+'°',R-116,y+h/2+16,MUTED,'right');font('800 56px J',-2);txt(q.max+'°',R+4,y+h/2+20,INK,'right')}))
   entra(2+c.length,()=>{font('400 27px R');txt(`Média de 8 institutos de meteorologia · ${D.when}`,X,topo+s.h-24,MUTED)})
 }
 function badge(x,y,s){g.fillStyle='#fff';g.beginPath();g.roundRect(x,y,s,s,s*.24);g.fill();const p=s*.1;g.drawImage(logo,x+p,y+p,s-2*p,s-2*p)}

@@ -1,7 +1,12 @@
-# Faz os vídeos da previsão do dia, um por região do Brasil, e guarda por 7 dias em "Artifacts" desta execução.
+# Todo dia, os vídeos da previsão, um por região do Brasil, em https://www.worldweather.com.br/videos
 # Sem custo: repositório público usa as máquinas do GitHub de graça, e a voz é um modelo aberto que roda aqui mesmo.
+# Os vídeos ficam na publicação "videos-do-dia" (Releases), que não gasta a rede da Vercel; só os do dia, os antigos são apagados.
+# O horário do GitHub atrasa e pula execuções. Por isso são vários (5h11 às 9h41 em Brasília), e quem chega depois de pronto termina em segundos.
+# Quem garante as 6h é a tarefa agendada no Claude, que manda rodar às 5h30.
 name: Vídeos do dia
 on:
+  schedule:
+    - cron: "11,41 8-12 * * *"
   workflow_dispatch:
     inputs:
       data:
@@ -10,27 +15,48 @@ on:
       regioes:
         description: "quais regiões"
         default: '["norte","nordeste","centro-oeste","sudeste","sul"]'
+      publicar:
+        description: "pôr na página dos vídeos (desligado: ficam só em Artifacts)"
+        type: boolean
+        default: true
+concurrency: { group: videos, cancel-in-progress: false }
+permissions: { contents: read }
 jobs:
   numeros:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs: { fazer: "${{ steps.ver.outputs.fazer }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Os de hoje já estão prontos?
+        id: ver
+        env: { EVENTO: "${{ github.event_name }}" }
+        run: |
+          hoje=$(TZ=America/Sao_Paulo date +%F); hora=$(TZ=America/Sao_Paulo date +%-H)
+          pronto=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/videos-do-dia/videos.json" | jq -r '"\(.date) \(.videos | length)"' || true)
+          fazer=sim; if [ "$EVENTO" = schedule ] && { [ "$pronto" = "$hoje 5" ] || [ "$hora" -ge 13 ]; }; then fazer=nao; fi
+          echo "no ar: ${pronto:-nada} · hoje: $hoje ${hora}h · fazer: $fazer"; echo "fazer=$fazer" >> "$GITHUB_OUTPUT"
+      - if: steps.ver.outputs.fazer == 'sim'
+        uses: actions/checkout@v4
+      - if: steps.ver.outputs.fazer == 'sim'
+        uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci --silent --no-audit --no-fund
+      - if: steps.ver.outputs.fazer == 'sim'
+        run: npm ci --silent --no-audit --no-fund
         working-directory: apps/web
-      - env: { DATA: "${{ inputs.data }}" }
+      - if: steps.ver.outputs.fazer == 'sim'
+        env: { DATA: "${{ inputs.data }}" }
         run: node scripts/numeros.mjs regioes ${DATA:+"$DATA"} > numeros.json && head -c 300 numeros.json
-      - uses: actions/upload-artifact@v4
+      - if: steps.ver.outputs.fazer == 'sim'
+        uses: actions/upload-artifact@v4
         with: { name: numeros, path: numeros.json, retention-days: 7 }
   video:
     needs: numeros
+    if: needs.numeros.outputs.fazer == 'sim'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { regiao: "${{ fromJSON(inputs.regioes) }}" }
+      matrix: { regiao: "${{ fromJSON(inputs.regioes || '[\"norte\",\"nordeste\",\"centro-oeste\",\"sudeste\",\"sul\"]') }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,4 +73,24 @@ jobs:
       - env: { WW_NUCLEOS: "4" }
         run: python scripts/video_regioes.py numeros.json saida ${{ matrix.regiao }}
       - uses: actions/upload-artifact@v4
-        with: { name: "previsao-${{ matrix.regiao }}", path: "saida/*.mp4", retention-days: 7, compression-level: 0 }
+        with: { name: "previsao-${{ matrix.regiao }}", path: "saida/previsao-*", retention-days: 7, compression-level: 0 }
+  publicar:
+    needs: [numeros, video]
+    if: ${{ !cancelled() && needs.numeros.outputs.fazer == 'sim' && (github.event_name == 'schedule' || inputs.publicar) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", TAG: videos-do-dia }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: numeros }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "previsao-*", path: saida, merge-multiple: true }
+      - run: python3 scripts/legenda.py numeros.json saida
+      - name: Publicar os de hoje e apagar os antigos
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "Vídeos do dia" --notes "A previsão do dia em vídeo, um por região do Brasil. Os arquivos são trocados toda manhã. Página: https://www.worldweather.com.br/videos"
+          gh release upload "$TAG" saida/*.mp4 saida/*.jpg --clobber
+          gh release upload "$TAG" saida/videos.json --clobber   # por último: a página só muda quando os vídeos já estão lá
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r n; do [ -e "saida/$n" ] || gh release delete-asset "$TAG" "$n" --yes; done
