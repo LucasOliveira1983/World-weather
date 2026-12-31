@@ -28,7 +28,7 @@
   - **Verificação:** quando um dia termina no mundo inteiro (meio-dia UTC do dia seguinte), busca os boletins daquele dia em todas as estações, cada uma no seu fuso, e compara. Se o GitHub pular dias, a próxima execução verifica todos. Se menos da metade das estações responder, o dia espera.
   - **Previsões do mapa:** a partir das 8h30 UTC, só nos pontos que ainda não têm a rodada de hoje.
 - **Primeira execução:** o dia 29 ficou com 5.026 comparações, com boletins de 110 das 120 estações, e os 232 pontos do mapa foram atualizados em 8 minutos (antes, 19).
-- **Arte do Réveillon** no projeto: `scripts/arte_reveillon.py`, com os números em `scripts/arte_reveillon.json`. Refeita em 31/12 às 8h (artes e vídeo), cada linha conferida com a página no ar.
+- **Arte do Réveillon** no projeto: `scripts/arte_reveillon.py`, com os números em `scripts/arte_reveillon.json`. Refeita em 31/12 às 8h, cada linha conferida com a página no ar; às 10h25, com os números das 9h, o vídeo e a arte do litoral (Ilhabela e São Sebastião passaram a "pode chover").
 
 ## 30/12/2026 (madrugada) — "Vai chover na virada?", chuva no horário certo e preparo para mais gente
 
