@@ -1,30 +1,30 @@
-[{"id":"mundo","kicker":"RÉVEILLON 2027 · PELO MUNDO","when":"31/12 às 9h","rows":[
+[{"id":"mundo","kicker":"RÉVEILLON 2027 · PELO MUNDO","when":"31/12 às 12h","rows":[
 {"h":"10h","name":"Sydney","sky":"rain","a":"likely","t":19,"votes":"6/7"},
-{"h":"12h","name":"Tóquio","sky":"rain","a":"likely","t":5,"votes":"5/7"},
+{"h":"12h","name":"Tóquio","sky":"showers","a":"maybe","t":4,"votes":"3/7"},
 {"h":"17h","name":"Dubai","sky":"cloudy","a":"dry","t":20,"votes":"0/7"},
 {"h":"19h","name":"Cidade do Cabo","sky":"partly","a":"dry","t":18,"votes":"0/7"},
-{"h":"20h","name":"Paris","sky":"showers","a":"maybe","t":5,"votes":"2/7"},
+{"h":"20h","name":"Paris","sky":"showers","a":"maybe","t":5,"votes":"3/7"},
 {"h":"21h","name":"Londres","sky":"clear","a":"dry","t":4,"votes":"0/7"},
 {"h":"0h","name":"Rio de Janeiro","sky":"clear","a":"slim","t":28,"votes":"1/7"},
 {"h":"2h","name":"Nova York","sky":"clear","a":"dry","t":1,"votes":"0/7"},
 {"h":"5h","name":"Los Angeles","sky":"rain","a":"heavy","t":15,"votes":"7/7"}]},
-{"id":"brasil","kicker":"RÉVEILLON 2027 · BRASIL","when":"31/12 às 9h","rows":[
+{"id":"brasil","kicker":"RÉVEILLON 2027 · BRASIL","when":"31/12 às 12h","rows":[
 {"name":"Rio de Janeiro","sky":"clear","a":"slim","t":28,"votes":"1/7"},
-{"name":"São Paulo","sky":"showers","a":"maybe","t":24,"votes":"3/7"},
+{"name":"São Paulo","sky":"showers","a":"maybe","t":24,"votes":"2/7"},
 {"name":"Belo Horizonte","sky":"clear","a":"dry","t":22,"votes":"0/7"},
 {"name":"Brasília","sky":"cloudy","a":"dry","t":22,"votes":"0/7"},
 {"name":"Salvador","sky":"partly","a":"dry","t":27,"votes":"0/7"},
-{"name":"Recife","sky":"partly","a":"slim","t":27,"votes":"1/7"},
+{"name":"Recife","sky":"partly","a":"dry","t":27,"votes":"0/7"},
 {"name":"Fortaleza","sky":"partly","a":"dry","t":27,"votes":"0/7"},
 {"name":"Manaus","sky":"showers","a":"maybe","t":27,"votes":"2/7"},
 {"name":"Florianópolis","sky":"rain","a":"likely","t":24,"votes":"6/7"}]},
-{"id":"litoral-sp","kicker":"RÉVEILLON 2027 · LITORAL DE SP","when":"31/12 às 9h","rows":[
-{"name":"Ubatuba","sky":"rain","a":"likely","t":28,"votes":"4/7"},
+{"id":"litoral-sp","kicker":"RÉVEILLON 2027 · LITORAL DE SP","when":"31/12 às 12h","rows":[
+{"name":"Ubatuba","sky":"rain","a":"likely","t":27,"votes":"4/7"},
 {"name":"Ilhabela","sky":"showers","a":"maybe","t":27,"votes":"3/7"},
-{"name":"São Sebastião","sky":"showers","a":"maybe","t":27,"votes":"3/7"},
-{"name":"Bertioga","sky":"rain","a":"likely","t":26,"votes":"6/7"},
-{"name":"Guarujá","sky":"rain","a":"likely","t":26,"votes":"6/7"},
+{"name":"São Sebastião","sky":"showers","a":"maybe","t":27,"votes":"2/7"},
+{"name":"Bertioga","sky":"rain","a":"likely","t":26,"votes":"7/7"},
+{"name":"Guarujá","sky":"rain","a":"likely","t":26,"votes":"7/7"},
 {"name":"Santos","sky":"rain","a":"likely","t":26,"votes":"7/7"},
 {"name":"São Vicente","sky":"rain","a":"likely","t":26,"votes":"6/7"},
 {"name":"Praia Grande","sky":"rain","a":"likely","t":26,"votes":"6/7"},
-{"name":"Itanhaém","sky":"rain","a":"likely","t":26,"votes":"7/7"}]}]
+{"name":"Itanhaém","sky":"rain","a":"likely","t":26,"votes":"6/7"}]}]
