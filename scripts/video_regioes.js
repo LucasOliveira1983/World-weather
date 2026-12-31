@@ -104,9 +104,9 @@ function draw(t){
   g.globalAlpha=1; g.textBaseline='alphabetic'; g.drawImage(fundo,0,0); const i=at(t),s=S[i],fim=S.at(-1),ab=S[0]
   mapa(t); S.forEach((x,n)=>{if(abs(n-i)<2)etiquetas(x,t)}); cartao(t)
   // abertura: o primeiro quadro já diz tudo e serve de capa
-  const a=1-sm(seg(t,ab.t1-.12,ab.t1+.25)); if(a>0){g.save();g.globalAlpha=a;g.translate(0,-50*(1-a));badge(60,244,76);font('700 44px J',-1);txt('WORLD WEATHER',156,297,'#fff');font('700 46px R');txt('Previsão de hoje',60,412,'#ffe2a3');font('800 118px J',-5);txt('Região',54,524,'#fff');fit(D.curto,960,190,p=>`800 ${p}px J`,-8);txt(D.curto,52,690,'#fff');font('500 42px R');txt(D.data,60,762,'#e6f3ff');g.restore()}
+  const a=1-sm(seg(t,ab.t1-.12,ab.t1+.25)); if(a>0){g.save();g.globalAlpha=a;g.translate(0,-50*(1-a));badge(60,244,76);font('700 44px J',-1);txt('WORLD WEATHER',156,297,'#fff');font('700 46px R');txt(D.rotulo,60,412,'#ffe2a3');font('800 118px J',-5);txt('Região',54,524,'#fff');fit(D.curto,960,190,p=>`800 ${p}px J`,-8);txt(D.curto,52,690,'#fff');font('500 42px R');txt(D.data,60,762,'#e6f3ff');g.restore()}
   // título pequeno, sempre à vista
-  const h=sm(seg(t,ab.t1+.1,ab.t1+.5))*(1-sm(seg(t,fim.t0,fim.t0+.3))); if(h>0){g.save();g.globalAlpha=h;badge(48,196,84);font('800 50px J',-1.5);txt(D.name,150,236,'#fff');font('500 32px R');txt('Previsão de hoje · '+D.dataCurta,150,276,'#dceeff');g.restore()}
+  const h=sm(seg(t,ab.t1+.1,ab.t1+.5))*(1-sm(seg(t,fim.t0,fim.t0+.3))); if(h>0){g.save();g.globalAlpha=h;badge(48,196,84);font('800 50px J',-1.5);txt(D.name,150,236,'#fff');font('500 32px R');txt(D.rotuloCurto,150,276,'#dceeff');g.restore()}
   // fecho
   const z=(n,f)=>{const k=out(seg(t,fim.t0+.25+n*.1,fim.t0+.7+n*.1));if(k<=0)return;g.save();g.globalAlpha=k;g.translate(0,(1-k)*50);f();g.restore()}
   if(t>fim.t0){z(0,()=>{font('800 136px J',-5,12);txt(D.chamada[0],56,1160,'#fff');txt(D.chamada[1],56,1296,'#fff')});z(1,()=>{font('400 44px R');txt('Compare 8 institutos, de graça, em',62,1378,'#e6f3ff')});z(2,()=>{badge(60,1412,92);fit(D.site,760,64,p=>`800 ${p}px J`,-2);txt(D.site,176,1479,'#fff')})}

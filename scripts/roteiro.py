@@ -9,10 +9,13 @@ MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','set
 QUANDO={'dawn':'de madrugada','morning':'de manhã','afternoon':'à tarde','evening':'à noite'}
 def lista(x): x=list(x); return x[0] if len(x)==1 else ', '.join(x[:-1])+' e '+x[-1]
 def data_longa(d,voz=False): d=dt.date.fromisoformat(d); return f"{SEMANA[d.weekday()]}, {('primeiro' if voz else '1º') if d.day==1 else d.day} de {MES[d.month-1]}"
+def no_dia(when,date):
+    """Se os números são do próprio dia da previsão. Vídeo feito na véspera não pode dizer "hoje": ele roda nos dois dias."""
+    return when.split(' às ')[0]==f'{int(date[8:])}/{int(date[5:7])}'
 def desde_agora(when,date):
     """O período em que o vídeo começa: o de agora, ou o seguinte quando este já está no fim."""
-    d,h=when.split(' às '); h=int(h.rstrip('h')); hoje=d==f'{int(date[8:])}/{int(date[5:7])}'
-    return 'morning' if not hoje or h<10 else 'afternoon' if h<17 else 'evening'
+    h=int(when.split(' às ')[1].rstrip('h'))
+    return 'morning' if not no_dia(when,date) or h<10 else 'afternoon' if h<17 else 'evening'
 def partes(c,desde):
     """Os períodos que faltam do dia, sem a sobra de um período que já está no fim."""
     ordem=['dawn','morning','afternoon','evening']; return [p for p in c['parts'] if ordem.index(p['key'])>=ordem.index(desde)]

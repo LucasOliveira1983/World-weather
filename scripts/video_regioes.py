@@ -13,7 +13,7 @@ import numpy as np
 from playwright.async_api import async_playwright
 HERE=Path(__file__).resolve().parent; sys.path.insert(0,str(HERE))
 from arte_reveillon import FONTS, logo
-from roteiro import data_longa, desde_agora, manchete, partes, quando, roteiro
+from roteiro import data_longa, desde_agora, manchete, no_dia, partes, quando, roteiro
 from video_reveillon import VIDEO
 FPS=30; CURTO={'Cachoeiro de Itapemirim':'Cachoeiro','Campos dos Goytacazes':'Campos','Governador Valadares':'Gov. Valadares','Vitória da Conquista':'V. da Conquista','Barra do Garças':'B. do Garças','Presidente Prudente':'Pres. Prudente','Juazeiro do Norte':'Juazeiro','Laranjal do Jari':'Laranjal','Cruzeiro do Sul':'Cruzeiro do Sul'}
 ROT={'dawn':'madrug.','morning':'manhã','afternoon':'tarde','evening':'noite'}
@@ -42,8 +42,8 @@ def montar(r,date,when):
     for x in segs:
         if x['tipo']=='panorama': x|={'manchete':manchete(r,desde),'quente':{'name':q['name'],'v':q['max']},'frio':{'name':f['name'],'v':f['min']}}
         if x['tipo']=='estado': cs=next(s for s in st if s['uf']==x['uf'])['cities']; x['chove']=sum(c['cor']=='likely' for c in cs)*2>len(cs)
-    dl=data_longa(date); d=dt.date.fromisoformat(date)
-    return {'name':r['name'],'curto':r['name'].replace('Região ',''),'data':dl[0].upper()+dl[1:],'dataCurta':f"{'1º' if d.day==1 else d.day}/{d.month}",'when':when.replace(' às ',', '),'states':st,'segs':segs,'logo':'data:image/svg+xml;base64,'+logo,'chamada':['Vai chover','na virada?'] if vesp else ['E na sua','cidade?'],'site':'worldweather.com.br'+('/reveillon' if vesp else '')},falas,round(t,3)
+    dl=data_longa(date); d=dt.date.fromisoformat(date); hoje=no_dia(when,date)
+    return {'name':r['name'],'curto':r['name'].replace('Região ',''),'data':dl[0].upper()+dl[1:],'rotulo':'Previsão de hoje' if hoje else 'Previsão do tempo','rotuloCurto':('Previsão de hoje · ' if hoje else 'Previsão para ')+f"{'1º' if d.day==1 else d.day}/{d.month}",'when':when.replace(' às ',', '),'states':st,'segs':segs,'logo':'data:image/svg+xml;base64,'+logo,'chamada':['Vai chover','na virada?'] if vesp else ['E na sua','cidade?'],'site':'worldweather.com.br'+('/reveillon' if vesp else '')},falas,round(t,3)
 async def pagina(p,D):
     b=await p.chromium.launch(executable_path=os.environ.get('WW_CHROME','/usr/bin/google-chrome'),args=['--no-sandbox']); pg=await b.new_page()
     await pg.set_content(f'<html lang="pt-BR"><style>{FONTS}</style><body><p style="font-family:J">.</p><p style="font-family:R">.</p></body></html>'); await pg.add_script_tag(path=str(HERE/'video_regioes.js'))

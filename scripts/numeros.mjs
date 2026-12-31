@@ -11,6 +11,8 @@ import { load } from "../apps/web/tests/lib.mjs";
 
 const API = process.env.API_URL ?? "https://world-weather-api.vercel.app";
 const get = async (path) => { const r = await fetch(API + path); if (!r.ok) throw new Error(`${r.status} em ${path.slice(0, 90)}: ${(await r.text()).slice(0, 200)}`); return r.json(); };
+// Quando o provedor recusa na hora, a API devolve a última previsão que guardou, que pode ter muitas horas: espera e pede de novo.
+const fresh = async (path) => { let d; for (let i = 0; i < 6; i++) { if (i) await new Promise((r) => setTimeout(r, 15000)); d = await get(path); if (Date.now() - Date.parse(d.at) < 2 * 3600000) break; } return d; };
 const [virada, outlook, consensus, format, { CITIES }] = await Promise.all(["virada", "outlook", "consensus", "format", "cities"].map(load));
 const all = () => true, [task, ...args] = process.argv.slice(2);
 
@@ -23,7 +25,7 @@ const items = (d, date) => outlook.perModelDay(d, date, all, { aiTag: "IA" }).fi
 
 if (task === "virada") {
   const eve = virada.eveOf(new Date()), spots = virada.ALL_SPOTS;
-  const d = await get(`/v1/forecast/many?days=${Math.min(16, eve.days + 3)}&points=${encodeURIComponent(spots.map((s) => `${s.lat},${s.lon}`).join(";"))}`); // a mesma consulta da página
+  const d = await fresh(`/v1/forecast/many?days=${Math.min(16, eve.days + 3)}&points=${encodeURIComponent(spots.map((s) => `${s.lat},${s.lon}`).join(";"))}`); // a mesma consulta da página
   const at = new Date(Date.parse(d.at) - 3 * 3600000), when = `${at.getUTCDate()}/${at.getUTCMonth() + 1} às ${at.getUTCHours()}h`;
   const row = (id, hours) => {
     const i = spots.findIndex((s) => s.id === id), s = spots[i], n = virada.eveForecast(d.places[i].times, d.places[i].models, eve).night;
@@ -49,7 +51,7 @@ if (task === "virada") {
     console.log(`${p.name}, máxima de ${date}\n  ${list(its)}\n  combinada: ${format.whole(day.tmax.value)}${outlook.isUncertain(day) ? " (incerto)" : ""} · ${inside} de ${its.length} entre ${c.lo} e ${c.hi} · mais quente: ${c.above.map((x) => x.label).join(", ") || "-"} · mais frio: ${c.below.map((x) => x.label).join(", ") || "-"}`);
   }
 } else if (task === "diferencas") {
-  const d = await get(`/v1/forecast/many?days=4&points=${encodeURIComponent(WORLD.map((p) => `${p.lat},${p.lon}`).join(";"))}`);
+  const d = await fresh(`/v1/forecast/many?days=4&points=${encodeURIComponent(WORLD.map((p) => `${p.lat},${p.lon}`).join(";"))}`);
   const rows = WORLD.flatMap((p, i) => {
     const { times, models } = d.places[i], its = items({ times, models: models.map((m) => ({ ...m, institute: m.group, kind: m.id.includes("aifs") ? "ai" : "nwp" })) }, args[0] ?? times[8].slice(0, 10));
     return its.length > 4 ? [{ gap: Math.max(...its.map((x) => x.v)) - Math.min(...its.map((x) => x.v)), text: `${p.name}: ${list(its)}` }] : [];
@@ -65,7 +67,7 @@ if (task === "virada") {
     return { name: own?.name ?? c[0], lat: own?.lat ?? c[1], lon: own?.lon ?? c[2], gid: own?.gid ?? c[3], state: s.name };
   })));
   const places = [], lots = []; for (let i = 0; i < flat.length; i += 45) lots.push(flat.slice(i, i + 45));
-  let at; for (const lot of lots) { const d = await get(`/v1/forecast/many?days=3&points=${encodeURIComponent(lot.map((p) => `${p.lat},${p.lon}`).join(";"))}`); at ??= d.at; places.push(...d.places); }
+  let at; for (const lot of lots) { const d = await fresh(`/v1/forecast/many?days=3&points=${encodeURIComponent(lot.map((p) => `${p.lat},${p.lon}`).join(";"))}`); at = at && at < d.at ? at : d.at; places.push(...d.places); }
   const official = Array(flat.length); let next = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (next < flat.length) { const i = next++, p = flat[i]; official[i] = await get(`/v1/inmet?name=${encodeURIComponent(p.name)}&admin1=${encodeURIComponent(p.state)}&country=BR&id=${p.gid}`).catch(() => null); } }));
   const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), date = /^\d{4}-/.test(args[0] ?? "") ? args[0] : today, WORDS = { none: "dry", maybe: "maybe", likely: "likely", heavy: "heavy" };
