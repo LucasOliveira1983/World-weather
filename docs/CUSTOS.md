@@ -2,7 +2,7 @@
 
 Regra: o projeto roda em custo zero. Antes de adicionar qualquer serviço, plano, recurso ou mudança que possa gerar cobrança, avise o Lucas, diga quanto custa e espere o "sim" dele.
 
-## Situação atual (30/12/2026)
+## Situação atual (31/12/2026)
 
 Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 
@@ -15,7 +15,8 @@ Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 | YouTube Data API (câmeras) | Cota gratuita, sem plano pago | O próprio site para de buscar no teto diário |
 | Windy Webcams | Free | Recusa |
 | Vercel Web Analytics (acessos) | Hobby, grátis, 50 mil eventos/mês, histórico de 30 dias | Conta por mais 3 dias e pausa; não cobra |
-| GitHub (código e coletas) | Repositório público | Grátis |
+| GitHub (código, coletas e vídeos do dia) | Repositório público | Grátis. Os vídeos ficam em Releases, que não tem limite de tráfego |
+| YouTube (canal World Weather Brasil) | Grátis | Não cobra |
 | INMET, METAR, GeoNames, OpenFreeMap | Dados abertos | Grátis |
 
 Único gasto: o domínio worldweather.com.br no Registro.br, cerca de R$ 40 por ano. A renovação não é automática: se não for paga, o domínio expira e o site sai do endereço.

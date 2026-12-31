@@ -31,10 +31,11 @@ jobs:
         id: ver
         env: { EVENTO: "${{ github.event_name }}" }
         run: |
-          hoje=$(TZ=America/Sao_Paulo date +%F); hora=$(TZ=America/Sao_Paulo date +%-H)
-          pronto=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/videos-do-dia/videos.json" | jq -r '"\(.date) \(.videos | length)"' || true)
-          fazer=sim; if [ "$EVENTO" = schedule ] && { [ "$pronto" = "$hoje 5" ] || [ "$hora" -ge 13 ]; }; then fazer=nao; fi
-          echo "no ar: ${pronto:-nada} · hoje: $hoje ${hora}h · fazer: $fazer"; echo "fazer=$fazer" >> "$GITHUB_OUTPUT"
+          # prontos = os cinco do dia de hoje, feitos com números de hoje (uma prévia da véspera não conta)
+          export TZ=America/Sao_Paulo; hoje=$(date "+%F %-d/%-m 5"); hora=$(date +%-H)
+          pronto=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/videos-do-dia/videos.json" | jq -r '"\(.date) \(.when | split(" ")[0]) \(.videos | length)"' || true)
+          fazer=sim; if [ "$EVENTO" = schedule ] && { [ "$pronto" = "$hoje" ] || [ "$hora" -ge 13 ]; }; then fazer=nao; fi
+          echo "no ar: ${pronto:-nada} · preciso de: $hoje · são ${hora}h · fazer: $fazer"; echo "fazer=$fazer" >> "$GITHUB_OUTPUT"
       - if: steps.ver.outputs.fazer == 'sim'
         uses: actions/checkout@v4
       - if: steps.ver.outputs.fazer == 'sim'

@@ -9,12 +9,13 @@ from roteiro import chuva, data_longa, desde_agora, lista, manchete, nomes
 SITE='https://www.worldweather.com.br'
 TAGS={'norte':'regiaonorte manaus belem palmas','nordeste':'nordeste salvador recife fortaleza','centro-oeste':'centrooeste brasilia goiania cuiaba','sudeste':'sudeste saopaulo riodejaneiro minasgerais','sul':'regiaosul curitiba florianopolis portoalegre'}
 def curta(d): return f"{'1º' if d[8:]=='01' else int(d[8:])}/{int(d[5:7])}"
-def titulo(r,data): return f"Previsão do tempo hoje, {curta(data)}: {r['name']} ({lista(s['uf'] for s in r['states'])})"
+def no(r): return 'no '+r['name'].replace('Região ','')
+def titulo(r,data): return f"Previsão do tempo {no(r)} hoje, {curta(data)} ({lista(s['uf'] for s in r['states'])})"  # a região logo no começo: as listas cortam o fim do título
 def legenda(r,data,desde,onde='no link da bio'):
     """Primeiro a frase do dia (é o que aparece antes do "mais"), depois as cidades, que também servem de palavra de busca."""
     cs=[c for s in r['states'] for c in s['cities']]; m=manchete(r,desde); q=max(cs,key=lambda c:c['max']); f=min(cs,key=lambda c:c['min'])
     linhas=[(rot,[c['name'] for c in cs if chuva(c,desde)[0]==t]) for t,rot in (('P','🌧️ Chuva provável'),('M','🌦️ Pode chover'),('F','⛅ Tempo firme'))]
-    return '\n'.join([f"Previsão do tempo de hoje, {curta(data)}, no {r['name'].replace('Região ','')}: {m[0].lower()+m[1:]}",'',*(f'{rot}: {lista(x)}' for rot,x in linhas if x),f"🌡️ Máxima de {q['max']}° {nomes([q])} e mínima de {f['min']}° {nomes([f])}",'',f'A sua cidade não apareceu? Veja de graça {onde}.','','#previsaodotempo '+' '.join('#'+t for t in TAGS[r['id']].split())])
+    return '\n'.join([f"Previsão do tempo de hoje, {curta(data)}, {no(r)}: {m[0].lower()+m[1:]}",'',*(f'{rot}: {lista(x)}' for rot,x in linhas if x),f"🌡️ Máxima de {q['max']}° {nomes([q])} e mínima de {f['min']}° {nomes([f])}",'',f'A sua cidade não apareceu? Veja de graça {onde}.','','#previsaodotempo '+' '.join('#'+t for t in TAGS[r['id']].split())])
 def tudo(d,pasta=None):
     data=d['date']; desde=desde_agora(d['when'],data); v=[]
     for r in d['regions']:
