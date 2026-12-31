@@ -194,6 +194,7 @@ const pt = {
   },
   foot: {
     pitch: "Comparamos a previsão de 8 institutos de meteorologia para mostrar o que é provável e o quanto eles concordam.",
+    follow: "Siga o World Weather Brasil",
     explore: "Explorar", byCity: "Previsão por cidade", cities: "Principais cidades", allCities: "Todas as cidades",
     data: "De onde vêm os dados",
     institutes: "ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office e INMET.",

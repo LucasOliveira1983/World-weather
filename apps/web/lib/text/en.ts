@@ -186,6 +186,7 @@ const en: Dict = {
   },
   foot: {
     pitch: "We compare forecasts from 8 weather institutes to show what is likely and how much they agree.",
+    follow: "Follow us (in Portuguese)",
     explore: "Explore", byCity: "Forecast by city", cities: "Main cities", allCities: "All cities",
     data: "Where the data comes from",
     institutes: "ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office and INMET.",

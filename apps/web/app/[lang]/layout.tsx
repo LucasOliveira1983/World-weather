@@ -6,7 +6,7 @@ import { dict } from "@/lib/i18n";
 import { LANGS, TAG, isLang } from "@/lib/lang";
 import { pathOf } from "@/lib/routes";
 import { siteDescription, siteMeta } from "@/lib/seo";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, SOCIAL } from "@/lib/site";
 import { LangProvider } from "@/lib/useLang";
 
 type Props = { params: Promise<{ lang: string }> };
@@ -41,7 +41,7 @@ export default async function LangLayout({ children, params }: Props & { childre
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
           "@context": "https://schema.org", "@type": "WebSite", name: "WORLD WEATHER", url: `${SITE_URL}${pathOf("home", lang)}`,
           inLanguage: TAG[lang], description: siteDescription(lang),
-          publisher: { "@type": "Organization", name: "WORLD WEATHER", logo: `${SITE_URL}/icon-512.png` },
+          publisher: { "@type": "Organization", name: "WORLD WEATHER", logo: `${SITE_URL}/icon-512.png`, sameAs: Object.values(SOCIAL) },
         }) }} />
       </body>
     </html>

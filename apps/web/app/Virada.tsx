@@ -2,7 +2,7 @@
 
 // "Vai chover na virada?": a resposta curta para cada cidade e, ao tocar, o que cada instituto prevê das 21h às 3h.
 // Só em português: é uma página de Réveillon para quem está no Brasil.
-import { CalendarDays, Check, ChevronDown, Info, Link2, List, PartyPopper, Search as SearchIcon, Send } from "lucide-react";
+import { CalendarDays, Camera, Check, ChevronDown, Info, Link2, List, PartyPopper, Search as SearchIcon, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Header from "./Header";
 import SiteFooter from "./SiteFooter";
@@ -13,7 +13,7 @@ import { deg, num } from "@/lib/format";
 import { cityForPlace, cityHref } from "@/lib/cities";
 import { placeFromUrl, placeQuery, subtitle } from "@/lib/place";
 import { inAllLangs, pathOf } from "@/lib/routes";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, SOCIAL } from "@/lib/site";
 import { useLang } from "@/lib/useLang";
 import { ALL_SPOTS, SPOTS, alreadyNewYear, answerOf, eveForecast, hoursOf, midnightInBrasilia, votes, type Answer, type CityEve, type Eve } from "@/lib/virada";
 
@@ -116,7 +116,10 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
 
         <div className="mt-10 max-w-3xl space-y-2 text-sm text-muted">
           {all.length > 0 && <p className="flex items-start gap-1.5"><Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />Conta como chuva a partir de 0,5 mm entre 21h e 3h, no horário de cada cidade. “Chuva provável”: pelo menos metade dos institutos. “Pode chover”: ao menos 1 em cada 4. “Pouca chance”: menos que isso. A temperatura é a da meia-noite. A previsão muda: volte a olhar no dia.</p>}
-          <p><a href={pathOf("previsao", "pt")} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"><List size={16} aria-hidden="true" />{t.byCity}</a></p>
+          <p className="flex flex-wrap gap-x-6">
+            <a href={pathOf("previsao", "pt")} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"><List size={16} aria-hidden="true" />{t.byCity}</a>
+            <a href={SOCIAL.instagram} target="_blank" rel="me noopener" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"><Camera size={16} aria-hidden="true" />Previsão em vídeo no Instagram</a>
+          </p>
         </div>
       </main>
       <SiteFooter t={t} lang={lang} />

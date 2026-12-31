@@ -188,6 +188,7 @@ const es: Dict = {
   },
   foot: {
     pitch: "Comparamos los pronósticos de 8 institutos de meteorología para mostrar lo que es probable y cuánto coinciden.",
+    follow: "Síguenos (en portugués)",
     explore: "Explorar", byCity: "Pronóstico por ciudad", cities: "Ciudades principales", allCities: "Todas las ciudades",
     data: "De dónde vienen los datos",
     institutes: "ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office e INMET.",

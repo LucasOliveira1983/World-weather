@@ -188,6 +188,7 @@ const fr: Dict = {
   },
   foot: {
     pitch: "Nous comparons les prévisions de 8 instituts météo pour montrer ce qui est probable et à quel point ils sont d’accord.",
+    follow: "Suivez-nous (en portugais)",
     explore: "Explorer", byCity: "Prévisions par ville", cities: "Grandes villes", allCities: "Toutes les villes",
     data: "D’où viennent les données",
     institutes: "ECMWF, NOAA, DWD, Météo-France, JMA, ECCC, UK Met Office et INMET.",

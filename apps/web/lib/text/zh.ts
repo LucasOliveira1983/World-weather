@@ -187,6 +187,7 @@ const zh: Dict = {
   },
   foot: {
     pitch: "我们比较 8 家气象机构的预报，告诉您哪种天气更可能出现，以及各家是否一致。",
+    follow: "关注我们（葡萄牙语）",
     explore: "浏览", byCity: "各城市预报", cities: "主要城市", allCities: "全部城市",
     data: "数据来源",
     institutes: "ECMWF、NOAA、DWD、Météo-France、JMA、ECCC、UK Met Office 和 INMET。",

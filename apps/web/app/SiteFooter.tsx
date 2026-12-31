@@ -1,9 +1,10 @@
 // Rodapé do site: marca, navegação, principais cidades, de onde vêm os dados e direitos.
-import { ArrowRight, CloudSun, ExternalLink, List, Map as MapIcon, Video } from "lucide-react";
+import { ArrowRight, Camera, CloudSun, ExternalLink, List, Map as MapIcon, SquarePlay, Video } from "lucide-react";
 import { cityHref, cityName, citySlug } from "@/lib/cities";
 import type { Dict, Lang } from "@/lib/i18n";
 import { pathOf } from "@/lib/routes";
 import { say } from "@/lib/say";
+import { SOCIAL } from "@/lib/site";
 
 // Ligações para páginas de cidade (também ajudam o Google a encontrá-las): em cada idioma, as que interessam a quem o fala.
 const MAIN: Record<Lang, string[]> = {
@@ -32,6 +33,11 @@ export default function SiteFooter({ t, lang, note }: { t: Dict; lang: Lang; not
           </a>
           <p className="mt-3 text-sm font-medium">{t.tagline}</p>
           <p className="mt-2 max-w-sm text-sm text-muted">{f.pitch}</p>
+          <h2 className="mt-5 text-sm font-semibold">{f.follow}</h2>
+          <ul className="mt-1 flex flex-wrap gap-x-6">
+            <li><a href={SOCIAL.instagram} target="_blank" rel="me noopener" className={`${link} gap-2`}><Camera size={16} aria-hidden="true" />Instagram</a></li>
+            <li><a href={SOCIAL.youtube} target="_blank" rel="me noopener" className={`${link} gap-2`}><SquarePlay size={16} aria-hidden="true" />YouTube</a></li>
+          </ul>
         </div>
 
         <nav aria-label={f.explore}>
