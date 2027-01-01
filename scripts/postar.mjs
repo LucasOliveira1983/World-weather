@@ -16,6 +16,8 @@ const CONTAS = {
   instagram: { rede: "Instagram", nossa: (c) => c.name?.replace(/^@/, "").toLowerCase() === "worldweatherbrasil" },
   youtube: { rede: "YouTube", nossa: (c) => c.serviceId === "UCUKNN_1dTlph6r07YxJFcFg" },
 };
+// Dias que já foram postados à mão em cada rede: neles, o robô não repete.
+const A_MAO = JSON.parse(process.env.POSTADOS_A_MAO ?? readFileSync(new URL("./postados_a_mao.json", import.meta.url), "utf8"));
 // Primeiro as regiões que mais andaram. Um por hora: em 31/12, de cada leva postada junto o YouTube só entregou parte
 // (Nordeste: 26 visualizações no meio da leva, 431 em sete horas quando saiu sozinho).
 const ORDEM = ["sul", "sudeste", "nordeste", "centro-oeste", "norte"], PASSO = Number(process.env.POSTAR_PASSO ?? 60), ESPERA = 10;
@@ -56,7 +58,8 @@ async function principal() {
   const { account } = await gql("{ account { organizations { id name } } }"), org = account.organizations[0].id;
   const { channels } = await gql("query($i: ChannelsInput!) { channels(input: $i) { id name service serviceId type isDisconnected isLocked isQueuePaused } }", { i: { organizationId: org } });
   const contas = Object.entries(CONTAS).map(([service, c]) => ({ service, rede: c.rede, canal: channels.find((x) => x.service === service && c.nossa(x)) }));
-  const problemas = [], ativas = contas.filter(({ rede, canal }) => {
+  const problemas = [], ativas = contas.filter(({ service, rede, canal }) => {
+    if (A_MAO[service]?.includes(d.date)) { console.log(`${rede}: a previsão de ${d.date} já foi postada à mão`); return false; }
     const p = !canal ? "não está ligado no Buffer" : canal.isDisconnected ? "perdeu a conexão: entre no Buffer e reconecte" : canal.isLocked ? "está bloqueado no Buffer"
       : canal.service === "instagram" && canal.type === "profile" ? "é conta pessoal: mude para profissional para postar sozinho" : null;
     if (p) problemas.push(`${rede} ${p}`);

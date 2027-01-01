@@ -17,7 +17,7 @@ const pasta = mkdtempSync(join(tmpdir(), "postar-"));
 writeFileSync(join(pasta, "videos.json"), JSON.stringify({ date: "2027-01-02", videos: REGIOES.map((id) => ({ id, title: `Título ${id}`, file: `${id}.mp4`, caption: `Previsão do tempo para 2 de janeiro, no ${id}: sol`, youtube: `Previsão do tempo para 2 de janeiro, no ${id}: sol, no perfil`, chaves: [`Previsão do tempo de hoje, 2/1, no ${id}:`, `Previsão do tempo para 2 de janeiro, no ${id}:`] })) }));
 for (const id of REGIOES) writeFileSync(join(pasta, `${id}.mp4`), `video do ${id}`);
 
-async function rodar({ channels = [IG, YT], posts = [], key = "chave", falhas = 0 } = {}) {
+async function rodar({ channels = [IG, YT], posts = [], key = "chave", falhas = 0, aMao = {} } = {}) {
   const pedidos = { envios: [], posts: [] };
   const servidor = createServer(async (req, res) => {
     const partes = []; for await (const p of req) partes.push(p);
@@ -37,7 +37,7 @@ async function rodar({ channels = [IG, YT], posts = [], key = "chave", falhas = 
   });
   await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${servidor.address().port}`;
-  const env = { ...process.env, BUFFER_API: base + "/", BUFFER_UPLOADS: base + "/uploads", BUFFER_API_KEY: key, POSTAR_RITMO: "0", NO_PROXY: "*", no_proxy: "*" };
+  const env = { ...process.env, BUFFER_API: base + "/", BUFFER_UPLOADS: base + "/uploads", BUFFER_API_KEY: key, POSTADOS_A_MAO: JSON.stringify(aMao), POSTAR_RITMO: "0", NO_PROXY: "*", no_proxy: "*" };
   const r = await new Promise((ok) => execFile("node", [SCRIPT, pasta], { env }, (e, out, err) => ok({ codigo: e?.code ?? 0, out, err })));
   servidor.close(); return { ...r, ...pedidos };
 }
@@ -68,6 +68,12 @@ test("nunca posta em outra conta e avisa quando falta ligar ou a conta é pessoa
   assert.equal(outro.codigo, 1); assert.match(outro.out, /YouTube não está ligado/); assert.ok(outro.posts.every((p) => p.channelId === IG.id)); assert.equal(outro.posts.length, 5);
   const pessoal = await rodar({ channels: [{ ...IG, type: "profile" }, YT] });
   assert.equal(pessoal.codigo, 1); assert.match(pessoal.out, /Instagram é conta pessoal/); assert.equal(pessoal.posts.length, 5);
+});
+
+test("dia postado à mão numa rede não se repete nela, e a outra segue", async () => {
+  const r = await rodar({ aMao: { youtube: ["2027-01-02"] } }); assert.equal(r.codigo, 0, r.out + r.err);
+  assert.equal(r.posts.length, 5); assert.ok(r.posts.every((p) => p.channelId === IG.id)); assert.match(r.out, /YouTube: a previsão de 2027-01-02 já foi postada à mão/);
+  const outroDia = await rodar({ aMao: { youtube: ["2027-01-01"] } }); assert.equal(outroDia.posts.length, 10);
 });
 
 test("sem a chave, não faz nada", async () => { const r = await rodar({ key: "" }); assert.equal(r.codigo, 0); assert.match(r.out, /nada foi postado/); assert.equal(r.posts.length, 0); });
