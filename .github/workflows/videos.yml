@@ -106,9 +106,10 @@ jobs:
       - name: Publicar os de hoje e apagar os antigos
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "Vídeos do dia" --notes "A previsão do dia em vídeo, um por região do Brasil. Os arquivos são trocados toda noite. Página: https://www.worldweather.com.br/videos"
-          gh release upload "$TAG" saida/*.mp4 saida/*.jpg --clobber
-          gh release upload "$TAG" saida/videos.json --clobber   # por último: a página só muda quando os vídeos já estão lá
-          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r n; do [ -e "saida/$n" ] || [ "$n" = postados.json ] || gh release delete-asset "$TAG" "$n" --yes; done
+          subir() { for i in 1 2 3; do gh release upload "$TAG" "$@" --clobber && return; sleep 20; done; return 1; }   # o GitHub às vezes responde erro 500
+          subir saida/*.mp4 saida/*.jpg
+          subir saida/videos.json   # por último: a página só muda quando os vídeos já estão lá
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r n; do [ -e "saida/$n" ] || [ "$n" = postados.json ] || gh release delete-asset "$TAG" "$n" --yes || echo "::warning::não deu para apagar $n: fica para a próxima"; done
   postar:
     needs: [numeros, publicar]
     if: ${{ !cancelled() && needs.numeros.outputs.postar == 'sim' && needs.publicar.result != 'failure' }}
