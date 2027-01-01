@@ -1,16 +1,21 @@
-# Todo dia, os vídeos da previsão, um por região do Brasil, em https://www.worldweather.com.br/videos
-# Sem custo: repositório público usa as máquinas do GitHub de graça, e a voz é um modelo aberto que roda aqui mesmo.
+# Toda noite, os vídeos da previsão de amanhã, um por região do Brasil: ficam em https://www.worldweather.com.br/videos
+# e vão sozinhos para o Instagram e o YouTube, pelo Buffer (scripts/postar.mjs).
+# Sem custo: repositório público usa as máquinas do GitHub de graça, a voz é um modelo aberto que roda aqui mesmo e o
+# plano grátis do Buffer cobre as duas contas.
 # Os vídeos ficam na publicação "videos-do-dia" (Releases), que não gasta a rede da Vercel; só os do dia, os antigos são apagados.
-# O horário do GitHub atrasa e pula execuções. Por isso são vários (5h11 às 9h41 em Brasília), e quem chega depois de pronto termina em segundos.
-# Quem garante as 6h é a tarefa agendada no Claude, que manda rodar às 5h30.
+# O horário do GitHub atrasa e pula execuções. Por isso são vários, e quem chega depois de tudo pronto termina em segundos.
+# Se a noite inteira falhar, a manhã ainda faz os do próprio dia.
 name: Vídeos do dia
 on:
-  schedule:
+  schedule: # em Brasília: 17h41 a 21h41, com a previsão de amanhã; 5h11 a 9h41, a última chance, com a de hoje
+    - cron: "41 20 * * *"
+    - cron: "11,41 21-23 * * *"
+    - cron: "11,41 0 * * *"
     - cron: "11,41 8-12 * * *"
   workflow_dispatch:
     inputs:
       data:
-        description: "dia da previsão (AAAA-MM-DD); vazio = hoje"
+        description: "dia da previsão (AAAA-MM-DD); vazio = amanhã depois das 17h, hoje antes disso"
         default: ""
       regioes:
         description: "quais regiões"
@@ -19,23 +24,32 @@ on:
         description: "pôr na página dos vídeos (desligado: ficam só em Artifacts)"
         type: boolean
         default: true
+      postar:
+        description: "postar no Instagram e no YouTube o que ainda não foi"
+        type: boolean
+        default: false
 concurrency: { group: videos, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
   numeros:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs: { fazer: "${{ steps.ver.outputs.fazer }}" }
+    outputs: { fazer: "${{ steps.ver.outputs.fazer }}", postar: "${{ steps.ver.outputs.postar }}", alvo: "${{ steps.ver.outputs.alvo }}" }
     steps:
-      - name: Os de hoje já estão prontos?
+      - name: O que falta fazer?
         id: ver
-        env: { EVENTO: "${{ github.event_name }}" }
+        env: { EVENTO: "${{ github.event_name }}", DATA: "${{ inputs.data }}", POSTAR: "${{ inputs.postar }}" }
         run: |
-          # prontos = os cinco do dia de hoje, feitos com números de hoje (uma prévia da véspera não conta)
-          export TZ=America/Sao_Paulo; hoje=$(date "+%F %-d/%-m 5"); hora=$(date +%-H)
-          pronto=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/videos-do-dia/videos.json" | jq -r '"\(.date) \(.when | split(" ")[0]) \(.videos | length)"' || true)
-          fazer=sim; if [ "$EVENTO" = schedule ] && { [ "$pronto" = "$hoje" ] || [ "$hora" -ge 13 ]; }; then fazer=nao; fi
-          echo "no ar: ${pronto:-nada} · preciso de: $hoje · são ${hora}h · fazer: $fazer"; echo "fazer=$fazer" >> "$GITHUB_OUTPUT"
+          export TZ=America/Sao_Paulo; hora=$(date +%-H); base="https://github.com/$GITHUB_REPOSITORY/releases/download/videos-do-dia"
+          if [ -n "$DATA" ]; then alvo="$DATA"; elif [ "$hora" -ge 17 ]; then alvo=$(date -d tomorrow +%F); else alvo=$(date +%F); fi
+          no_ar=$(curl -fsSL "$base/videos.json" | jq -r '"\(.date) \(.videos | length)"' || true); postado=$(curl -fsSL "$base/postados.json" | jq -r .date || true)
+          fazer=sim; postar=nao
+          if [ "$EVENTO" = schedule ] && [ "$no_ar" = "$alvo 5" ]; then fazer=nao; fi
+          if [ "$EVENTO" = schedule ] || [ "$POSTAR" = true ]; then postar=sim; fi
+          if [ "$postado" = "$alvo" ] || [ ! "$alvo" \> 2027-01-01 ]; then postar=nao; fi  # até 1º/1/2027 foram postados à mão
+          if [ "$EVENTO" = schedule ] && [ "$hora" -ge 10 ] && [ "$hora" -lt 17 ]; then fazer=nao; postar=nao; fi  # atraso do GitHub: no meio do dia já não vale
+          echo "previsão de $alvo · no ar: ${no_ar:-nada} · postado: ${postado:-nada} · são ${hora}h · fazer: $fazer · postar: $postar"
+          printf 'fazer=%s\npostar=%s\nalvo=%s\n' "$fazer" "$postar" "$alvo" >> "$GITHUB_OUTPUT"
       - if: steps.ver.outputs.fazer == 'sim'
         uses: actions/checkout@v4
       - if: steps.ver.outputs.fazer == 'sim'
@@ -45,8 +59,8 @@ jobs:
         run: npm ci --silent --no-audit --no-fund
         working-directory: apps/web
       - if: steps.ver.outputs.fazer == 'sim'
-        env: { DATA: "${{ inputs.data }}" }
-        run: node scripts/numeros.mjs regioes ${DATA:+"$DATA"} > numeros.json && head -c 300 numeros.json
+        env: { ALVO: "${{ steps.ver.outputs.alvo }}" }
+        run: node scripts/numeros.mjs regioes "$ALVO" > numeros.json && head -c 300 numeros.json
       - if: steps.ver.outputs.fazer == 'sim'
         uses: actions/upload-artifact@v4
         with: { name: numeros, path: numeros.json, retention-days: 7 }
@@ -91,7 +105,28 @@ jobs:
       - run: python3 scripts/legenda.py numeros.json saida
       - name: Publicar os de hoje e apagar os antigos
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "Vídeos do dia" --notes "A previsão do dia em vídeo, um por região do Brasil. Os arquivos são trocados toda manhã. Página: https://www.worldweather.com.br/videos"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "Vídeos do dia" --notes "A previsão do dia em vídeo, um por região do Brasil. Os arquivos são trocados toda noite. Página: https://www.worldweather.com.br/videos"
           gh release upload "$TAG" saida/*.mp4 saida/*.jpg --clobber
           gh release upload "$TAG" saida/videos.json --clobber   # por último: a página só muda quando os vídeos já estão lá
-          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r n; do [ -e "saida/$n" ] || gh release delete-asset "$TAG" "$n" --yes; done
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r n; do [ -e "saida/$n" ] || [ "$n" = postados.json ] || gh release delete-asset "$TAG" "$n" --yes; done
+  postar:
+    needs: [numeros, publicar]
+    if: ${{ !cancelled() && needs.numeros.outputs.postar == 'sim' && needs.publicar.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", TAG: videos-do-dia, ALVO: "${{ needs.numeros.outputs.alvo }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          gh release download "$TAG" --dir saida --pattern videos.json --pattern 'previsao-*.mp4'
+          [ "$(jq -r .date saida/videos.json)" = "$ALVO" ] || { echo "::error::os vídeos no ar não são de $ALVO"; exit 1; }
+      - name: Programar os posts no Buffer
+        env: { BUFFER_API_KEY: "${{ secrets.BUFFER_API_KEY }}" }
+        run: |
+          node scripts/postar.mjs saida
+          if [ -n "$BUFFER_API_KEY" ] && [ "$(jq '.videos | length' saida/videos.json)" = 5 ]; then  # tudo postado: as próximas execuções não precisam olhar
+            echo "{\"date\":\"$ALVO\"}" > postados.json; gh release upload "$TAG" postados.json --clobber
+          fi

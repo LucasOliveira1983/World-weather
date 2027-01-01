@@ -30,7 +30,7 @@ export default function Videos({ data, ready }: { data: DayVideos | null; ready:
         ) : (
           <>
             <p className="mt-2 text-lg"><b>{data.day}</b> <span className="text-muted">· previsão de {data.when}</span></p>
-            {!ready && <p role="status" className="mt-3 flex max-w-2xl items-start gap-2 rounded-lg bg-surface-2 px-4 py-3 text-sm"><Info size={18} aria-hidden="true" className="mt-px shrink-0" />Os vídeos de hoje ainda não saíram: eles ficam prontos perto das 6h. Estes são do dia escrito acima.</p>}
+            {!ready && <p role="status" className="mt-3 flex max-w-2xl items-start gap-2 rounded-lg bg-surface-2 px-4 py-3 text-sm"><Info size={18} aria-hidden="true" className="mt-px shrink-0" />Os vídeos de hoje ainda não saíram. Estes são do dia escrito acima.</p>}
             <p className="mt-2 max-w-2xl text-sm text-muted">Baixe o vídeo, copie a legenda e cole ao postar no Instagram, no YouTube ou no WhatsApp.
               {iphone && " No iPhone o vídeo vai para o app Arquivos: abra, toque em Compartilhar e em Salvar vídeo. Assim ele aparece no Instagram."}</p>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

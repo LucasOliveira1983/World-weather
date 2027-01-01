@@ -17,6 +17,7 @@ Nada é cobrado automaticamente. Nenhum serviço tem cartão cadastrado.
 | Vercel Web Analytics (acessos) | Hobby, grátis, 50 mil eventos/mês, histórico de 30 dias | Conta por mais 3 dias e pausa; não cobra |
 | GitHub (código, coletas e vídeos do dia) | Repositório público | Grátis. Os vídeos ficam em Releases, que não tem limite de tráfego |
 | YouTube (canal World Weather Brasil) | Grátis | Não cobra |
+| Buffer (posta no Instagram e no YouTube) | Free, sem cartão: 3 contas, 10 posts na fila de cada uma, 1.000 pedidos por conta a cada 30 dias | Recusa posts novos até a fila andar. Só cobra se alguém comprar créditos ou mudar de plano |
 | INMET, METAR, GeoNames, OpenFreeMap | Dados abertos | Grátis |
 
 Único gasto: o domínio worldweather.com.br no Registro.br, cerca de R$ 40 por ano. A renovação não é automática: se não for paga, o domínio expira e o site sai do endereço.
