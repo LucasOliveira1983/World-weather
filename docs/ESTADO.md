@@ -1,6 +1,6 @@
 # Estado do projeto
 
-## Onde paramos (1º/1/2027, tarde)
+## Onde paramos (1º/1/2027, noite)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
 - **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com cinco peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
@@ -18,6 +18,12 @@
 - **Combinado com o Lucas em 1º/1/2027:** "Hoje publicamos a previsão do amanhã. Sempre assim". Todo fim de tarde saem os vídeos do dia seguinte.
   - **Enquanto o Buffer não tiver as contas ligadas:** o YouTube é feito daqui, pelo navegador do app (precisa do computador do Lucas ligado), o primeiro na hora e os outros programados de hora em hora; o Instagram ele posta, com os vídeos e as legendas enviados na conversa. Depois de postar à mão, pôr a data em `scripts/postados_a_mao.json`, na rede certa, para o robô não repetir.
   - **Previsão de 2/1 no YouTube:** Sul às 17h; Sudeste, Nordeste, Centro-Oeste e Norte programados para 18h, 19h, 20h e 21h.
+- **Instagram menos repetitivo** (Lucas, 1º/1, 17h23: "nosso Instagram está meio repetitivo. O que podemos postar para sair da mesmice?"): séries novas, cada uma com a sua cor, em `scripts/especiais_instagram.py`: Vai dar praia?, Placar da chuva, Onde vai fazer mais calor, No mesmo minuto (mundo), Mito ou verdade, Por que a previsão erra, e "Brasil amanhã" (as cinco regiões num post só). Às 18h09 ele postou "Vai dar praia neste sábado?".
+  - **Não trocar os vídeos das regiões por um post só.** Às 18h46, os cinco de 1º/1 somavam 1.161 visualizações em 2 horas e meia (os cinco de 31/12, 1.271 desde a véspera), com 66 seguidores: quem vê é gente nova. O que deixa o perfil repetitivo é a grade: no Reel, três pontinhos → "Remover da grade do perfil"; ele continua na aba Reels.
+  - **Especial em vídeo:** "Por que a previsão de chuva erra tanto?", 42 segundos com narração, `python3 scripts/video_chuva.py <arquivo.mp4>`. Entregue ao Lucas em 1º/1 para postar em 2/1. O post mais visto até hoje (1.887) também foi um Reel com pergunta.
+  - **Falta o "sim" do Lucas** para fazer disso a rotina: por dia, um especial, o "Brasil amanhã" e os vídeos das regiões fora da grade.
+- **Conferência da chuva de 1º/1** (60 aeroportos, do meio-dia às 18h40): a regra nova dizia "chuva provável" em 14 cidades e choveu em 8 (em Londrina e Chapecó, só às 18h); de manhã, com a antiga, eram 24, e choveu em 10. "Sem chuva" em 18: não choveu em nenhuma. Choveu com "pouca chance" em Campinas, Porto Alegre e Porto Seguro. A máxima errou 1,2° em média, quase sempre para baixo (0,9°): acompanhar. Ferramenta: `scripts/conferir_chuva.py`.
+- **Parcial de 1º/1/2027, 18h50:** YouTube 10,3 mil visualizações em 48 horas e 17 inscritos. Os três vídeos de 1º/1, postados na véspera, somam 3,9 mil (Nordeste 3,5 mil); os cinco de 31/12, 4,6 mil: postar na véspera rende mais por vídeo. De 2/1, Sul (17h) e Sudeste (18h) no ar; Nordeste, Centro-Oeste e Norte programados. Buffer ainda sem contas ligadas.
 - **Parcial de 1º/1/2027, 16h47:** YouTube 9.294 visualizações e 16 inscritos (Nordeste de 1º/1 com 3,3 mil; dos três postados juntos na véspera, Sudeste ficou em 371 e Sul em 11). Instagram 63 seguidores e 3.496 visualizações no contador público; os cinco de hoje, postados pelo Lucas às 16h12, somavam 185 em meia hora. Site: 6 visitantes no Brasil (18 na véspera até a mesma hora), 87 desde 29/12.
   - **Google deu um salto:** 3.260 aparições e 4 cliques em 24 horas (988 e 1 de 28 a 30/12), com 160 páginas. Em "previsão do tempo", posição média 8,4 e 1.099 aparições, mas só 2 cliques. Próximo passo sugerido: melhorar o título e a descrição que aparecem na busca.
 - **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura; o mesmo dia nunca aparece com dois números.

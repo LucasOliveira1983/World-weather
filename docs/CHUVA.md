@@ -56,3 +56,12 @@ No código: `rain_limit` em `apps/api/app/consensus.py` (fonte da verdade), `rai
 - **Pancada de verão é pequena.** Pode chover forte num bairro e nada no outro. Nenhuma regra acerta todas: "chuva provável" quer dizer 6 ou 7 em cada 10, não "vai chover".
 - **Um aeroporto é um ponto da cidade.** Parte do que parece erro foi chuva que caiu em outro bairro.
 - **Lugar muito quente (27 °C ou mais, Norte e Nordeste)** ainda é o mais difícil: 52% (67%) em dezembro. Subir mais o limite não ajudou.
+
+## Conferência, dia a dia
+
+Com `scripts/conferir_chuva.py`, nos 60 aeroportos do Brasil que têm cidade nos vídeos.
+
+| Dia e período | "Chuva provável" | "Sem chuva" |
+|---|---|---|
+| 1º/1/2027, do meio-dia às 18h40, previsão das 13h (regra nova) | 14 cidades, choveu em 8 | 18 cidades, choveu em 0 |
+| O mesmo período, previsão das 5h (regra antiga) | 24 cidades, choveu em 10 | 19 cidades, choveu em 1 |
