@@ -3,14 +3,14 @@
 # Sem custo: repositório público usa as máquinas do GitHub de graça, a voz é um modelo aberto que roda aqui mesmo e o
 # plano grátis do Buffer cobre as duas contas.
 # Os vídeos ficam na publicação "videos-do-dia" (Releases), que não gasta a rede da Vercel; só os do dia, os antigos são apagados.
-# O horário do GitHub atrasa e pula execuções. Por isso são vários, e quem chega depois de tudo pronto termina em segundos.
+# O horário do GitHub atrasa de 1 a 7 horas e pula a maioria das execuções. Por isso são muitos, desde o começo da tarde:
+# quem chega antes das 17h ou depois de tudo pronto termina em segundos.
 # Se a noite inteira falhar, a manhã ainda faz os do próprio dia.
 name: Vídeos do dia
 on:
-  schedule: # em Brasília: 17h41 a 21h41, com a previsão de amanhã; 5h11 a 9h41, a última chance, com a de hoje
-    - cron: "41 20 * * *"
-    - cron: "11,41 21-23 * * *"
-    - cron: "11,41 0 * * *"
+  schedule: # em Brasília: 13h11 a 22h41, com a previsão de amanhã; 5h11 a 9h41, a última chance, com a de hoje
+    - cron: "11,41 16-23 * * *"
+    - cron: "11,41 0-1 * * *"
     - cron: "11,41 8-12 * * *"
   workflow_dispatch:
     inputs:

@@ -51,7 +51,7 @@ test("posta os cinco vídeos nas duas redes, espaçados e com o texto de cada um
   assert.deepEqual(ig.metadata, { instagram: { type: "reel", shouldShareToFeed: true } }); assert.ok(ig.text.endsWith("sol"));
   assert.equal(yt.metadata.youtube.title, "Título sul"); assert.equal(yt.metadata.youtube.privacy, "public"); assert.ok(yt.text.endsWith("no perfil"));
   const horas = r.posts.filter((p) => p.channelId === IG.id).map((p) => Date.parse(p.dueAt));
-  assert.ok(horas[0] > Date.now() + 5 * 60000); for (let i = 1; i < 5; i++) assert.equal(horas[i] - horas[i - 1], 40 * 60000);
+  assert.ok(horas[0] > Date.now() + 5 * 60000); for (let i = 1; i < 5; i++) assert.equal(horas[i] - horas[i - 1], 60 * 60000);
 });
 
 test("não repete o que já foi postado, nem com a outra abertura da legenda", async () => {

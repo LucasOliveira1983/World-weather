@@ -16,8 +16,9 @@ const CONTAS = {
   instagram: { rede: "Instagram", nossa: (c) => c.name?.replace(/^@/, "").toLowerCase() === "worldweatherbrasil" },
   youtube: { rede: "YouTube", nossa: (c) => c.serviceId === "UCUKNN_1dTlph6r07YxJFcFg" },
 };
-// Primeiro as regiões que mais andaram. Espaçados, para um vídeo não disputar com o outro.
-const ORDEM = ["sul", "sudeste", "nordeste", "centro-oeste", "norte"], PASSO = Number(process.env.POSTAR_PASSO ?? 40), ESPERA = 10;
+// Primeiro as regiões que mais andaram. Um por hora: em 31/12, de cada leva postada junto o YouTube só entregou parte
+// (Nordeste: 26 visualizações no meio da leva, 431 em sete horas quando saiu sozinho).
+const ORDEM = ["sul", "sudeste", "nordeste", "centro-oeste", "norte"], PASSO = Number(process.env.POSTAR_PASSO ?? 60), ESPERA = 10;
 const pausa = (s) => new Promise((r) => setTimeout(r, s * 1000 * Number(process.env.POSTAR_RITMO ?? 1)));
 
 async function pedir(url, init) {
