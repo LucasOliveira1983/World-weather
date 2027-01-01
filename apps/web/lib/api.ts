@@ -27,7 +27,9 @@ export interface Nearby {
 
 export interface Consolidated {
   value: number; agreement: number; spread: number; p10: number; p90: number;
-  min: number; max: number; n_models: number; n_groups: number; rain_prob: number | null;
+  min: number; max: number; n_models: number; n_groups: number;
+  rain_prob: number | null;   // parte dos grupos que prevê chuva
+  rain_some?: number | null;  // parte dos grupos que prevê ao menos garoa
 }
 
 export interface ModelSeries {

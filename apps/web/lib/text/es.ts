@@ -39,7 +39,7 @@ const es: Dict = {
     ["¿Cuándo puedo confiar?", "Cuando esos números están cerca unos de otros. Si un día aparece como “incierto”, los institutos no coinciden: vuelve a mirar más cerca de la fecha."],
     ["¿De dónde sale el número principal?", "Dejamos fuera el pronóstico más cálido y el más frío y promediamos los demás. Así, un instituto que se equivoca mucho no arruina la cuenta."],
     ["¿Por qué el ECMWF aparece dos veces?", "El centro europeo hace dos pronósticos: el tradicional y uno con inteligencia artificial (IA). En la cuenta, los dos juntos valen un solo voto."],
-    ["¿Qué quiere decir “puede llover”?", "Al menos 1 de cada 4 institutos pronostica lluvia. “Lluvia probable” es cuando la pronostica al menos la mitad."],
+    ["¿Qué quiere decir “puede llover”?", "Al menos 1 de cada 4 institutos pronostica lluvia. “Lluvia probable” es cuando la pronostica al menos la mitad. En lugares cálidos, la llovizna débil no cuenta: aparece mucho en los pronósticos y poco en la calle."],
     ["¿Qué muestra el gráfico?", "La línea es el pronóstico combinado. La banda alrededor es donde se ubica la mayoría de los institutos: cuanto más ancha, mayor la duda."],
   ],
   myLocationLabel: "Cerca de mí: usar mi ubicación", yourLocation: "Tu ubicación",
@@ -125,7 +125,7 @@ const es: Dict = {
     // "Mañana" é manhã e também amanhã: por isso "Por la mañana" e "Mañana por la tarde", nunca "Mañana · mañana"
     period: { dawn: "Madrugada", morning: "Por la mañana", afternoon: "Por la tarde", evening: "Por la noche" },
     periodTomorrow: { dawn: "De madrugada", morning: "Mañana por la mañana", afternoon: "Mañana por la tarde", evening: "Mañana por la noche" },
-    rain: { none: "sin lluvia", maybe: "puede llover", likely: "lluvia probable", heavy: "lluvia fuerte" },
+    rain: { none: "sin lluvia", slim: "poco probable", maybe: "puede llover", likely: "lluvia probable", heavy: "lluvia fuerte" },
     sky: { clear: "Soleado", partly: "Sol y nubes", cloudy: "Nublado", showers: "Puede llover", rain: "Lluvia", snow: "Nieve" },
     skyNight: { clear: "Cielo despejado", partly: "Algunas nubes", cloudy: "Nublado", showers: "Puede llover", rain: "Lluvia", snow: "Nieve" },
     skyWord: { clear: "sol", partly: "sol y nubes", cloudy: "cielo nublado", showers: "puede llover", rain: "lluvia", snow: "nieve" },
@@ -171,6 +171,7 @@ const es: Dict = {
     snow: "Nieve probable {when}.",
     rain: "Lluvia probable {when}.",
     maybe: "Puede llover un poco {when}.",
+    slim: "Poca probabilidad de lluvia en las próximas horas.",
     dry: "Sin lluvia en las próximas horas.",
   },
   sum: {

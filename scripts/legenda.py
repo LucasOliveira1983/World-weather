@@ -17,7 +17,7 @@ def abre(r,data,hoje): return f"Previsão do tempo {'de hoje, '+curta(data) if h
 def legenda(r,data,desde,hoje=True,onde='no link da bio'):
     """Primeiro a frase do dia (é o que aparece antes do "mais"), depois as cidades, que também servem de palavra de busca."""
     cs=[c for s in r['states'] for c in s['cities']]; m=manchete(r,desde); q=max(cs,key=lambda c:c['max']); f=min(cs,key=lambda c:c['min'])
-    linhas=[(rot,[c['name'] for c in cs if chuva(c,desde)[0]==t]) for t,rot in (('P','🌧️ Chuva provável'),('M','🌦️ Pode chover'),('F','⛅ Tempo firme'))]
+    linhas=[(rot,[c['name'] for c in cs if chuva(c,desde)[0]==t]) for t,rot in (('P','🌧️ Chuva provável'),('M','🌦️ Pode chover'),('S','🌤️ Pouca chance de chuva'),('F','⛅ Tempo firme'))]
     return '\n'.join([f"{abre(r,data,hoje)} {m[0].lower()+m[1:]}",'',*(f'{rot}: {lista(x)}' for rot,x in linhas if x),f"🌡️ Máxima de {q['max']}° {nomes([q])} e mínima de {f['min']}° {nomes([f])}",'',f'A sua cidade não apareceu? Veja de graça {onde}.','','#previsaodotempo '+' '.join('#'+t for t in TAGS[r['id']].split())])
 def tudo(d,pasta=None):
     data=d['date']; desde=desde_agora(d['when'],data); hoje=no_dia(d['when'],data); v=[]

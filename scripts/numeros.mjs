@@ -70,7 +70,7 @@ if (task === "virada") {
   let at; for (const lot of lots) { const d = await fresh(`/v1/forecast/many?days=3&points=${encodeURIComponent(lot.map((p) => `${p.lat},${p.lon}`).join(";"))}`); at = at && at < d.at ? at : d.at; places.push(...d.places); }
   const official = Array(flat.length); let next = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (next < flat.length) { const i = next++, p = flat[i]; official[i] = await get(`/v1/inmet?name=${encodeURIComponent(p.name)}&admin1=${encodeURIComponent(p.state)}&country=BR&id=${p.gid}`).catch(() => null); } }));
-  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), date = /^\d{4}-/.test(args[0] ?? "") ? args[0] : today, WORDS = { none: "dry", maybe: "maybe", likely: "likely", heavy: "heavy" };
+  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), date = /^\d{4}-/.test(args[0] ?? "") ? args[0] : today, WORDS = { none: "dry", slim: "slim", maybe: "maybe", likely: "likely", heavy: "heavy" };
   const city = (p, i) => {
     const { times, models, timezone } = places[i], local = new Date().toLocaleString("sv-SE", { timeZone: timezone }).replace(" ", "T").slice(0, 16);
     const from = date === today ? times.findIndex((t) => t > local) - 1 : times.findIndex((t) => t.startsWith(date)), now_index = Math.max(0, from);
@@ -78,7 +78,7 @@ if (task === "virada") {
     const day = consensus.dailySummary(times, models, "consensus", all, x).find((d) => d.date === date);
     const parts = outlook.nextPeriods({ times, models, now_index }, "consensus", all, 4).filter((b) => b.date === date).map((b) => {
       const yes = Math.round((b.rain?.rain_prob ?? 0) * (b.rain?.n_groups ?? 0)), w = outlook.rainWord(b.rain);
-      return { key: b.key, sky: b.sky, a: w === "none" && yes ? "slim" : WORDS[w], yes, of: b.rain?.n_groups ?? 0, mm: +(b.rain?.value ?? 0).toFixed(1) };
+      return { key: b.key, sky: b.sky, a: WORDS[w], yes, of: b.rain?.n_groups ?? 0, mm: +(b.rain?.value ?? 0).toFixed(1) };
     });
     return { name: p.name, lat: p.lat, lon: p.lon, max: format.whole(day.tmax.value), min: format.whole(day.tmin.value), n: day.tmax.n_groups, parts };
   };

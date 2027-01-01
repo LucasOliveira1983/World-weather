@@ -33,7 +33,7 @@ from .connectors.windy import map_url
 from .connectors.youtube import YouTubeLive
 from .connectors.inmet import INMET
 from .connectors.marine import Marine
-from .consensus import RAIN_THRESHOLD_STEP, consolidate_series
+from .consensus import STEP_THRESHOLD, consolidate_series, rain_limit
 from .langs import Lang, search_lang
 from .registry import DEFAULT_MODELS, MODELS, SOURCES
 from .search import looks_like_code, nearest_airport, nearest_city, now_index, parse_coordinates, search_airports
@@ -324,10 +324,12 @@ async def compare(
     share(response, 120 if bundle.errors else 600)
     times = bundle.models[0].times if bundle.models else []
     consolidated = {}
+    series = {v: {mf.model_id: mf.values[v] for mf in bundle.models} for v in var_ids}
+    warm = [c and c.value for c in consolidate_series(series.get("temp", {}), mode=mode)]  # o limiar da chuva muda com a temperatura
     for v in var_ids:
-        series = {mf.model_id: mf.values[v] for mf in bundle.models}
-        consolidated[v] = [c.dict() if c else None for c in consolidate_series(
-            series, mode=mode, kind=KIND[v], rain_threshold=RAIN_THRESHOLD_STEP * step_hours / 3)]
+        wet = {"rain_thresholds": [rain_limit(step_hours, t) for t in warm], "rain_threshold": rain_limit(step_hours),
+               "rain_floor": rain_limit(step_hours)} if v == "rain" else {"rain_threshold": STEP_THRESHOLD * step_hours / 3}
+        consolidated[v] = [c.dict() if c else None for c in consolidate_series(series[v], mode=mode, kind=KIND[v], **wet)]
 
     return {
         "location": {"lat": bundle.lat, "lon": bundle.lon, "timezone": bundle.timezone, "elevation": bundle.elevation},

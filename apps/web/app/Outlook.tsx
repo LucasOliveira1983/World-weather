@@ -7,7 +7,7 @@ import type { Day } from "@/lib/consensus";
 import { dayNum, dayShort, dayWord, deg, num, weekdayLong } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import {
-  compass, daySky, frostRisk, isUncertain, rainWord, seaState, snowRisk,
+  compass, daySky, frostRisk, isUncertain, isWet, rainWord, seaState, snowRisk,
   type Level, type Period, type SeaDay, type SeaNow,
 } from "@/lib/outlook";
 import { listOf, say, whenDay } from "@/lib/say";
@@ -45,7 +45,7 @@ export function Periods({ t, lang, periods }: { t: Dict; lang: Lang; periods: Pe
                 <WxIcon sky={p.sky} night={p.night} size={36} label={(p.night ? t.s.skyNight : t.s.sky)[p.sky]} />
                 <div className="min-w-0">
                   <p className="font-display text-2xl font-extrabold leading-tight tabular-nums">{deg(p.temp?.value, lang)}</p>
-                  <p className={`flex items-center gap-1 text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={13} aria-hidden="true" className="shrink-0" />}{snowy ? t.s.snowWord : t.s.rain[rw]}</p>
+                  <p className={`flex items-center gap-1 text-xs ${isWet(rw) || snowy ? "font-semibold text-rain" : "text-muted"}`}>{(rw !== "none" || snowy) && <Droplets size={13} aria-hidden="true" className="shrink-0" />}{rw === "slim" && !snowy && <span className="sr-only">{t.rain}: </span>}{snowy ? t.s.snowWord : t.s.rain[rw]}</p>
                 </div>
               </div>
             </li>
@@ -122,7 +122,7 @@ export function DaysOutlook({ t, lang, days, groupsOn, header, selected, onPick,
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{name} <span className="font-normal text-muted">{dayNum(d.date, lang)}</span>{" "}
                     {groupsOn > 1 && isUncertain(d) && <UncertainTag t={t} />}</span>
-                  <span className={`flex items-center gap-1 truncate text-xs ${rw === "none" && !snowy ? "text-muted" : "font-semibold text-rain"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
+                  <span className={`flex items-center gap-1 truncate text-xs ${isWet(rw) || snowy ? "font-semibold text-rain" : "text-muted"}`}>{(rw !== "none" || snowy) && <Droplets size={12} aria-hidden="true" className="shrink-0" />}{rw === "slim" && !snowy && <span className="sr-only">{t.rain}: </span>}{snowy ? `${t.s.snowWord}${d.snow ? ` · ${num(d.snow.value, lang)} cm` : ""}` : t.s.rain[rw]}{!snowy && d.rain && rw !== "none" && <span className="hidden sm:inline"> · {num(d.rain.value, lang, d.rain.value < 10 ? 1 : 0)} mm</span>}</span>
                 </span>
                 <WxIcon sky={sky} night={night} size={28} label={(night ? t.s.skyNight : t.s.sky)[sky]} />
                 <span className="text-right text-sm tabular-nums text-muted">{deg(tmin, lang)}</span>

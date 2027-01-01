@@ -1,7 +1,7 @@
 // Previsão buscada no servidor para as páginas de cidade (o Google lê o texto já pronto, sem JavaScript).
 import { unstable_cache } from "next/cache";
 import type { Compare, Consolidated } from "./api";
-import { dailySummary } from "./consensus";
+import { dailySummary, rainChance } from "./consensus";
 import type { Lang } from "./lang";
 import { ALL_SPOTS, eveForecast, type CityEve, type Eve } from "./virada";
 
@@ -24,7 +24,7 @@ async function compute(lat: number, lon: number): Promise<CityForecast> {
     days: dailySummary(d.times, d.models, "consensus", () => true).slice(0, 7).map((x) => ({
       date: x.date,
       tmax: x.tmax && { value: n(x.tmax.value), agreement: n(x.tmax.agreement) }, tmin: x.tmin && { value: n(x.tmin.value), agreement: n(x.tmin.agreement) },
-      rain: x.rain && { value: n(x.rain.value), rain_prob: x.rain.rain_prob }, wind: x.wind && { value: n(x.wind.value) },
+      rain: x.rain && { value: n(x.rain.value), rain_prob: rainChance(x.rain) }, wind: x.wind && { value: n(x.wind.value) },
     })),
     groups: new Set(d.models.map((m) => m.group)).size,
   };
@@ -33,8 +33,8 @@ async function compute(lat: number, lon: number): Promise<CityForecast> {
 // Os cinco idiomas dividem a mesma previsão guardada. A página em português é refeita no máximo a cada 12 h e as outras
 // a cada 24 h (os números ao vivo substituem estes assim que a página abre). Mesmo com as 870 páginas visitadas todo dia,
 // são cerca de 157 mil gravações por mês: cabe na cota grátis.
-const every12h = unstable_cache(compute, ["city-forecast"], { revalidate: 12 * HOUR });
-const every24h = unstable_cache(compute, ["city-forecast"], { revalidate: 24 * HOUR });
+const every12h = unstable_cache(compute, ["city-forecast", "chuva-2"], { revalidate: 12 * HOUR });
+const every24h = unstable_cache(compute, ["city-forecast", "chuva-2"], { revalidate: 24 * HOUR });
 /** Sem previsão agora, a página sai só com o texto e os links, e tenta de novo em 10 minutos (sem isto ficaria assim até a próxima publicação). */
 const retrySoon = unstable_cache(async () => Date.now(), ["city-retry"], { revalidate: 600 });
 

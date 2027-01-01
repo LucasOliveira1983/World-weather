@@ -9,7 +9,22 @@ const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.
 const std = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
 const q = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); if (s.length === 1) return s[0]; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
 
-export function consolidate(values: { group: string; v: number | null }[], mode: Mode, kind: Kind, rainThreshold = 1): Consolidated | null {
+// A partir de quantos mm uma janela de N horas conta como chuva: [horas, lugar frio, lugar quente]. No calor, os modelos
+// espalham garoa que quase nunca cai: com 0,5 mm em 6 h, a "chuva provável" só se confirmava em 44% das vezes no Brasil
+// em dezembro; com 2 mm, em 59%. A medição está em docs/CHUVA.md.
+const RAIN_MM = [[0, 0, 0], [3, 0.2, 1], [6, 0.5, 2], [24, 1, 2]] as const, COOL = 18, HOT = 24;
+/** mm a partir dos quais uma janela de `hours` horas conta como chuva, com `temp` graus em média. Sem temperatura, o limiar do frio. */
+export function rainLimit(hours: number, temp: number | null = null): number {
+  const at = RAIN_MM.findIndex(([h]) => h > 0 && hours <= h), i = at < 0 ? RAIN_MM.length - 1 : at;
+  const [h0, cool0, hot0] = RAIN_MM[i - 1], [h1, cool1, hot1] = RAIN_MM[i], k = Math.min(1, (hours - h0) / (h1 - h0));
+  const heat = temp == null ? 0 : Math.min(1, Math.max(0, (temp - COOL) / (HOT - COOL)));
+  const cool = cool0 + k * (cool1 - cool0), hot = hot0 + k * (hot1 - hot0);
+  return cool + heat * (hot - cool);
+}
+/** A chance que a tela mostra: a parte dos institutos que prevê chuva. Se algum prevê só garoa, 10%, e não zero. */
+export const rainChance = (r: Pick<Consolidated, "rain_prob" | "rain_some">) => Math.max(r.rain_prob ?? 0, r.rain_some ? 0.1 : 0);
+
+export function consolidate(values: { group: string; v: number | null }[], mode: Mode, kind: Kind, rainThreshold = 1, rainFloor = rainThreshold): Consolidated | null {
   const groups = new Map<string, number[]>();
   const all: number[] = [];
   for (const { group, v } of values) {
@@ -24,10 +39,10 @@ export function consolidate(values: { group: string; v: number | null }[], mode:
     : mode === "consensus" ? mean(sorted.length >= 5 ? sorted.slice(1, -1) : sorted)
     : mean(vals); // "weighted" usa pesos iguais até existir histórico de verificação
   const spread = vals.length > 1 ? std(vals) : 0;
-  let agreement: number, rain_prob: number | null = null;
-  if (kind === "rain") { rain_prob = vals.filter((v) => v >= rainThreshold).length / vals.length; agreement = Math.round(100 * Math.abs(2 * rain_prob - 1)); }
+  let agreement: number, rain_prob: number | null = null, rain_some: number | null = null;
+  if (kind === "rain") { rain_prob = vals.filter((v) => v >= rainThreshold).length / vals.length; rain_some = vals.filter((v) => v >= rainFloor).length / vals.length; agreement = Math.round(100 * Math.abs(2 * rain_prob - 1)); }
   else agreement = Math.round(100 * Math.max(0, 1 - spread / SCALE[kind]));
-  return { value, agreement, spread, p10: q(vals, 0.1), p90: q(vals, 0.9), min: Math.min(...all), max: Math.max(...all), n_models: all.length, n_groups: vals.length, rain_prob };
+  return { value, agreement, spread, p10: q(vals, 0.1), p90: q(vals, 0.9), min: Math.min(...all), max: Math.max(...all), n_models: all.length, n_groups: vals.length, rain_prob, rain_some };
 }
 
 export interface Day {
@@ -56,11 +71,12 @@ export function dailySummary(times: string[], models: ModelSeries[], mode: Mode,
     const day = idx.filter((i) => hourOf(i) >= 6 && hourOf(i) < 18), night = idx.filter((i) => hourOf(i) < 9);
     const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     const ex = (k: "tmax" | "tmin") => extra.map((e) => ({ group: e.group, v: e.days[d]?.[k] ?? null }));
+    const tmax = consolidate([...per("temp", (xs) => Math.max(...xs)), ...ex("tmax")], mode, "temp");
+    const tmin = consolidate([...per("temp", (xs) => Math.min(...xs)), ...ex("tmin")], mode, "temp");
+    const warm = tmax && tmin ? (tmax.value + tmin.value) / 2 : null;
     out.push({
-      date: d,
-      tmax: consolidate([...per("temp", (xs) => Math.max(...xs)), ...ex("tmax")], mode, "temp"),
-      tmin: consolidate([...per("temp", (xs) => Math.min(...xs)), ...ex("tmin")], mode, "temp"),
-      rain: consolidate(per("rain", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 1),
+      date: d, tmax, tmin,
+      rain: consolidate(per("rain", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", rainLimit(24, warm), rainLimit(24)),
       wind: consolidate(per("wind", (xs) => Math.max(...xs)), mode, "wind"),
       cloud: consolidate(per("cloud", avg, day), mode, "cloud"),
       snow: consolidate(per("snow", (xs) => xs.reduce((s, x) => s + x, 0)), mode, "rain", 0.5),

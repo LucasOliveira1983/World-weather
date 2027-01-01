@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 
-from .consensus import consolidate
+from .consensus import consolidate, rain_chance, rain_limit
 
 SQL = """
 with latest as (  -- para cada ponto e modelo, a rodada mais recente que tem dados dele (um lote que falhou não some do mapa)
@@ -59,7 +59,8 @@ def build(rows: list[tuple]) -> dict:
                 rain[model] = sum(rains)
         c_now = consolidate(now_t, kind="temp")
         c_max, c_min = consolidate(tmax, kind="temp"), consolidate(tmin, kind="temp")
-        c_rain = consolidate(rain, kind="rain", rain_threshold=1.0)
+        warm = (c_max.value + c_min.value) / 2 if c_max and c_min else None
+        c_rain = consolidate(rain, kind="rain", rain_threshold=rain_limit(24, warm), rain_floor=rain_limit(24))
         if not (c_now or c_max):
             continue
         p.pop("_now")
@@ -67,6 +68,6 @@ def build(rows: list[tuple]) -> dict:
                     "now": c_now and {"value": round(c_now.value, 1), "agreement": c_now.agreement, "n_groups": c_now.n_groups},
                     "tmax": c_max and {"value": round(c_max.value, 1), "agreement": c_max.agreement, "n_groups": c_max.n_groups},
                     "tmin": c_min and {"value": round(c_min.value, 1), "agreement": c_min.agreement},
-                    "rain": c_rain and {"prob": c_rain.rain_prob, "mm": round(c_rain.value, 1), "agreement": c_rain.agreement}})
+                    "rain": c_rain and {"prob": rain_chance(c_rain), "mm": round(c_rain.value, 1), "agreement": c_rain.agreement}})
     out.sort(key=lambda p: p["name"])
     return {"points": out, "runs": runs}

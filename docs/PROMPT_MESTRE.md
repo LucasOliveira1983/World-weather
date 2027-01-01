@@ -42,7 +42,7 @@ Seu padrão de qualidade é o de um produto público usado por pilotos, agricult
 11. **Resiliência.** Se uma fonte cair, o portal continua com as outras e informa o que está faltando.
 12. **Acessibilidade e idiomas.** Contraste AA, alvos de toque de 44 px, foco visível, os cinco idiomas completos. Em `select`, a seta nunca encosta na borda do campo.
 13. **Custo zero.** Tudo roda em planos gratuitos. Antes de adicionar qualquer serviço, plano ou recurso que possa gerar cobrança, avise o responsável, diga quanto custa e espere o "sim". Mapa de custos em `docs/CUSTOS.md`.
-14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras (1 em cada 4 institutos: "pode chover"; metade ou mais: "chuva provável"). Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
+14. **A resposta antes do gráfico.** Para o público leigo: frase-resumo, períodos do dia (madrugada, manhã, tarde, noite), dias com barra de mínima e máxima, chuva em palavras (1 em cada 4 institutos: "pode chover"; metade ou mais: "chuva provável"; menos que isso ou só garoa: "pouca chance"). O que conta como chuva depende do calor e foi medido contra aeroportos: `docs/CHUVA.md`. Gráfico abre calmo (uma linha e a faixa da maioria); as linhas de cada instituto só quando a pessoa pede.
 15. **Don Norman e "Não me faça pensar" (Steve Krug) em todo o design.** Ícone sempre junto de texto, o que é clicável parece clicável, retorno imediato, convenções conhecidas (lupa, alfinete, estrela), palavras desnecessárias fora. Detalhes em `docs/design-system/project/README.md`.
 16. **Contexto para quem chega.** Primeira visita mostra o que o site faz e por que ele é diferente, com "Como funciona" a um toque.
 17. **Um número só.** O mesmo dia nunca aparece com dois valores na página, e ícone, palavra e frase usam o mesmo limite. Dia incerto é dito com o selo "incerto" e a distância entre a menor e a maior previsão.
@@ -96,7 +96,7 @@ Para cada instante (ou dia) e variável:
    - **Mediana:** valor central dos grupos.
    - **Consenso:** média aparada (com 5+ grupos, descarta o maior e o menor) + faixa p10–p90 + índice de concordância.
 3. Dispersão: desvio-padrão entre grupos, p10, p90, mínimo e máximo entre modelos.
-4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); nuvens e ondas, a mesma conta (escalas 30% e 0,5 m); chuva e neve, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar (chuva: 0,2 mm/3 h; 1 mm/dia). Na tela, o índice vira palavras.
+4. Concordância (0–100): temperatura e vento, `100 × max(0, 1 − σ / escala)` (escalas 4 °C e 15 km/h); nuvens e ondas, a mesma conta (escalas 30% e 0,5 m); chuva e neve, `100 × |2p − 1|`, em que `p` é a fração de grupos acima do limiar. O da chuva depende da temperatura: em lugar frio (até 18 °C), 0,2 mm em 3 h, 0,5 mm em 6 h e 1 mm no dia; em lugar quente (24 °C ou mais), 1, 2 e 2 mm; no meio, proporcional (`docs/CHUVA.md`). Na tela, o índice vira palavras.
 5. Valores diários são consolidados a partir dos valores diários de cada modelo, não da média das médias.
 6. Observação só vale para um local se a estação for representativa: até 25 km e até 150 m de diferença de altitude.
 7. Chuva e neve são a soma do que cai de um horário até o próximo: "18h", em passos de 3 h, é das 18h às 21h. O Open-Meteo entrega o contrário (a soma das horas anteriores); a API corrige antes de qualquer conta.

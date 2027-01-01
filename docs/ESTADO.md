@@ -1,6 +1,6 @@
 # Estado do projeto
 
-## Onde paramos (31/12/2026, tarde)
+## Onde paramos (1º/1/2027, tarde)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
 - **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com cinco peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
@@ -13,6 +13,8 @@
 - **Idiomas:** português na raiz; `/en`, `/es`, `/fr` e `/zh` com endereços traduzidos (`/es/pronostico/madrid-espana`). Na primeira visita a página inicial abre no idioma do aparelho; a escolha no menu vale mais e fica guardada.
 - **Réveillon:** https://www.worldweather.com.br/reveillon, "Vai chover na virada?" em 60 cidades: 10 pelo mundo, na ordem em que a virada acontece, e 50 do Brasil. O endereço serve para todos os anos: fora de 17 a 31 de dezembro ele diz quando a previsão volta. A faixa azul que leva até ela aparece de 26/12 às 3h de 1º/1, na página inicial e nas cidades do Brasil, só em português.
 - **Página de previsão, de cima para baixo:** boas-vindas (1ª visita) · agora + frase + ações · avisos (geada, neve, mar) · placar dos institutos · próximas horas · gráfico (Combinada / Cada instituto) · próximos dias (tocar leva ao placar) · convite para instalar (celular) · mar (só litoral) · câmeras ao vivo e do Windy · "Por que comparar", "Detalhes de cada modelo", "Como ler esta página" · resumo escrito (páginas de cidade) · rodapé.
+- **Chuva corrigida** (1º/1/2027; Lucas: "percebi que as previsões não acertaram muito"): a temperatura estava certa (erro médio de 1° na máxima), mas a "chuva provável" só se confirmava em 44% das vezes no Brasil em dezembro. Agora, em lugar quente, garoa não conta como chuva, e a "chuva provável" se confirma em 59%. Palavra nova, "pouca chance", para um instituto sozinho ou só garoa. Vale para o site, o mapa, a API e os vídeos. A medição e a regra estão em `docs/CHUVA.md`.
+  - **Falta:** conferir a chuva todo dia. A verificação diária ainda só compara temperatura, vento e pressão; dá para usar o "choveu ou não" dos mesmos boletins dos aeroportos.
 - **Regras fixas:** custo zero com aviso antes de qualquer cobrança; Don Norman e Krug; nada de "eletrocardiograma" nem gráfico de pontos como primeira leitura; o mesmo dia nunca aparece com dois números.
 - **Plano proposto para ter mais visitantes** (30/12): 1) Réveillon, feito; 2) botão de compartilhar no WhatsApp, com a imagem do link mostrando a previsão da cidade; 3) "quem acertou ontem", em janeiro, e depois um ranking para oferecer à imprensa; 4) Google: mais cidades do mundo (hoje são 114 do Brasil e 60 capitais; há 248 prontas para entrar, com nomes nos 5 idiomas), depois cidades pequenas e praias; 5) Reddit e Hacker News por último. Sem anúncio pago.
 - **O site é mundial** (Lucas, 30/12): exemplos, listas e artes usam cidades de vários continentes; Santos só aparece quando é o assunto. A página de previsão já abria na cidade de cada visitante.
@@ -56,7 +58,7 @@ Lucas: "Como fazer termos mais visitantes?" O primeiro passo do plano foi a pág
 
 **Página `/reveillon`** (`app/Virada.tsx`, `lib/virada.ts`, só em português)
 - 50 cidades em 6 grupos (litoral de São Paulo primeiro). Cada linha tem a resposta em palavras, quantos dos 7 institutos preveem chuva das 21h às 3h e a temperatura da meia-noite. Tocar abre o número de cada instituto.
-- Conta como chuva a partir de 0,5 mm no período, com os mesmos limites do resto do site. "Pouca chance" é quando só 1 dos 7 prevê: "sem chuva" ali pareceria contradição.
+- Conta como chuva a partir dos mesmos limites do resto do site (desde 1º/1/2027 eles mudam com o calor: `docs/CHUVA.md`). "Pouca chance" é quando só 1 dos 7 prevê, ou quando é só garoa: "sem chuva" ali pareceria contradição.
 - Buscar outra cidade, copiar o link e enviar no WhatsApp com a frase pronta. `/reveillon#santos-sp` abre direto na cidade. Imagem própria no link.
 - Depois da meia-noite, a página mostra só o que falta (da meia-noite às 3h). Para que o Acre apareça, a consulta pede um dia a mais: lá ainda é a véspera.
 - `GET /v1/forecast/many`: temperatura, chuva e nuvens de até 60 lugares numa consulta, guardadas no banco por 1 h 30. Se o provedor falhar, vale a última resposta de até 12 h.

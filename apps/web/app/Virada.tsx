@@ -22,7 +22,7 @@ const INST: Record<string, { label: string; flag: string }> = {
   jma: { label: "JMA", flag: "jp" }, eccc: { label: "ECCC", flag: "ca" }, ukmo: { label: "UK Met Office", flag: "gb" },
 };
 const WORD: Record<Answer, string> = { dry: "Sem chuva", slim: "Pouca chance", maybe: "Pode chover", likely: "Chuva provável", heavy: "Chuva forte" };
-const DAY_WORD = { none: "sem chuva", maybe: "pode chover", likely: "chuva provável", heavy: "chuva forte" } as const;
+const DAY_WORD = { none: "sem chuva", slim: "pouca chance de chuva", maybe: "pode chover", likely: "chuva provável", heavy: "chuva forte" } as const;
 const PAGE = "/reveillon", FULL = `${SITE_URL}${PAGE}`;
 const wa = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 const askCity = (name: string, r: CityEve, url: string, eve: Eve) => `Vai chover na virada em ${name}? ${votes(r.night)} ${hoursOf(eve)}. Veja a sua cidade: ${url}`;
@@ -115,7 +115,7 @@ export default function Virada({ eve, at, results }: { eve: Eve; at: string | nu
         )}
 
         <div className="mt-10 max-w-3xl space-y-2 text-sm text-muted">
-          {all.length > 0 && <p className="flex items-start gap-1.5"><Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />Conta como chuva a partir de 0,5 mm entre 21h e 3h, no horário de cada cidade. “Chuva provável”: pelo menos metade dos institutos. “Pode chover”: ao menos 1 em cada 4. “Pouca chance”: menos que isso. A temperatura é a da meia-noite. A previsão muda: volte a olhar no dia.</p>}
+          {all.length > 0 && <p className="flex items-start gap-1.5"><Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />Conta como chuva a partir de 0,5 mm entre 21h e 3h, no horário de cada cidade (2 mm onde faz calor, porque lá os institutos exageram na garoa). “Chuva provável”: pelo menos metade dos institutos. “Pode chover”: ao menos 1 em cada 4. “Pouca chance”: menos que isso. A temperatura é a da meia-noite. A previsão muda: volte a olhar no dia.</p>}
           <p className="flex flex-wrap gap-x-6">
             <a href={pathOf("previsao", "pt")} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"><List size={16} aria-hidden="true" />{t.byCity}</a>
             <a href={SOCIAL.instagram} target="_blank" rel="me noopener" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline underline-offset-4"><Camera size={16} aria-hidden="true" />Previsão em vídeo no Instagram</a>
@@ -170,12 +170,12 @@ function Row({ id, name, uf, r, eve, href, url, open = false }: { id: string; na
         <p className="text-sm text-muted">Chuva {hoursOf(eve)} em cada instituto:</p>
         <ul className="mt-2 grid grid-cols-2 gap-2 min-[430px]:grid-cols-3 sm:grid-cols-4">
           {night.each.map(({ group, mm }) => {
-            const i = INST[group], yes = mm >= 0.5;
+            const i = INST[group], yes = mm >= night.limit;
             return i && (
               <li key={group} className={`rounded-xl border bg-surface px-3 py-2 ${yes ? "border-rain" : "border-line"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <p className="flex items-center gap-1.5 text-sm font-semibold leading-tight"><img src={`/flags/${i.flag}.svg`} alt="" width={18} height={13} className="h-[13px] w-[18px] shrink-0 rounded-[2px] object-cover shadow-[0_0_0_0.5px_rgba(0,0,0,0.2)]" />{i.label}</p>
-                <p className={`mt-0.5 text-sm ${yes ? "font-bold text-rain" : "text-muted"}`}>{yes ? `${num(mm, "pt", mm < 10 ? 1 : 0)} mm` : "sem chuva"}</p>
+                <p className={`mt-0.5 text-sm ${yes ? "font-bold text-rain" : "text-muted"}`}>{yes ? `${num(mm, "pt", mm < 10 ? 1 : 0)} mm` : mm >= 0.5 ? "só garoa" : "sem chuva"}</p>
               </li>
             );
           })}

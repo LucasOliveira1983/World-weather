@@ -1,7 +1,7 @@
 // A previsão em linguagem de gente: períodos do dia, céu, frase-resumo, geada, neve e mar.
 // Tudo sai dos mesmos números do gráfico, com regras fixas e explicáveis (sem IA, sem custo).
 import type { Compare, Consolidated, Marine, ModelSeries, Mode, Series } from "./api";
-import { consolidate, type Day } from "./consensus";
+import { consolidate, rainLimit, type Day } from "./consensus";
 import { num } from "./format";
 import type { Dict } from "./i18n";
 import type { Lang } from "./lang";
@@ -26,6 +26,12 @@ function per(on: ModelSeries[], idx: number[], v: Series, f: (xs: number[]) => n
     const xs = idx.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
     return { group: m.group, v: xs.length && xs.length >= idx.length * 0.5 ? f(xs) : null };
   });
+}
+
+/** A chuva de um trecho do dia: o limiar depende de quantas horas ele tem e do calor que faz nelas (rainLimit). */
+function rainOf(on: ModelSeries[], idx: number[], mode: Mode, step = 3) {
+  const hours = idx.length * step;
+  return consolidate(per(on, idx, "rain", sum), mode, "rain", rainLimit(hours, consolidate(per(on, idx, "temp", avg), mode, "temp")?.value), rainLimit(hours));
 }
 
 export interface Block { temp: Consolidated | null; rain: Consolidated | null; cloud: Consolidated | null; snow: Consolidated | null }
@@ -64,7 +70,7 @@ export function nextPeriods(data: Compare, mode: Mode, enabled: (id: string) => 
       if (!idx.length) continue;
       const blk: Block = {
         temp: consolidate(per(on, idx, "temp", (xs) => (b.night ? Math.min(...xs) : Math.max(...xs))), mode, "temp"),
-        rain: consolidate(per(on, idx, "rain", sum), mode, "rain", 0.5),
+        rain: rainOf(on, idx, mode, data.step_hours),
         cloud: consolidate(per(on, idx, "cloud", avg), mode, "cloud"),
         snow: consolidate(per(on, idx, "snow", sum), mode, "rain", 0.2),
       };
@@ -79,7 +85,7 @@ export function nowSky(data: Compare, mode: Mode, enabled: (id: string) => boole
   const on = data.models.filter((m) => enabled(m.id)), idx = [Math.min(data.now_index, data.times.length - 1)];
   if (!on.length || idx[0] < 0) return null;
   return skyOf({
-    rain: consolidate(per(on, idx, "rain", sum), mode, "rain", 0.2),
+    rain: rainOf(on, idx, mode, data.step_hours),
     cloud: consolidate(per(on, idx, "cloud", avg), mode, "cloud"),
     snow: consolidate(per(on, idx, "snow", sum), mode, "rain", 0.1),
   });
@@ -105,18 +111,21 @@ export function withRestOfToday(days: Day[], data: Compare, mode: Mode, enabled:
   if (!on.length || !now || days[0]?.date !== now.slice(0, 10)) return days;
   const idx = data.times.flatMap((t, i) => (i >= data.now_index && t.startsWith(days[0].date) ? [i] : []));
   return [{ ...days[0],
-    rain: consolidate(per(on, idx, "rain", sum), mode, "rain", 0.5),
+    rain: rainOf(on, idx, mode, data.step_hours),
     cloud: consolidate(per(on, idx, "cloud", avg), mode, "cloud"),
     snow: consolidate(per(on, idx, "snow", sum), mode, "rain", 0.5),
   }, ...days.slice(1)];
 }
 
-export type RainWord = "none" | "maybe" | "likely" | "heavy";
+/** "slim" é a pouca chance: um instituto sozinho, ou só garoa. "Sem chuva" fica para quando ninguém prevê nada. */
+export type RainWord = "none" | "slim" | "maybe" | "likely" | "heavy";
 export function rainWord(r: Consolidated | null | undefined): RainWord {
   const p = r?.rain_prob ?? 0;
   if (p >= LIKELY) return (r?.value ?? 0) >= 20 ? "heavy" : "likely";
-  return p >= MAYBE ? "maybe" : "none";
+  return p >= MAYBE ? "maybe" : p > 0 || r?.rain_some ? "slim" : "none";
 }
+/** Chuva que merece a gota azul e o destaque: "pouca chance" fica discreta, como o "sem chuva". */
+export const isWet = (w: RainWord) => w !== "none" && w !== "slim";
 
 export type Frost = "weak" | "moderate" | "strong";
 /**
@@ -194,7 +203,7 @@ export function headline(days: Day[], periods: Period[], t: Dict, lang: Lang): s
   if (snowy) parts.push(say(t, h.snow, { when: when(snowy) }));
   else if (wet) parts.push(say(t, h.rain, { when: when(wet) }));
   else if (maybe) parts.push(say(t, h.maybe, { when: when(maybe) }));
-  else if (periods.length) parts.push(h.dry);
+  else if (periods.length) parts.push(periods.some((p) => rainWord(p.rain) === "slim") ? h.slim : h.dry);
   return parts.join(t.gap);
 }
 

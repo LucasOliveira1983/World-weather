@@ -1,7 +1,8 @@
 """O texto que o narrador lê nos vídeos por região, montado com os números do dia (scripts/numeros.mjs regioes).
 
 As palavras são as do site: "chuva provável" quando pelo menos metade dos institutos prevê chuva, "pode chover" quando
-ao menos 1 em cada 4 prevê, "pouca chance" quando é menos que isso e "sem previsão de chuva" quando nenhum prevê.
+ao menos 1 em cada 4 prevê, "pouca chance" quando é menos que isso ou só garoa e "sem previsão de chuva" quando nenhum
+prevê nada. Nada de "vai chover": a "chuva provável" se confirma em 6 ou 7 de cada 10 vezes (docs/CHUVA.md).
 """
 import datetime as dt
 SEMANA=['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo']
@@ -38,9 +39,9 @@ def quando(chaves,ps,chance=False):
     if len(chaves)==3==len(ps): return 'a qualquer hora' if chance else 'o dia todo'
     return ' e '.join(QUANDO[k] for k in chaves)
 def chuva(c,desde):
-    """O que esperar de uma cidade: P (provável), M (pode chover) ou F (firme), e em que períodos."""
+    """O que esperar de uma cidade: P (provável), M (pode chover), S (pouca chance) ou F (firme), e em que períodos."""
     ps=partes(c,desde); L=tuple(p['key'] for p in ps if p['a'] in('likely','heavy')); M=tuple(p['key'] for p in ps if p['a']=='maybe')
-    return ('P',L) if L else ('M',M) if M else ('F',())
+    return ('P',L) if L else ('M',M) if M else ('S' if any(p['a']=='slim' for p in ps) else 'F',())
 def grupos(cs,tipo,desde):
     """Cidades com a mesma chuva nos mesmos períodos ficam juntas; primeiro as de mais períodos."""
     g={}
@@ -52,9 +53,9 @@ def estado(s,i,desde):
     """O que dizer de um estado: onde e quando a chuva é provável, onde pode chover, onde o tempo fica firme e o calor."""
     cs=s['cities']; ps=partes(cs[0],desde); P=grupos(cs,'P',desde); M=grupos(cs,'M',desde); f=[]; ja=lambda:'' if f else s['em']+', '
     if not P and not M:
-        votos=sum(p['yes'] for c in cs for p in partes(c,desde)); k=ceu(cs,desde); hora={'afternoon':'tarde','evening':'noite'}.get(ps[0]['key'],'dia')
+        pouca=any(chuva(c,desde)[0]=='S' for c in cs); k=ceu(cs,desde); hora={'afternoon':'tarde','evening':'noite'}.get(ps[0]['key'],'dia')
         abre={'clear':['céu limpo']*2 if hora=='noite' else [hora+' de sol','o sol predomina'],'partly':['poucas nuvens']*2 if hora=='noite' else ['sol entre nuvens','o sol aparece entre nuvens'],'cloudy':['muitas nuvens','o céu fica nublado']}[k][i%2]
-        fecha=(['e pouca chance de chuva','com pouca chance de chuva'] if votos else ['mas sem previsão de chuva' if k=='cloudy' else 'sem previsão de chuva','e não deve chover'])[i%2]
+        fecha=(['e pouca chance de chuva','com pouca chance de chuva'] if pouca else ['mas sem previsão de chuva' if k=='cloudy' else 'sem previsão de chuva','e não deve chover'])[i%2]
         return f"{s['em']}, {abre}{', ' if fecha.startswith(('mas','sem','com')) else ' '}{fecha}. {temperatura(s,i)}"
     for n,(k,x) in enumerate(P): f.append(f"{ja()}chuva provável {quando(k,ps)} {em(s,x)}" if not n else f"{em(s,x)}, {quando(k,ps)}")
     forte=[c for c in cs if any(p['a']=='heavy' for p in partes(c,desde))]
@@ -64,21 +65,22 @@ def estado(s,i,desde):
         if len(M)==1: f.append(f"{ja()}pode chover {quando(M[0][0],ps,True)} {em(s,x)}")
         elif junto: f.append(f"{ja()}pode chover {em(s,x)}, principalmente {quando([p['key'] for p in ps if p['key'] in junto],ps,True)}")
         else: f.append(f"{ja()}pode chover "+lista([f"{quando(k,ps,True)} {em(s,y)}" for k,y in sorted(M,key=lambda z:[p['key'] for p in ps].index(z[0][0]))]))
-    secas=[c for c in cs if chuva(c,desde)[0]=='F']
-    if secas: f.append(f"{em(s,secas)}, {['o tempo deve ficar firme','não deve chover'][i%2]}")
+    secas=[c for c in cs if chuva(c,desde)[0] in 'SF']; pouca=any(chuva(c,desde)[0]=='S' for c in secas)
+    if secas: f.append(f"{em(s,secas)}, {(['a chance de chuva é pequena','há pouca chance de chuva'] if pouca else ['o tempo deve ficar firme','não deve chover'])[i%2]}")
     return ' '.join(cap(x)+'.' for x in f)+' '+temperatura(s,i)
 def nomes(cs):
     a=[('no ' if c['name']=='Rio de Janeiro' else 'em ')+c['name'] for c in cs]; return lista([a[0]]+[x[3:] if x[:3]==a[0][:3]=='em ' else x for x in a[1:]])
 def panorama(r,desde):
     cs=[c for s in r['states'] for c in s['cities']]; P=[c for c in cs if chuva(c,desde)[0]=='P']; M=[c for c in cs if chuva(c,desde)[0]=='M']; n=len(P)/len(cs)
     ufs=lambda q:lista([s['em'][0].lower()+s['em'][1:] for s in r['states'] if sum(c in P for c in s['cities'])>=q*len(s['cities'])>0]) if any(sum(c in P for c in s['cities'])>=q*len(s['cities']) for s in r['states']) else ''
-    q=max(cs,key=lambda c:c['max']); fr=min(cs,key=lambda c:c['min']); de_dia=desde=='morning'
-    if n>=.6: t=('Dia de chuva' if de_dia else 'Chuva')+' na maior parte da região.'
-    elif n>=.25: t=f'A chuva aparece {ufs(.5)}.' if ufs(.5) and ufs(.5).count(',')<3 else 'A chuva aparece em boa parte da região.'
+    q=max(cs,key=lambda c:c['max']); fr=min(cs,key=lambda c:c['min'])
+    secas=sum(chuva(c,desde)[0]=='F' for c in cs); firme='Tempo firme' if secas*2>=len(cs)-len(P)-len(M) else 'Pouca chance de chuva'
+    if n>=.6: t='Chuva provável na maior parte da região.'
+    elif n>=.25: t=f'Chuva provável {ufs(.5)}.' if ufs(.5) and ufs(.5).count(',')<3 else 'Chuva provável em boa parte da região.'
     elif len(P)+len(M)>=.5*len(cs): t='Pode chover em boa parte da região.'+(f' A chuva é mais provável {nomes(P) if len(P)<4 else ufs(.5)}.' if 0<len(P)<4 or ufs(.5) else '')
-    elif P: t='Tempo firme na maior parte da região. '+(f'A chuva só é provável {nomes(P)}.' if len(P)<4 else f'A chuva aparece {ufs(.01)}.')
-    elif M: t='Tempo firme na maior parte da região'+(f'. Pode chover {nomes(M)}.' if len(M)<4 else ', com chance de chuva em alguns lugares.')
-    else: t='Tempo firme em toda a região.'
+    elif P: t=f'{firme} na maior parte da região. '+(f'A chuva só é provável {nomes(P)}.' if len(P)<4 else f'A chuva é mais provável {ufs(.01)}.')
+    elif M: t=f'{firme} na maior parte da região'+(f'. Pode chover {nomes(M)}.' if len(M)<4 else ', mas pode chover em alguns lugares.')
+    else: t=f"{firme} {'em toda a' if secas in (0,len(cs)) else 'na maior parte da'} região."
     o='o Rio de Janeiro' if q['name']=='Rio de Janeiro' else q['name']
     t+=f" E faz muito calor: {o} chega aos {q['max']} graus." if q['max']>=36 else f" A maior temperatura é {nomes([q])}: {q['max']} graus."
     return t+(f" E faz frio: {nomes([fr])}, a mínima é de {fr['min']} graus." if fr['min']<=8 else '')

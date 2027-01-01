@@ -42,7 +42,7 @@ const pt = {
     ["Quando posso confiar?", "Quando esses números estão próximos. Se um dia aparece como “incerto”, os institutos discordam: olhe de novo mais perto da data."],
     ["Como sai o número principal?", "Deixamos de fora a previsão mais quente e a mais fria e tiramos a média das outras. Assim, um instituto que erra muito não estraga a conta."],
     ["Por que o ECMWF aparece duas vezes?", "O centro europeu faz duas previsões: a tradicional e uma com inteligência artificial (IA). Na conta, as duas juntas valem um voto só."],
-    ["O que quer dizer “pode chover”?", "Pelo menos 1 em cada 4 institutos prevê chuva. “Chuva provável” é quando pelo menos metade deles prevê."],
+    ["O que quer dizer “pode chover”?", "Pelo menos 1 em cada 4 institutos prevê chuva. “Chuva provável” é quando pelo menos metade deles prevê. Em lugares quentes, garoa fraca não entra na conta: ela aparece muito nas previsões e pouco na rua."],
     ["O que mostra o gráfico?", "A linha é a previsão combinada. A faixa em volta é onde fica a maioria dos institutos: quanto mais larga, maior a dúvida."],
   ],
   myLocationLabel: "Perto de mim: usar minha localização", yourLocation: "Sua localização",
@@ -127,7 +127,7 @@ const pt = {
     now: "Agora", periods: "Próximas horas",
     period: { dawn: "Madrugada", morning: "Manhã", afternoon: "Tarde", evening: "Noite" },
     periodTomorrow: { dawn: "Madrugada · amanhã", morning: "Manhã · amanhã", afternoon: "Tarde · amanhã", evening: "Noite · amanhã" },
-    rain: { none: "sem chuva", maybe: "pode chover", likely: "chuva provável", heavy: "chuva forte" },
+    rain: { none: "sem chuva", slim: "pouca chance", maybe: "pode chover", likely: "chuva provável", heavy: "chuva forte" },
     sky: { clear: "Sol", partly: "Sol entre nuvens", cloudy: "Nublado", showers: "Pode chover", rain: "Chuva", snow: "Neve" },
     skyNight: { clear: "Céu limpo", partly: "Algumas nuvens", cloudy: "Nublado", showers: "Pode chover", rain: "Chuva", snow: "Neve" },
     /** O céu dentro de uma frase ("Amanhã: 33°, sol entre nuvens"). À noite não há sol para prometer. */
@@ -176,6 +176,7 @@ const pt = {
     snow: "Neve provável {when}.",
     rain: "Chuva provável {when}.",
     maybe: "Pode chover um pouco {when}.",
+    slim: "Pouca chance de chuva nas próximas horas.",
     dry: "Sem chuva nas próximas horas.",
   },
   /** Resumo escrito das páginas de cidade (é o que o Google lê). */

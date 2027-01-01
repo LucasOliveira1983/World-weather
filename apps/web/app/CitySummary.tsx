@@ -4,6 +4,7 @@
 // (é o que o Google indexa); no navegador passa a usar `live`, os mesmos números do resto da página.
 import { FileText, House } from "lucide-react";
 import { SectionTitle } from "./ui";
+import { rainChance } from "@/lib/consensus";
 import { cityHref, cityLabel, cityName, nearestCities, type City } from "@/lib/cities";
 import { dateText, num, pct } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
@@ -12,8 +13,8 @@ import { say } from "@/lib/say";
 import type { CityForecast } from "@/lib/serverForecast";
 import { SITE_URL } from "@/lib/site";
 
-/** Nenhum instituto prevê chuva: a frase diz isso, em vez de "0% de chance (0,0 mm)". */
-const dry = (r: { value: number; rain_prob: number | null }) => Math.round((r.rain_prob ?? 0) * 100) === 0 && r.value < 0.05;
+/** Nenhum instituto prevê nem garoa: a frase diz "sem chuva", em vez de "0% de chance (0,2 mm)". */
+const dry = (r: Parameters<typeof rainChance>[0]) => rainChance(r) === 0;
 
 export default function CitySummary({ t, city, lang, live, server }: {
   t: Dict; city: City; lang: Lang; live: CityForecast | null; server: CityForecast | null;
@@ -50,7 +51,7 @@ export default function CitySummary({ t, city, lang, live, server }: {
           <p className="mt-2 max-w-3xl leading-relaxed">
             {[
               say(t, x.first, { d: dateText(first.date, lang, "long"), c: name, hi: n(first.tmax?.value), lo: n(first.tmin?.value) })
-                + (first.rain?.rain_prob != null ? say(t, x.rain[dry(first.rain) ? 1 : 0], { pct: pct(first.rain.rain_prob, lang), mm: n(first.rain.value, 1) }) : "") + t.stop,
+                + (first.rain?.rain_prob != null ? say(t, x.rain[dry(first.rain) ? 1 : 0], { pct: pct(rainChance(first.rain), lang), mm: n(first.rain.value, 1) }) : "") + t.stop,
               ag != null && x.agree[ag >= 75 ? "high" : ag >= 50 ? "mid" : "low"],
               maxes.length > 2 && say(t, x.week[n(Math.min(...maxes)) === n(Math.max(...maxes)) ? 0 : 1], { a: n(Math.min(...maxes)), b: n(Math.max(...maxes)) }),
             ].filter(Boolean).join(t.gap)}
@@ -75,7 +76,7 @@ export default function CitySummary({ t, city, lang, live, server }: {
                     <td className="whitespace-nowrap py-2 pl-3 text-right tabular-nums">{n(d.tmax?.value)} °C</td>
                     <td className="whitespace-nowrap py-2 pl-3 text-right tabular-nums">{n(d.tmin?.value)} °C</td>
                     <td className="py-2 pl-3 text-right tabular-nums">
-                      {d.rain?.rain_prob != null ? <><span className="whitespace-nowrap">{pct(d.rain.rain_prob, lang)}</span> · <span className="whitespace-nowrap">{n(d.rain.value, 1)} mm</span></> : "–"}
+                      {d.rain?.rain_prob != null ? <><span className="whitespace-nowrap">{pct(rainChance(d.rain), lang)}</span> · <span className="whitespace-nowrap">{n(d.rain.value, 1)} mm</span></> : "–"}
                     </td>
                     <td className="whitespace-nowrap py-2 pl-3 text-right tabular-nums">{d.wind ? `${n(d.wind.value)} km/h` : "–"}</td>
                   </tr>

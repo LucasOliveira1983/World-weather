@@ -16,10 +16,32 @@ test("o ícone de Agora acompanha o sol do lugar", () => {
 
 test("palavra e ícone de chuva usam o mesmo limite", () => {
   const rain = (k) => c.consolidate([..."abcdefg"].map((g, i) => ({ group: g, v: i < k ? 2 : 0 })), "consensus", "rain", 1);
-  for (const [k, word, sky] of [[1, "none", "partly"], [2, "maybe", "showers"], [3, "maybe", "showers"], [4, "likely", "rain"], [7, "likely", "rain"]]) {
+  for (const [k, word, sky] of [[0, "none", "partly"], [1, "slim", "partly"], [2, "maybe", "showers"], [3, "maybe", "showers"], [4, "likely", "rain"], [7, "likely", "rain"]]) {
     assert.equal(o.rainWord(rain(k)), word, `${k} de 7`);
     assert.equal(o.skyOf({ rain: rain(k) }), sky, `${k} de 7`);
   }
+});
+
+test("a partir de quantos mm conta como chuva: mais no calor do que no frio", () => {
+  const limits = (t) => [3, 6, 24].map((h) => +c.rainLimit(h, t).toFixed(3));
+  assert.deepEqual(limits(5), [0.2, 0.5, 1]);
+  assert.deepEqual(limits(30), [1, 2, 2]);
+  assert.deepEqual(limits(21), [0.6, 1.25, 1.5]);   // no meio do caminho entre 18 e 24 °C
+  assert.deepEqual(limits(undefined), limits(0));   // sem temperatura, vale o do frio
+});
+
+test("garoa em lugar quente é pouca chance; em lugar frio, é chuva", () => {
+  const times = Array.from({ length: 8 }, (_, i) => `2027-01-02T${String(i * 3).padStart(2, "0")}:00`), on = () => true;
+  const at = (temp, mm) => ({ times, now_index: 4, step_hours: 3, location: {}, models: [..."abcdefg"].map((g) => ({ id: g, group: g, institute: g, name: g, kind: "nwp",
+    values: { temp: times.map(() => temp), rain: times.map((_, i) => (i === 4 ? mm : 0)), wind: times.map(() => 5), cloud: times.map(() => 40), snow: times.map(() => 0) } })) });
+  const word = (d) => o.rainWord(o.nextPeriods(d, "consensus", on)[0].rain), day = (d) => o.rainWord(c.dailySummary(times, d.models, "consensus", on)[0].rain);
+  for (const [temp, mm, w] of [[30, 1.5, "slim"], [30, 2, "likely"], [8, 0.4, "none"], [8, 1.5, "likely"]]) {
+    assert.equal(word(at(temp, mm)), w, `${mm} mm com ${temp} °C, à tarde`);
+    assert.equal(day(at(temp, mm)), w, `${mm} mm com ${temp} °C, no dia`);   // o dia e o período dizem a mesma coisa
+  }
+  const hot = at(30, 1.5), days = c.dailySummary(times, hot.models, "consensus", on);
+  assert.equal(c.rainChance(days[0].rain), 0.1);
+  assert.match(o.headline(days, o.nextPeriods(hot, "consensus", on), dict.pt, "pt"), /Pouca chance de chuva nas próximas horas/);
 });
 
 test("à noite, a linha de hoje não promete a chuva da manhã", () => {

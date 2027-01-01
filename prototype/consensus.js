@@ -16,7 +16,16 @@ export const MODELS = [
 
 // Escala usada para converter dispersão em índice de concordância (0–100).
 export const SCALE = { temp: 4, wind: 15, cloud: 30, wave: 0.5 };
-export const RAIN_THRESHOLD = { step: 0.2, day: 1 }; // mm
+// A partir de quantos mm uma janela de N horas conta como chuva: [horas, lugar frio, lugar quente] (docs/CHUVA.md).
+export const RAIN_MM = [[0, 0, 0], [3, 0.2, 1], [6, 0.5, 2], [24, 1, 2]];
+/** mm a partir dos quais `hours` horas contam como chuva, com `temp` graus em média: até 18 °C vale o limiar do frio; de 24 °C em diante, o do calor. */
+export function rainLimit(hours, temp = null) {
+  const at = RAIN_MM.findIndex(([h]) => h > 0 && hours <= h), i = at < 0 ? RAIN_MM.length - 1 : at;
+  const [h0, cool0, hot0] = RAIN_MM[i - 1], [h1, cool1, hot1] = RAIN_MM[i], k = Math.min(1, (hours - h0) / (h1 - h0));
+  const heat = temp == null ? 0 : Math.min(1, Math.max(0, (temp - 18) / 6));
+  const cool = cool0 + k * (cool1 - cool0), hot = hot0 + k * (hot1 - hot0);
+  return cool + heat * (hot - cool);
+}
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const median = a => {

@@ -21,21 +21,21 @@ const model = (id, group, rainAt = {}, temp = 26, cloud = 20) => ({ id, group, v
 
 test("só conta a chuva das 21h às 3h, e o ECMWF tem um voto só", () => {
   const r = v.eveForecast(times, [
-    model("ecmwf_ifs025", "ecmwf", { "2026-12-31T21:00": 2 }), model("ecmwf_aifs025_single", "ecmwf"),   // média 1 mm: vota chuva
+    model("ecmwf_ifs025", "ecmwf", { "2026-12-31T21:00": 4 }), model("ecmwf_aifs025_single", "ecmwf"),   // média 2 mm: vota chuva
     model("gfs_seamless", "noaa", { "2026-12-31T18:00": 9, "2027-01-01T03:00": 9 }),                      // antes das 21h e depois das 3h
-    model("icon_seamless", "dwd", { "2026-12-31T21:00": 0.2, "2027-01-01T00:00": 0.3 }),                  // 0,5 mm somando: chove
-    model("jma_seamless", "jma", { "2027-01-01T00:00": 0.4 }),                                            // 0,4 mm: não chega
+    model("icon_seamless", "dwd", { "2026-12-31T21:00": 0.8, "2027-01-01T00:00": 1.2 }),                  // 2 mm somando: chove
+    model("jma_seamless", "jma", { "2027-01-01T00:00": 1.6 }),                                            // 1,6 mm, com 26 °C: só garoa
   ], eve);
   assert.deepEqual([r.night.yes, r.night.of], [2, 4]);
   assert.equal(r.night.word, "likely");                                                                   // metade dos institutos
   assert.equal(r.night.temp, 26);
-  assert.equal(r.night.each.find((x) => x.group === "ecmwf").mm, 1);
+  assert.equal(r.night.each.find((x) => x.group === "ecmwf").mm, 2);
   assert.equal(r.day.max, 26);
 });
 
 test("sem as horas da virada ou sem dados, não inventa", () => {
   assert.equal(v.eveForecast(times.slice(0, 8), [model("gfs_seamless", "noaa")], eve), null);          // sem a meia-noite
-  const first = model("gfs_seamless", "noaa", { "2027-01-01T00:00": 0.3 });                             // já é dia 1º: a série começa à meia-noite
+  const first = model("gfs_seamless", "noaa", { "2027-01-01T00:00": 1.2 });                             // já é dia 1º: a série começa à meia-noite
   const late = { ...first, values: Object.fromEntries(Object.entries(first.values).map(([k, xs]) => [k, xs.slice(8)])) };
   assert.deepEqual(((r) => [r.night.yes, r.night.of, r.night.temp])(v.eveForecast(times.slice(8), [late], eve)), [1, 1, 26]);
   const empty = { id: "x", group: "x", values: { temp: [], rain: times.map(() => null), cloud: [] } };
@@ -48,8 +48,14 @@ test("o convite na página inicial só aparece em volta da virada", async () => 
   assert.deepEqual(["2026-12-26T02:00:00Z", "2026-12-26T03:00:00Z", "2027-01-01T05:59:00Z", "2027-01-01T06:00:00Z", "2027-06-10T12:00:00Z"].map(near), [false, true, true, false, false]);
 });
 
-test("um voto de chuva em sete é pouca chance, não \"sem chuva\"", () => {
-  assert.deepEqual([[0, "none"], [1, "none"], [2, "maybe"], [4, "likely"], [7, "heavy"]].map(([yes, word]) => v.answerOf({ yes, word })), ["dry", "slim", "maybe", "likely", "heavy"]);
+test("um voto em sete, ou só garoa, é pouca chance, não \"sem chuva\"", () => {
+  const groups = ["noaa", "dwd", "jma", "eccc", "ukmo", "meteofrance", "ecmwf"];
+  const night = (mm, temp) => v.eveForecast(times, groups.map((g, i) => model(g, g, { "2026-12-31T21:00": mm[i] ?? 0 }, temp)), eve).night;
+  assert.deepEqual([[], [3], [3, 3], [3, 3, 3, 3]].map((mm) => v.answerOf(night(mm, 26))), ["dry", "slim", "maybe", "likely"]);
+  const drizzle = [1, 1, 1, 1, 1, 1, 1];
+  assert.equal(v.answerOf(night(drizzle, 26)), "slim");                                                   // no calor, 1 mm em todos ainda é garoa
+  assert.equal(v.votes(night(drizzle, 26)), "Nenhum dos 7 institutos prevê mais que garoa");
+  assert.equal(v.answerOf(night(drizzle, 4)), "likely");                                                  // no frio, é chuva
 });
 
 test("a frase dos votos", () => {

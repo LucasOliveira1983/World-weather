@@ -1,7 +1,7 @@
 // "Vai chover na virada?": a noite de 31 de dezembro, das 21h às 3h, em cada cidade.
 // As regras são as mesmas do resto do site (consensus.ts e outlook.ts); aqui só muda o recorte de horas.
 import type { ModelSeries } from "./api";
-import { consolidate, dailySummary } from "./consensus";
+import { consolidate, dailySummary, rainLimit } from "./consensus";
 import { rainWord, skyOf, type RainWord, type Sky } from "./outlook";
 import { CITIES, cityHref } from "./cities";
 import { placeQuery } from "./place";
@@ -22,9 +22,7 @@ export function eveOf(now: Date): Eve {
 /** Nenhum instituto prevê com mais de 15 dias: antes disso a página só avisa quando volta. */
 export const HORIZON = 14;
 
-/** Chove a partir de 0,5 mm em 6 horas: o mesmo limite das "Próximas horas". */
-const WET = 0.5;
-export interface Night { word: RainWord; sky: Sky; yes: number; of: number; mm: number; temp: number | null; each: { group: string; mm: number }[] }
+export interface Night { word: RainWord; sky: Sky; yes: number; of: number; mm: number; limit: number; temp: number | null; each: { group: string; mm: number }[] }
 export interface CityEve { night: Night; day: { word: RainWord; max: number | null } | null }
 
 /** A virada e o dia 1º num lugar, a partir das séries de cada modelo (passos de 3 h, em hora local). */
@@ -32,13 +30,15 @@ export function eveForecast(times: string[], models: Pick<ModelSeries, "id" | "g
   // A série começa no dia de hoje de cada lugar: onde já é dia 1º, as 21h ficaram para trás e vale só da meia-noite às 3h.
   const midnight = times.indexOf(`${e.newYear}T00:00`), nine = times.indexOf(`${e.eve}T21:00`);
   if (midnight < 0) return null;
-  const idx = nine < 0 ? [midnight] : [nine, midnight], limit = (WET * idx.length) / 2;
+  const idx = nine < 0 ? [midnight] : [nine, midnight], hours = idx.length * 3;
   const pick = (v: "temp" | "rain" | "cloud", f: (xs: number[]) => number, at = idx) => models.map((m) => {
     const xs = at.map((i) => m.values[v]?.[i]).filter((x): x is number => x != null);
     return { group: m.group, v: xs.length === at.length ? f(xs) : null };
   });
   const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-  const wet = pick("rain", sum), rain = consolidate(wet, "consensus", "rain", limit);
+  // O mesmo limite das "Próximas horas": muda com o calor da noite (rainLimit).
+  const warm = consolidate(pick("temp", (xs) => sum(xs) / xs.length), "consensus", "temp")?.value ?? null, limit = rainLimit(hours, warm);
+  const wet = pick("rain", sum), rain = consolidate(wet, "consensus", "rain", limit, rainLimit(hours));
   if (!rain) return null;
   // Um voto por instituto: o ECMWF faz duas previsões, que juntas valem uma.
   const groups = new Map<string, number[]>();
@@ -47,22 +47,19 @@ export function eveForecast(times: string[], models: Pick<ModelSeries, "id" | "g
   const cloud = consolidate(pick("cloud", (xs) => sum(xs) / xs.length), "consensus", "cloud");
   const day = dailySummary(times, models as ModelSeries[], "consensus", () => true).find((d) => d.date === e.newYear);
   return {
-    night: { word: rainWord(rain), sky: skyOf({ rain, cloud }), yes: each.filter((x) => x.mm >= limit).length, of: each.length, mm: rain.value,
+    night: { word: rainWord(rain), sky: skyOf({ rain, cloud }), yes: each.filter((x) => x.mm >= limit).length, of: each.length, mm: rain.value, limit,
       temp: consolidate(pick("temp", (xs) => xs[0], [midnight]), "consensus", "temp")?.value ?? null, each },
     day: day ? { word: rainWord(day.rain), max: day.tmax?.value ?? null } : null,
   };
 }
 
-/**
- * A resposta em duas ou três palavras. Aqui o voto de cada instituto está à vista: com um só prevendo chuva,
- * "sem chuva" pareceria contradição, então vira "pouca chance".
- */
+/** A resposta em duas ou três palavras, com os nomes que os vídeos e as artes usam. */
 export type Answer = "dry" | "slim" | "maybe" | "likely" | "heavy";
-export const answerOf = (n: Pick<Night, "word" | "yes">): Answer => (n.word === "none" ? (n.yes ? "slim" : "dry") : n.word);
+export const answerOf = (n: Pick<Night, "word">): Answer => (n.word === "none" ? "dry" : n.word);
 
 /** "Nenhum dos 7 institutos prevê chuva", "1 de 7 institutos prevê chuva", "Os 7 institutos preveem chuva". */
-export const votes = (n: Pick<Night, "yes" | "of">) =>
-  n.yes === 0 ? `Nenhum dos ${n.of} institutos prevê chuva` : n.yes === n.of ? `Os ${n.of} institutos preveem chuva` : `${n.yes} de ${n.of} institutos ${n.yes === 1 ? "prevê" : "preveem"} chuva`;
+export const votes = (n: Pick<Night, "yes" | "of"> & { word?: RainWord }) =>
+  n.yes === 0 && n.word === "slim" ? `Nenhum dos ${n.of} institutos prevê mais que garoa` : n.yes === 0 ? `Nenhum dos ${n.of} institutos prevê chuva` : n.yes === n.of ? `Os ${n.of} institutos preveem chuva` : `${n.yes} de ${n.of} institutos ${n.yes === 1 ? "prevê" : "preveem"} chuva`;
 
 /** `utc`: só nas cidades de fora do Brasil, a diferença para Greenwich em 31 de dezembro (diz a que horas de Brasília é a virada lá). */
 export interface Spot { id: string; name: string; uf: string; lat: number; lon: number; href: string; utc?: number }

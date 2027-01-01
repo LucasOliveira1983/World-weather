@@ -8,7 +8,7 @@ O WORLD WEATHER compara, lado a lado, as previsões de vários institutos de met
 
 1. **O placar dos institutos é a nossa assinatura.** Nenhum site de previsão comum mostra o número de cada instituto, com a bandeira do país, e diz se eles concordam. Ele fica no topo, logo depois do "agora". Horas, gráfico, dias e mar vêm depois.
 2. **Mostrar a divergência, não escondê-la.** A previsão combinada aparece em destaque, e os números de cada instituto ficam logo abaixo. Dia em que eles discordam muito leva o selo "incerto" e a distância entre a menor e a maior previsão.
-3. **Um número só.** O mesmo dia nunca aparece com dois valores na página. Ícone, palavra e frase usam o mesmo limite: 1 em cada 4 institutos é "pode chover"; metade ou mais é "chuva provável".
+3. **Um número só.** O mesmo dia nunca aparece com dois valores na página. Ícone, palavra e frase usam o mesmo limite: 1 em cada 4 institutos é "pode chover"; metade ou mais é "chuva provável"; menos que isso, ou só garoa, é "pouca chance".
 4. **Só mostramos o que dá para comparar.** Dado de um modelo só, sem ninguém para conferir, fica de fora. Foi o caso da temperatura da água.
 5. **Linguagem de quem não é meteorologista.** "Previsão combinada", não "ensemble". "Os institutos concordam", não um índice de 0 a 100. Todo termo técnico tem uma explicação a um toque de distância.
 6. **Cada cor tem um significado fixo.** Um modelo tem a mesma cor no gráfico, na legenda e na tabela. Azul de `primary` é sempre ação. `rain` é sempre chuva. Âmbar é "agora" ou atenção. Vermelho de `live` é só "ao vivo". Turquesa da marca nunca é texto.

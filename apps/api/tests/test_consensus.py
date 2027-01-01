@@ -1,6 +1,6 @@
 import pytest
 
-from app.consensus import consolidate, consolidate_series, daily, skill_weights
+from app.consensus import consolidate, consolidate_series, daily, rain_chance, rain_limit, skill_weights
 
 V = {"ecmwf_ifs025": 20, "ecmwf_aifs025_single": 22, "gfs_seamless": 18, "icon_seamless": 21,
      "meteofrance_seamless": None, "jma_seamless": 19, "gem_seamless": 25, "ukmo_seamless": 20}
@@ -44,10 +44,29 @@ def test_rain_probability():
     assert c.agreement == 33
 
 
+def test_rain_limit_depends_on_heat():
+    assert [rain_limit(h, 5) for h in (3, 6, 24)] == [0.2, 0.5, 1.0]
+    assert [rain_limit(h, 30) for h in (3, 6, 24)] == [1.0, 2.0, 2.0]
+    assert rain_limit(6, 21) == pytest.approx(1.25)          # no meio do caminho entre 18 e 24 °C
+    assert rain_limit(6) == 0.5                              # sem temperatura, vale o do frio
+    assert rain_limit(1, 5) == pytest.approx(0.2 / 3)
+
+
+def test_drizzle_is_a_small_chance_not_zero():
+    V = {"gfs_seamless": 1.2, "icon_seamless": 1.0, "jma_seamless": 0.0}
+    hot = consolidate(V, kind="rain", rain_threshold=rain_limit(24, 30), rain_floor=rain_limit(24))
+    assert hot.rain_prob == 0 and hot.rain_some == pytest.approx(2 / 3) and rain_chance(hot) == 0.1
+    cold = consolidate(V, kind="rain", rain_threshold=rain_limit(24, 5), rain_floor=rain_limit(24))
+    assert rain_chance(cold) == pytest.approx(2 / 3)
+    assert rain_chance(consolidate({"gfs_seamless": 0.1}, kind="rain", rain_threshold=2, rain_floor=1)) == 0
+
+
 def test_empty_and_series():
     assert consolidate({"gfs_seamless": None}) is None
     s = consolidate_series({"gfs_seamless": [1, 2, None], "icon_seamless": [3, None]}, mode="mean")
     assert [x.value if x else None for x in s] == [2, 2, None]
+    r = consolidate_series({"gfs_seamless": [0.5, 0.5]}, kind="rain", rain_thresholds=[1.0, 0.2])
+    assert [x.rain_prob for x in r] == [0, 1]
 
 
 def test_daily_and_skill_weights():

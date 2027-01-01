@@ -20,9 +20,9 @@ ROT={'dawn':'madrug.','morning':'manhã','afternoon':'tarde','evening':'noite'}
 def frase(ps):
     """O que a linha da cidade diz sobre a chuva, com as mesmas palavras do site."""
     q=lambda *a:[p['key'] for p in ps if p['a'] in a]
-    if q('likely','heavy'): return ('Chuva forte ' if q('heavy') else 'Chuva ')+quando(q('heavy') or q('likely'),ps),'likely'
+    if q('likely','heavy'): return ('Pode chover forte ' if q('heavy') else 'Chuva provável ')+quando(q('heavy') or q('likely'),ps),'likely'
     if q('maybe'): return 'Pode chover '+quando(q('maybe'),ps,True),'maybe'
-    return ('Pouca chance de chuva','slim') if any(p['yes'] for p in ps) else ('Sem chuva','dry')
+    return ('Pouca chance de chuva','slim') if q('slim') else ('Sem chuva','dry')
 def ceu_do_dia(ps):
     """O desenho da etiqueta no mapa: a chuva do dia manda; sem chuva, o céu que mais aparece de dia."""
     v=[p['sky'] for p in ps]; pior=next((k for k in ('snow','rain','showers') if k in v),None); dia=[p['sky'] for p in ps if p['key'] in('morning','afternoon')] or v
