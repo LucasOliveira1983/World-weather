@@ -1,6 +1,6 @@
 # Estado do projeto
 
-## Onde paramos (1º/1/2027, noite)
+## Onde paramos (2/1/2027, madrugada)
 
 - **No ar:** https://www.worldweather.com.br (site) e https://world-weather-api.vercel.app (API). Cinco idiomas. Google Search Console verificado, sitemap com 891 endereços. Vercel Web Analytics ligado (grátis).
 - **Documentos:** pasta [WORLD WEATHER — Referências](https://claude.ai/artifacts?folder=31a2ccac-10c4-4509-bccb-a30b8bad051d) nos artefatos do Claude, com cinco peças. Quando um arquivo de `docs/` muda, a peça correspondente muda junto:
@@ -25,6 +25,8 @@
   - **Shorts além da previsão** (Lucas, 1º/1, 20h34: "faça os posts no YouTube"): o da praia (`u4rvX2GShDA`) no ar às 20h40 de 1º/1; o da chuva (`G03IQ9Lsiqw`) programado para 2/1 às 12h. Somados aos cinco das 17h e aos três da véspera, fecham os 10 envios que o YouTube aceita em 24 horas.
   - **Capa do Short:** o YouTube escolhe um quadro qualquer, às vezes no meio de uma troca de cena. Depois de enviar: Detalhes do vídeo → Miniatura → "Selecionar no vídeo" → a tela com a pergunta → Salvar. Enviar capa própria pede telefone verificado.
   - **Falta o "sim" do Lucas** para fazer disso a rotina: por dia, um especial, o "Brasil amanhã" e os vídeos das regiões fora da grade.
+- **El Niño em dois vídeos** (Lucas, 2/1, 3h45: "faça um vídeo de 5 minutos falando sobre o El Niño com nossa linguagem"): o de 5 min 8 s, deitado, para o YouTube, e o de 51 segundos, em pé, para o Instagram. Como refazer, por que são dois e a fonte de cada número: `docs/EL_NINO.md`. **Ainda não publicados:** falta o "sim" do Lucas para o YouTube; o Instagram ele posta. A NOAA atualiza em 14/1.
+- **Parcial de 2/1/2027, 3h50:** Instagram com 150 seguidores (69 às 20h de 1º/1). O vídeo do Nordeste de 2/1, postado às 20h03, chegou a 8.627 visualizações, o recorde da conta; Sudeste 1.779, Centro-Oeste 482, Sul 229, Norte 175. No YouTube, o Nordeste de 1º/1 tem 6.380. **O Nordeste é o maior público nas duas redes.**
 - **Conferência da chuva de 1º/1** (60 aeroportos, do meio-dia às 18h40): a regra nova dizia "chuva provável" em 14 cidades e choveu em 8 (em Londrina e Chapecó, só às 18h); de manhã, com a antiga, eram 24, e choveu em 10. "Sem chuva" em 18: não choveu em nenhuma. Choveu com "pouca chance" em Campinas, Porto Alegre e Porto Seguro. A máxima errou 1,2° em média, quase sempre para baixo (0,9°): acompanhar. Ferramenta: `scripts/conferir_chuva.py`.
 - **Parcial de 1º/1/2027, 18h50:** YouTube 10,3 mil visualizações em 48 horas e 17 inscritos. Os três vídeos de 1º/1, postados na véspera, somam 3,9 mil (Nordeste 3,5 mil); os cinco de 31/12, 4,6 mil: postar na véspera rende mais por vídeo. De 2/1, Sul (17h) e Sudeste (18h) no ar; Nordeste, Centro-Oeste e Norte programados. Buffer ainda sem contas ligadas.
 - **Parcial de 1º/1/2027, 16h47:** YouTube 9.294 visualizações e 16 inscritos (Nordeste de 1º/1 com 3,3 mil; dos três postados juntos na véspera, Sudeste ficou em 371 e Sul em 11). Instagram 63 seguidores e 3.496 visualizações no contador público; os cinco de hoje, postados pelo Lucas às 16h12, somavam 185 em meia hora. Site: 6 visitantes no Brasil (18 na véspera até a mesma hora), 87 desde 29/12.
