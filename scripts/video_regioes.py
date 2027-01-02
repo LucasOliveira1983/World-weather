@@ -31,7 +31,9 @@ def montar(r,date,when):
     from voz import SR, falar
     desde=desde_agora(when,date); vesp=date.endswith('12-31'); segs=[]; falas=[]; t=0.0
     for x in roteiro(r,date,desde,vesp):
-        y=falar(x['texto']); a={'abertura':.1,'panorama':.45,'estado':.4,'fecho':.45}[x['tipo']]; d=a+len(y)/SR+{'abertura':.2,'fecho':1.6}.get(x['tipo'],.35); falas.append((t+a,y)); segs.append({**{k:v for k,v in x.items() if k!='texto'},'t0':round(t,3),'t1':round(t+d,3)}); t+=d
+        y=falar(x['texto']); a={'abertura':.1,'panorama':.45,'estado':.4,'fecho':.45}[x['tipo']]; d=a+len(y)/SR+{'abertura':.2,'fecho':1.6}.get(x['tipo'],.35); falas.append((t+a,y)); s={k:v for k,v in x.items() if k not in('texto','siga')}
+        if x.get('siga'): y2=falar(x['siga']); ts=t+a+len(y)/SR+.3; falas.append((ts,y2)); d+=.3+len(y2)/SR; s['tsiga']=round(ts,3)
+        segs.append({**s,'t0':round(t,3),'t1':round(t+d,3)}); t+=d
     st=[]
     for s in r['states']:
         cs=[]

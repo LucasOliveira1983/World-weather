@@ -18,7 +18,7 @@ async function init(d,mapa){
   S.forEach(x=>{
     if(x.tipo=='panorama'){font('800 60px J',-2);x.px=60;x.l=linhas(x.manchete,CW-76);if(x.l.length>2){font('800 52px J',-1.6);x.px=52;x.l=linhas(x.manchete,CW-76)}}
     x.st=D.states.find(q=>q.uf==x.uf); x.h=x.tipo=='estado'?134+x.st.cities.length*linha(x.st)+56:x.tipo=='panorama'?round(140+x.l.length*x.px*1.14+150+44):0; x.topo=x.h?BASE-x.h:H
-    if(x.tipo=='abertura'||x.tipo=='fecho'){x.cam={x:-54.4,y:14.9,z:20.2,ax:540,ay:x.tipo=='fecho'?600:1185};return}
+    if(x.tipo=='abertura'||x.tipo=='fecho'){x.cam=x.tipo=='fecho'?{x:-54.4,y:14.9,z:18.6,ax:560,ay:515}:{x:-54.4,y:14.9,z:20.2,ax:540,ay:1185};return}
     const b=x.st?est[x.uf].b:rb,w=b[2]-b[0],h=Y(b[3])-Y(b[1]),alto=x.topo-40-TOPO,px=x.st?120:70,py=x.st?74:34
     x.cam={x:(b[0]+b[2])/2,y:-(Y(b[3])+Y(b[1]))/2,z:min((W-2*px)/w,(alto-2*py)/h,x.st?235:200),ax:540,ay:TOPO+alto/2}
     x.pins=pinos(x,x.st?x.st.cities:D.states.map(q=>q.cities[0]),x.topo-30)
@@ -109,7 +109,10 @@ function draw(t){
   const h=sm(seg(t,ab.t1+.1,ab.t1+.5))*(1-sm(seg(t,fim.t0,fim.t0+.3))); if(h>0){g.save();g.globalAlpha=h;badge(48,196,84);font('800 50px J',-1.5);txt(D.name,150,236,'#fff');font('500 32px R');txt(D.rotuloCurto,150,276,'#dceeff');g.restore()}
   // fecho
   const z=(n,f)=>{const k=out(seg(t,fim.t0+.25+n*.1,fim.t0+.7+n*.1));if(k<=0)return;g.save();g.globalAlpha=k;g.translate(0,(1-k)*50);f();g.restore()}
-  if(t>fim.t0){z(0,()=>{font('800 136px J',-5,12);txt(D.chamada[0],56,1160,'#fff');txt(D.chamada[1],56,1296,'#fff')});z(1,()=>{font('400 44px R');txt('Compare 8 institutos, de graça, em',62,1378,'#e6f3ff')});z(2,()=>{badge(60,1412,92);fit(D.site,760,64,p=>`800 ${p}px J`,-2);txt(D.site,176,1479,'#fff')})}
+  if(t>fim.t0){z(0,()=>{font('800 128px J',-5,12);txt(D.chamada[0],56,1034,'#fff');txt(D.chamada[1],56,1162,'#fff')});z(1,()=>{font('400 42px R');txt('Compare 8 institutos, de graça, em',62,1238,'#e6f3ff')});z(2,()=>{badge(60,1268,88);fit(D.site,760,62,p=>`800 ${p}px J`,-2);txt(D.site,170,1333,'#fff')})
+    // o convite: um botão que pulsa quando o narrador fala dele
+    const q=back(clamp((t-fim.t0-.6)/.45)),f=t-(fim.tsiga||1e9),pul=f>0?1+.07*abs(sin(f*PI*1.6))*(1-seg(f,1.9,2.6)):1; if(t>fim.t0+.6){g.save();g.globalAlpha=min(1,(t-fim.t0-.6)*4);const X=60,Y0=1408,w=276,h=112;g.save();g.translate(X+w/2,Y0+h/2);g.scale(q*pul,q*pul);if(f>0&&f<1.2){g.strokeStyle='#ffc933';g.lineWidth=5;g.globalAlpha*=1-f/1.2;const e=f*34;g.beginPath();g.roundRect(-w/2-e,-h/2-e,w+2*e,h+2*e,h/2+e);g.stroke();g.globalAlpha=1}
+      g.fillStyle='#ffc933';g.beginPath();g.roundRect(-w/2,-h/2,w,h,h/2);g.fill();g.strokeStyle=INK;g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(-84,0);g.lineTo(-48,0);g.moveTo(-66,-18);g.lineTo(-66,18);g.stroke();font('800 60px J',-2);txt('Siga',-28,21,INK);g.restore();font('700 42px R');txt('para ver, todo dia,',366,1455,'#fff');txt('a previsão de amanhã',366,1507,'#fff');g.restore()}}
 }
 window.quadro=(t,q=.93)=>{draw(t);return cv.toDataURL('image/jpeg',q)}
 window.inicia=init

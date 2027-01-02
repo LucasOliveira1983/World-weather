@@ -86,10 +86,11 @@ def panorama(r,desde):
     return t+(f" E faz frio: {nomes([fr])}, a mínima é de {fr['min']} graus." if fr['min']<=8 else '')
 def manchete(r,desde): return panorama(r,desde).split(' E faz')[0].split(' A maior temp')[0]
 SITE='uôrld uéder ponto com ponto bê erre'
+SIGA='E siga para ver, todo dia, a previsão de amanhã.'  # o convite do fim: aparece na tela desde o começo do fecho e é dito por último
 def roteiro(r,data,desde,vespera):
     x=[{'tipo':'abertura','texto':f"{'Feliz ano novo! ' if data.endswith('01-01') else ''}Previsão do tempo para a {r['name']}, {'neste' if data_longa(data)[0] in 'sd' and data_longa(data).split(',')[0] in ('sábado','domingo') else 'nesta'} {data_longa(data,True)}."},{'tipo':'panorama','texto':panorama(r,desde)}]
     x+=[{'tipo':'estado','uf':s['uf'],'texto':estado(s,i,desde)} for i,s in enumerate(r['states'])]
-    x.append({'tipo':'fecho','texto':('Vai chover na virada na sua cidade? ' if vespera else 'E na sua cidade? ')+f'Veja de graça em {SITE}.'})
+    x.append({'tipo':'fecho','texto':('Vai chover na virada na sua cidade? ' if vespera else 'E na sua cidade? ')+f'Veja de graça em {SITE}.','siga':SIGA})
     return x
 if __name__=='__main__':
     import json,sys  # uso: python3 scripts/roteiro.py <numeros.json> [morning|afternoon|evening]      mostra o texto dos cinco vídeos
