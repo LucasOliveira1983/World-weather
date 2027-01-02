@@ -18,12 +18,4 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci --silent --no-audit --no-fund
-        working-directory: apps/web
-      - env:
-          TAREFA: ${{ inputs.tarefa }}
-          DATA: ${{ inputs.data }}
-          CIDADES: ${{ inputs.cidades }}
-        run: node scripts/numeros.mjs "$TAREFA" ${DATA:+"$DATA"} "$CIDADES"
+      - run: pip install -q numpy && python3 mar.py
